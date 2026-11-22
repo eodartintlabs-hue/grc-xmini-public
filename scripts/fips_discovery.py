@@ -39,6 +39,14 @@ try:
         DependencyExtractor,
         load_crypto_catalog,
     )
+    from fips_profiles.base import (
+        _NONSEC_HINT_RE,
+        _SECRET_ASSIGN_REDACT_RE,
+        _SECURITY_VAR_RE,
+        CryptoAssetRecord,
+        _redact_snippet,
+        _strip_c_style_comments,
+    )
     from grc_common import (
         CMVP_CATALOG_PATH,
         FIPS_ALGORITHM_POLICY_PATH,
@@ -62,6 +70,14 @@ except ImportError:
         CryptoScanner,
         DependencyExtractor,
         load_crypto_catalog,
+    )
+    from fips_profiles.base import (
+        _NONSEC_HINT_RE,
+        _SECRET_ASSIGN_REDACT_RE,
+        _SECURITY_VAR_RE,
+        CryptoAssetRecord,
+        _redact_snippet,
+        _strip_c_style_comments,
     )
     from grc_common import (
         CMVP_CATALOG_PATH,
@@ -99,77 +115,6 @@ ASSESSED_CONTROLS = [
     "CM-6",
 ]
 ASSESSED_AOCS = ["AOC-03", "AOC-05", "AOC-09", "AOC-12"]
-
-_SECURITY_VAR_RE = re.compile(
-    r"(token|secret|key|apikey|api_key|nonce|iv|salt|otp|passwd|password|session|csrf|auth|seed)",
-    re.IGNORECASE,
-)
-_NONSEC_HINT_RE = re.compile(
-    r"(etag|cache_key|cachekey|checksum_nonsec|shard_key|bucket_hash|avatar_hash|color_hash)",
-    re.IGNORECASE,
-)
-_SECRET_ASSIGN_REDACT_RE = re.compile(
-    r"""((?:key|secret|password|passwd|token|api_key)\s*[:=]\s*)(['"][^'"]{6,}['"])""",
-    re.IGNORECASE,
-)
-
-
-def _redact_snippet(line: str) -> str:
-    """Redacts potential literal secret values while preserving cryptographic API syntax."""
-    s = line.strip()
-    s = _SECRET_ASSIGN_REDACT_RE.sub(r'\1"<REDACTED>"', s)
-    return s[:500]
-
-
-def _strip_c_style_comments(source: str) -> List[str]:
-    """
-    Strips `//` and `/* ... */` comments while preserving exact 1-based line numbers
-    for Go, Java, Kotlin, JS/TS, C/C++, Rust, and C#.
-    """
-    out_chars: List[str] = []
-    i = 0
-    n = len(source)
-    in_block = False
-    in_str: Optional[str] = None
-    while i < n:
-        ch = source[i]
-        nxt = source[i + 1] if i + 1 < n else ""
-        if in_block:
-            if ch == "*" and nxt == "/":
-                in_block = False
-                out_chars.append("  ")
-                i += 2
-            else:
-                out_chars.append("\n" if ch == "\n" else " ")
-                i += 1
-            continue
-        if in_str:
-            out_chars.append(ch)
-            if ch == "\\" and i + 1 < n:
-                out_chars.append(nxt)
-                i += 2
-                continue
-            if ch == in_str:
-                in_str = None
-            i += 1
-            continue
-        if ch in ('"', "'", "`"):
-            in_str = ch
-            out_chars.append(ch)
-            i += 1
-            continue
-        if ch == "/" and nxt == "/":
-            while i < n and source[i] != "\n":
-                i += 1
-            continue
-        if ch == "/" and nxt == "*":
-            in_block = True
-            out_chars.append("  ")
-            i += 2
-            continue
-        out_chars.append(ch)
-        i += 1
-    return "".join(out_chars).splitlines()
 
 
 # ==============================================================================
@@ -251,46 +196,6 @@ def verify_catalog_authenticity(catalog_path: Path) -> Dict[str, str]:
             "or host verifier configured."
         ),
     }
-
-
-# ==============================================================================
-# INTERNAL DISCOVERY HIT & CBOM ASSET MODELS
-# ==============================================================================
-
-class CryptoAssetRecord:
-    """Represents a discovered cryptographic asset for CycloneDX 1.6 CBOM & policy evaluation."""
-
-    def __init__(
-        self,
-        asset_type: str,  # "algorithm" | "protocol" | "related-crypto-material" | "certificate"
-        name: str,
-        language: str,
-        file_path: str,
-        line_start: Optional[int],
-        api: str,
-        detection_method: str,
-        confidence: str,
-        mode: Optional[str] = None,
-        key_bits: Optional[int] = None,
-        curve: Optional[str] = None,
-        purpose: str = "unknown",
-        snippet: str = "",
-        extra: Optional[Dict[str, Any]] = None,
-    ):
-        self.asset_type = asset_type
-        self.name = name.lower().strip()
-        self.language = language
-        self.file_path = file_path.replace("\\", "/").lstrip("./")
-        self.line_start = line_start
-        self.api = api
-        self.detection_method = detection_method
-        self.confidence = confidence
-        self.mode = mode.upper() if mode else None
-        self.key_bits = key_bits
-        self.curve = curve
-        self.purpose = purpose
-        self.snippet = _redact_snippet(snippet) if snippet else ""
-        self.extra = extra or {}
 
 
 # ==============================================================================
