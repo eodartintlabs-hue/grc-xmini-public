@@ -651,6 +651,18 @@ class _PythonCryptoVisitor(ast.NodeVisitor):
         self.generic_visit(node)
 
 
+def _no_binary_covers_cryptography(val: str) -> bool:
+    """Returns True if a pip --no-binary / no-binary value covers ':all:' or 'cryptography'."""
+    cleaned = val.strip().strip("\"'")
+    if not cleaned:
+        return False
+    for tok in re.split(r'[\s,]+', cleaned):
+        t = tok.strip().strip("\"'").lower()
+        if t in (":all:", "cryptography"):
+            return True
+    return False
+
+
 class PythonProfile(LanguageProfile):
     """Language profile for Python (`.py`) AST cryptographic analysis."""
 
@@ -658,6 +670,7 @@ class PythonProfile(LanguageProfile):
     extensions: Tuple[str, ...] = (".py",)
     ecosystem: str = "pypi"
     surface: str = "python"
+    manifest_names: Tuple[str, ...] = ("requirements*.txt", "pip.conf")
     signal_kinds: FrozenSet[str] = frozenset({
         SignalKind.PYTHON_FIPS_MODE_UNENFORCED,
         SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,
@@ -677,6 +690,86 @@ class PythonProfile(LanguageProfile):
         visitor.visit(tree)
         ctx.assets.extend(visitor.assets)
         ctx.config_signals.extend(visitor.config_signals)
+
+    def scan_manifest_file(
+        self,
+        ctx: ScanContext,
+        fpath: Path,
+        rel: str,
+        fname: str,
+    ) -> None:
+        flc = fname.lower()
+        text = ctx.read_text(fpath)
+        if text is None:
+            return
+
+        if flc.startswith("requirements") and flc.endswith(".txt"):
+            for idx, raw_line in enumerate(text.splitlines(), start=1):
+                line = raw_line.split("#", 1)[0].strip()
+                if not line:
+                    continue
+                matched = False
+                for m_nb in re.finditer(r'--no-binary(?:\s*=\s*|\s+)([^\s]+)', line, re.IGNORECASE):
+                    if _no_binary_covers_cryptography(m_nb.group(1)):
+                        matched = True
+                        break
+                if not matched:
+                    for m_env in re.finditer(
+                        r'\bPIP_NO_BINARY\s*=\s*["\']?([^\s"\']+)["\']?',
+                        line,
+                        re.IGNORECASE,
+                    ):
+                        if _no_binary_covers_cryptography(m_env.group(1)):
+                            matched = True
+                            break
+                if matched:
+                    ctx.config_signals.append({
+                        "kind": SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,
+                        "path": rel,
+                        "line": idx,
+                        "snippet": raw_line.strip(),
+                        "evidence_tag": f"{rel}:no-binary-cryptography",
+                    })
+                    return
+        elif flc == "pip.conf":
+            in_no_binary_continuation = False
+            for idx, raw_line in enumerate(text.splitlines(), start=1):
+                line = re.split(r'[#;]', raw_line, maxsplit=1)[0].strip()
+                if not line:
+                    continue
+                if line.startswith("[") and line.endswith("]"):
+                    in_no_binary_continuation = False
+                    continue
+                is_indented = raw_line[0] in (" ", "\t")
+                if in_no_binary_continuation and is_indented:
+                    if _no_binary_covers_cryptography(line):
+                        ctx.config_signals.append({
+                            "kind": SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,
+                            "path": rel,
+                            "line": idx,
+                            "snippet": raw_line.strip(),
+                            "evidence_tag": f"{rel}:pip-conf-no-binary",
+                        })
+                        return
+                    continue
+                in_no_binary_continuation = False
+                m_ini = re.match(
+                    r'^(?:no[-_]binary|pip_no_binary)\s*[:=]\s*(.*)$',
+                    line,
+                    re.IGNORECASE,
+                )
+                if m_ini:
+                    val = m_ini.group(1).strip()
+                    if _no_binary_covers_cryptography(val):
+                        ctx.config_signals.append({
+                            "kind": SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,
+                            "path": rel,
+                            "line": idx,
+                            "snippet": raw_line.strip(),
+                            "evidence_tag": f"{rel}:pip-conf-no-binary",
+                        })
+                        return
+                    in_no_binary_continuation = True
 
     def scan_deploy_file(
         self,

@@ -3693,6 +3693,171 @@ class TestNodeProfileB53Strictness(unittest.TestCase):
 
 
 # ==============================================================================
+# 17. PYTHON PROFILE B5.4 EXTENDED H7 LINKAGE & §11 STATIC LIMITATIONS
+# ==============================================================================
+
+class TestPythonProfileB54ExtendedH7Linkage(unittest.TestCase):
+    """Validates Phase B Step B5.4 Python H7 linkage (requirements*.txt, pip.conf) & §11 limitations."""
+
+    _UBI9_PLAIN_PIP_DOCKERFILE = (
+        "FROM registry.access.redhat.com/ubi9/python-312\n"
+        "COPY requirements*.txt ./\n"
+        "RUN pip install -r requirements.txt\n"
+    )
+
+    def test_requirements_txt_no_binary_variants_and_negative_traps(self) -> None:
+        """requirements*.txt --no-binary variants enable pyca/cryptography PASS; comments/other pkgs do not."""
+        self.assertEqual(PythonProfile.manifest_names, ("requirements*.txt", "pip.conf"))
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. --no-binary cryptography, --no-binary=:all:, --no-binary=foo,cryptography, requirements-prod.txt
+            variants = [
+                ("space", "requirements.txt", "--no-binary cryptography\ncryptography==42.0.5\n"),
+                ("eq_all", "requirements.txt", "--no-binary=:all:\ncryptography==42.0.5\n"),
+                ("comma", "requirements.txt", "--no-binary=foo,cryptography\ncryptography==42.0.5\n"),
+                ("prod_glob", "requirements-prod.txt", "cryptography==42.0.5 --no-binary=cryptography\n"),
+            ]
+            for label, fname, content in variants:
+                ws = Path(tmp) / f"ws_{label}"
+                ws.mkdir()
+                (ws / "Dockerfile").write_text(self._UBI9_PLAIN_PIP_DOCKERFILE, encoding="utf-8")
+                (ws / fname).write_text(content, encoding="utf-8")
+                eng = fips_discovery.FIPSAssessmentEngine(workspace_root=ws)
+                env = eng.run()
+                self.assertEqual(grc_common.validate_finding_envelope(env), [])
+                self.assertIn(SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL, eng.mode_flags, msg=label)
+                cmvp = [f for f in env["findings"] if f["rule_id"] == "fips-cmvp:cryptography-pyca"]
+                self.assertEqual(len(cmvp), 1, msg=label)
+                self.assertEqual(cmvp[0]["determination"], "PASS", msg=label)
+                self.assertIn(
+                    f"{fname}:no-binary-cryptography",
+                    cmvp[0]["extensions"]["fips"]["approved_mode_evidence"],
+                    msg=label,
+                )
+
+            # 2. Negative traps: commented --no-binary, unrelated package, cryptography-vectors
+            ws_neg = Path(tmp) / "ws_neg"
+            ws_neg.mkdir()
+            (ws_neg / "Dockerfile").write_text(self._UBI9_PLAIN_PIP_DOCKERFILE, encoding="utf-8")
+            (ws_neg / "requirements.txt").write_text(
+                "# --no-binary cryptography\n"
+                "--no-binary=otherpkg,cryptography-vectors\n"
+                "cryptography==42.0.5\n",
+                encoding="utf-8",
+            )
+            eng_neg = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_neg)
+            env_neg = eng_neg.run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_neg), [])
+            self.assertNotIn(SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL, eng_neg.mode_flags)
+            cmvp_neg = [f for f in env_neg["findings"] if f["rule_id"] == "fips-cmvp:cryptography-pyca"]
+            self.assertEqual(len(cmvp_neg), 1)
+            self.assertEqual(cmvp_neg[0]["determination"], "CANNOT_DETERMINE_STATICALLY")
+
+    def test_pip_conf_no_binary_variants_negative_traps_and_surface_count(self) -> None:
+        """pip.conf no-binary = cryptography / :all: enables PASS; comments/other pkgs do not; counts under os_config."""
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. [global] no-binary = cryptography (and :all:, comma list, indented continuation)
+            pip_cases = [
+                ("direct", "[global]\nno-binary = cryptography\n"),
+                ("all", "[global]\nno-binary = :all:\n"),
+                ("comma", "[install]\nno-binary = pyyaml, cryptography\n"),
+                ("multiline", "[global]\nno-binary =\n    pyyaml\n    cryptography\n"),
+            ]
+            for label, pip_txt in pip_cases:
+                ws = Path(tmp) / f"ws_pip_{label}"
+                ws.mkdir()
+                (ws / "Dockerfile").write_text(self._UBI9_PLAIN_PIP_DOCKERFILE, encoding="utf-8")
+                (ws / "requirements.txt").write_text("cryptography==42.0.5\n", encoding="utf-8")
+                (ws / "pip.conf").write_text(pip_txt, encoding="utf-8")
+                eng = fips_discovery.FIPSAssessmentEngine(workspace_root=ws)
+                env = eng.run()
+                self.assertEqual(grc_common.validate_finding_envelope(env), [])
+                self.assertIn(SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL, eng.mode_flags, msg=label)
+                cmvp = [f for f in env["findings"] if f["rule_id"] == "fips-cmvp:cryptography-pyca"]
+                self.assertEqual(len(cmvp), 1, msg=label)
+                self.assertEqual(cmvp[0]["determination"], "PASS", msg=label)
+                self.assertIn(
+                    "pip.conf:pip-conf-no-binary",
+                    cmvp[0]["extensions"]["fips"]["approved_mode_evidence"],
+                    msg=label,
+                )
+
+            # 2. Negative traps: commented # / ; lines and non-cryptography package
+            ws_neg = Path(tmp) / "ws_pip_neg"
+            ws_neg.mkdir()
+            (ws_neg / "Dockerfile").write_text(self._UBI9_PLAIN_PIP_DOCKERFILE, encoding="utf-8")
+            (ws_neg / "requirements.txt").write_text("cryptography==42.0.5\n", encoding="utf-8")
+            (ws_neg / "pip.conf").write_text(
+                "[global]\n"
+                "# no-binary = cryptography\n"
+                "; no-binary = :all:\n"
+                "no-binary = otherpkg\n",
+                encoding="utf-8",
+            )
+            eng_neg = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_neg)
+            env_neg = eng_neg.run()
+            self.assertNotIn(SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL, eng_neg.mode_flags)
+            cmvp_neg = [f for f in env_neg["findings"] if f["rule_id"] == "fips-cmvp:cryptography-pyca"]
+            self.assertEqual(cmvp_neg[0]["determination"], "CANNOT_DETERMINE_STATICALLY")
+
+            # 3. Standalone pip.conf workspace increments os_config (not manifests) so R2 sees 1 assessable file
+            ws_only_pip = Path(tmp) / "ws_only_pip"
+            ws_only_pip.mkdir()
+            (ws_only_pip / "pip.conf").write_text("[global]\nno-binary = cryptography\n", encoding="utf-8")
+            eng_only = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_only_pip)
+            env_only = eng_only.run()
+            self.assertEqual(eng_only.ws_scanner.surface_counts["manifests"], 0)
+            self.assertEqual(eng_only.ws_scanner.surface_counts["os_config"], 1)
+            self.assertEqual(env_only["scope"]["files_inspected"]["total"], 1)
+
+    def test_monorepo_isolation_and_section11_python_limitations(self) -> None:
+        """svc-a --no-binary cryptography does NOT rescue svc-b; §11 Python limitation is scoped to Python workspaces."""
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. Monorepo under shared root UBI 9 Dockerfile: svc-a PASS, svc-b CANNOT_DETERMINE_STATICALLY
+            ws = Path(tmp) / "ws_mono"
+            (ws / "svc-a").mkdir(parents=True)
+            (ws / "svc-b").mkdir(parents=True)
+            (ws / "Dockerfile").write_text(self._UBI9_PLAIN_PIP_DOCKERFILE, encoding="utf-8")
+            (ws / "svc-a" / "requirements.txt").write_text(
+                "--no-binary cryptography\ncryptography==42.0.5\n",
+                encoding="utf-8",
+            )
+            (ws / "svc-b" / "requirements.txt").write_text(
+                "cryptography==42.0.5\n",
+                encoding="utf-8",
+            )
+            env = fips_discovery.FIPSAssessmentEngine(workspace_root=ws).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env), [])
+            by_path = {
+                f["location"]["path"]: f["determination"]
+                for f in env["findings"]
+                if f["rule_id"] == "fips-cmvp:cryptography-pyca"
+            }
+            self.assertEqual(by_path["svc-a/requirements.txt"], "PASS")
+            self.assertEqual(by_path["svc-b/requirements.txt"], "CANNOT_DETERMINE_STATICALLY")
+
+            # Python workspace includes §11 stdlib ssl/hashlib & uv/poetry pip.conf limitation
+            self.assertTrue(
+                any(
+                    "Python standard library ssl and hashlib link OpenSSL independently" in lim
+                    and "uv, poetry" in lim
+                    for lim in env["scope"]["limitations"]
+                )
+            )
+
+            # 2. Non-Python workspace (Go-only) must NOT receive §11 Python limitation
+            ws_go = Path(tmp) / "ws_go"
+            ws_go.mkdir()
+            (ws_go / "main.go").write_text(
+                '//go:debug fips140=only\npackage main\nimport "crypto/sha256"\nvar _ = sha256.New\n',
+                encoding="utf-8",
+            )
+            env_go = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_go).run()
+            self.assertFalse(
+                any("Python standard library ssl and hashlib" in lim for lim in env_go["scope"]["limitations"])
+            )
+
+
+# ==============================================================================
 # MAIN ENTRYPOINT
 # ==============================================================================
 

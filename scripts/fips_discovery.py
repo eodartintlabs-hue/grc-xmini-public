@@ -360,7 +360,9 @@ class WorkspaceCryptoScanner:
             self.surface_counts["manifests"] += 1
             dispatch_manifest_file(self._scan_ctx, fpath, rel, fname)
         elif flc == "pip.conf":
+            self.surface_counts["os_config"] += 1
             dispatch_manifest_file(self._scan_ctx, fpath, rel, fname)
+            return
 
         # Config / Host / IaC checks first
         if rel_lc.endswith("etc/default/grub") or flc == "grub":
@@ -1629,7 +1631,12 @@ class FIPSAssessmentEngine:
         has_local_dockerfile = False
         if m_dir != PurePosixPath("."):
             for r in self.mode_signal_records:
-                if r["flag"].startswith("dockerfile_") or r["flag"] == "os_fips_image":
+                r_name_lc = PurePosixPath(r["path"]).name.lower() if r["path"] else ""
+                if (
+                    r["flag"] == "os_fips_image"
+                    or "dockerfile" in r_name_lc
+                    or r_name_lc == "containerfile"
+                ):
                     s_dir = PurePosixPath(r["path"]).parent if r["path"] else PurePosixPath(".")
                     if s_dir == m_dir or m_dir in s_dir.parents:
                         has_local_dockerfile = True
@@ -1640,9 +1647,13 @@ class FIPSAssessmentEngine:
             flg = r["flag"]
             s_path = PurePosixPath(r["path"]) if r["path"] else PurePosixPath(".")
             s_dir = s_path.parent
+            is_pip_conf_etc = s_path.name.lower() == "pip.conf" and "etc" in s_path.parts
             is_container_sig = (
-                flg in ("os_fips_image", "dockerfile_python_system_openssl", "dockerfile_python_pypi_wheel")
-                or "dockerfile" in s_path.name.lower()
+                (
+                    flg in ("os_fips_image", "dockerfile_python_system_openssl", "dockerfile_python_pypi_wheel")
+                    or "dockerfile" in s_path.name.lower()
+                )
+                and not is_pip_conf_etc
             )
             is_etc_os_sig = ("etc" in s_path.parts) and not is_container_sig
 
@@ -2019,6 +2030,22 @@ class FIPSAssessmentEngine:
             lims.append(
                 "Upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL "
                 "OS package; --force-fips and OPENSSL_CONF reflect static intent only."
+            )
+        python_signal_kinds = (
+            SignalKind.PYTHON_FIPS_MODE_UNENFORCED,
+            SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,
+            SignalKind.DOCKERFILE_PYTHON_PYPI_WHEEL,
+        )
+        if (
+            self.ws_scanner.surface_counts.get("python", 0) > 0
+            or self.ws_scanner.profile_file_counts.get("python", 0) > 0
+            or bool(self.ws_scanner.ecosystems_seen & {"python", "pypi"})
+            or any(s.get("kind") in python_signal_kinds for s in self.ws_scanner.config_signals)
+        ):
+            lims.append(
+                "Python standard library ssl and hashlib link OpenSSL independently of pyca/cryptography, "
+                "and alternative build tools (e.g., uv, poetry) may ignore pip.conf directives; verify "
+                "dynamic OpenSSL FIPS linkage in the runtime environment."
             )
         if self.staleness_warning:
             lims.append(self.staleness_warning)
