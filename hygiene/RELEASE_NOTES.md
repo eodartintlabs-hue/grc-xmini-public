@@ -18,7 +18,7 @@
 </p>
 
 > **Project**: GRCx — The GRC eXperience  
-> **Current release**: `v1.5.4 — Iwakuni` (Restricted Beta / Integration Testing)  
+> **Current release**: `v1.6.0 — Zama` (Restricted Beta / Integration Testing)  
 > **Maintainer**: Byron Turner  
 > This file records **shipped** changes only. Commit and author accountability is tracked in [`PATCH_LOG.md`](PATCH_LOG.md). Planned work lives in [`ROADMAP.md`](ROADMAP.md). Versioning, codenames, and the release procedure live in [`RELEASING.md`](RELEASING.md).
 
@@ -28,6 +28,7 @@
 
 | Version | Codename | Date | Type | Commit | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [`v1.6.0`](#v160--zama) | Zama | 2026-11-22 | Minor | `_TBD after tagging_` | Declarative Language Profiles, Finding Schema v1.1.0, B5 Flagship Language Checks & Triad Sync: Externalized declarative JSON rule packs under `rules/profiles/{go,java,node}.json` (`B1`–`B3`) with `--profiles-dir`; upgraded finding envelope schema to v1.1.0 (`rules/finding_schema.json`) with `scope.languages` and `Languages Assessed` reporting; implemented B5 flagship language profile checks (Go NIST CMVP #5247, `fips140=only` vs `on`, legacy `go.mod < 1.24`, `GOFIPS140`, BoringCrypto `cgo`; Java coupled `BCFIPS` + `approved_only`, priority 1, non-FIPS `BC` conflict, NSS caveat; Node `--force-fips` vs `--enable-fips`, `package.json`, `OPENSSL_CONF`; Python `requirements*.txt` / `pip.conf` H7 linkage); enforced K3 strict fail-fast catalog loading and R2 empty-workspace refusal; synchronized Triad companions GRC-xTEST (`v1.6.0 — Zama`) and GRC-xBOT (`v1.6.0 — Autopolis`) with GRC-xCLOUD pre-beta isolation; 166 unit tests + all 7 engines verified |
 | [`v1.5.4`](#v154--iwakuni) | Iwakuni | 2026-11-21 | Patch | `2a898f0` | FIPS 140-3 Language Profiles Architecture, CMVP #5247 & Parity Harness: Modularized static cryptographic discovery across 7 language profiles under `scripts/fips_profiles/` (`python`, `go`, `java`, `node`, `native`, `rust`, `dotnet`) with zero behavior change; added Go Cryptographic Module NIST FIPS 140-3 Active Certificate #5247 to `rules/cmvp_catalog.json` (v1.1.0); added comprehensive 67-test profile unit test suite (`127/127` unit tests passing) and expanded 9-deliverable golden parity gate (`GRC_REQUIRE_KB_GOLDENS=1`); reconciled `ARCHITECTURE.md` Engine #8 counts and cleaned stale `R8` roadmap entry |
 | [`v1.5.3`](#v153--iwakuni) | Iwakuni | 2026-11-16 | Bug Fix | `916a7ef` | Git bundle container/security hardening & Quartet sync (`XC-H3`, `R8`, `DR-H2` in `GRC-xMINI`; paired with `GRC-xBOT v1.5.3`, `GRC-xTEST v1.5.3`, `GRC-xCLOUD v0.2.1`): enforced `-c core.hooksPath=/dev/null`, `-c protocol.file.allow=never`, `-c safe.directory=*`, and `GIT_LFS_SKIP_SMUDGE=1` in `scripts/grc_bundle.py`, ran `git bundle verify` inside a container-safe temporary bare repo (`DR-H2`), added `provenance_collision` detection & overwrite for spoofed in-bundle `bundle_provenance.json` (`R8`), added regression tests (`test_xch3_git_hardening_flags_and_r8_provenance_collision`), and renamed `KESTRELBRIDGE_FIPS_REVIEW_v2_RESPONSE.md` -> `KESTRELBRIDGE_FIPS_REVIEW_v2_DEBATE.md` |
 | [`v1.5.2`](#v152--iwakuni) | Iwakuni | 2026-11-15 | Bug Fix | `cae9c90` | Priority 3–5 FIPS reconciliation, component scoping & operational hardening (`H4`, `M6` in `GRC-xBOT v1.5.2`; `H5`, `H7`, `M1`, `M3`, `M4`, `M5`, `M7`, `M8` in `GRC-xMINI` & `GRC-xTEST v1.5.2`): added Historical FIPS 140-2 detection (`FAIL_HISTORICAL_FIPS` / `FAIL_HISTORICAL_CERT`) and `FIPSDiscovery` > `CryptoScan` `verification_items` superseding; scoped OE signals per component sub-tree + Dockerfile Python OpenSSL linkage detection (and rebuilt KestrelBridge `v2.0.0` source-built cryptography bundles); added `--fail-on`, `<bundle-stem>@<ref>` naming + `target.checked_out_ref`, trusted provenance lookup, `checksum_status: "NOT_CHECKED"`, Docker preflight + `--host-only`, same-second `_2` auto-dir collision suffix, `55` unit tests (`8/8` suite runners passing), updated docs, and tracked `KESTRELBRIDGE_FIPS_REVIEW_v3.md` |
@@ -52,6 +53,38 @@
 | [`v1.0.2`](#v102--yokosuka) | Yokosuka | 2026-10-18 | Docs | `3445ac6` | Docs reorganized into `amplifying-info/`, `testing/`, `hygiene/` |
 | [`v1.0.1`](#v101--yokosuka) | Yokosuka | 2026-10-18 | Docs | `d038e81` | Codename adoption, release tracking files, live demo runbook |
 | [`v1.0.0`](#v100--yokosuka) | Yokosuka | 2026-10-18 | Beta baseline | `9bc27c3` | Initial 5-phase bundle and AMI review pipeline |
+
+---
+
+## v1.6.0 — Zama
+
+**Declarative Language Profiles, Finding Schema v1.1.0, B5 Flagship Checks & Triad Sync** · November 22, 2026 · Tag `v1.6.0`
+
+This minor release introduces declarative JSON rule packs under `rules/profiles/` (`B1`–`B3`), upgrades the Normalized Finding Envelope schema to `v1.1.0` with per-ecosystem metrics (`scope.languages`), implements flagship language profile checks across Go, Java, Node.js, and Python (`B5`), and synchronizes the GRCx Initiative Triad:
+
+1. **Declarative Language Profiles (`rules/profiles/{go,java,node}.json`, `B1`–`B3`)**:
+   - Externalized language-specific crypto rules and approved-mode signals from code into declarative JSON rule packs (`go.json`, `java.json`, `node.json`).
+   - Added `--profiles-dir` CLI option (default: `rules/profiles/`) to `scripts/fips_discovery.py` (`./grc fips`), enabling customized rule packs while preserving native Python stdlib execution.
+
+2. **Normalized Finding Envelope Schema v1.1.0 (`rules/finding_schema.json`)**:
+   - Added `scope.languages` per-ecosystem reporting, capturing inspected file counts, approved-mode signals detected, CMVP status notes, and determination breakdowns.
+   - Updated Markdown deliverable generators (`fips_assessment.md`) with a dedicated `Languages Assessed` summary table.
+   - Formalized `HISTORICAL` / `FAIL_HISTORICAL_CERT` determination sub-status for transitioned CMVP modules under SP 800-131A Rev. 2.
+
+3. **Flagship Language Profile Detection Hardening (`B5`)**:
+   - **Go**: Full support for NIST FIPS 140-3 Active Certificate CMVP #5247 (Go 1.24+ Go Cryptographic Module v1.0.0), strict `fips140=only` vs. permissive `fips140=on` distinction, legacy `go.mod < 1.24` warnings, `GOFIPS140` configuration signal, and BoringCrypto `cgo` bridge detection.
+   - **Java**: Coupled `BouncyCastleFipsProvider` (`BCFIPS`) with `CryptoServicesRegistrar.setApprovedOnlyMode(true)`, provider priority order enforcement (priority 1), detection of conflicting co-registered non-FIPS `BouncyCastleProvider` (`BC`), and NSS DB binding caveats.
+   - **Node.js**: Process-level enforcement (`--force-fips`) vs. runtime toggle (`--enable-fips` / `crypto.setFips(1)`), `package.json` script inspection, and OpenSSL `OPENSSL_CONF` FIPS provider section activation.
+   - **Python**: AST-based crypto inspection with component-scoped (`H7`) dependency linkage checks across `requirements*.txt` and `pip.conf` (`PIP_NO_BINARY=cryptography` / `--no-binary cryptography` or OS-packaged `python3-cryptography` on UBI 9 CMVP #4857).
+
+4. **Architectural & Compliance Hardening (`K3`, `R2`)**:
+   - **Strict Catalog Loading (`K3`)**: Hardened `load_crypto_catalog(..., strict=True)` to fail fast if any catalog file is missing, unreadable, or invalid JSON.
+   - **Empty Workspace Refusal (`R2`)**: Enforced mandatory exit code `2` when zero assessable files are found in the target workspace, refusing to seal false-positive deliverables unless `--allow-empty` is supplied.
+
+5. **Triad Synchronization & Cloud Pre-Beta Isolation**:
+   - Synchronized minor release `v1.6.0` across the GRCx Initiative Triad: core engine `GRC-xMINI` (`v1.6.0 — Zama`), companion test corpus `GRC-xTEST` (`v1.6.0 — Zama`), and companion co-pilot `GRC-xBOT` (`v1.6.0 — Autopolis`).
+   - Formalized pre-beta track isolation for `GRC-xCLOUD` on an independent sub-`v1.0` (`v0.x`) track (`v0.2.x — Himawari`).
+   - Expanded unit test suite to 166 tests (including parity regression tests), all passing cleanly alongside 7 compliance and testing engine suites.
 
 ---
 

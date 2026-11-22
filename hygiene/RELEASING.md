@@ -43,11 +43,12 @@ GRCx uses Semantic Versioning: `v<MAJOR>.<MINOR>.<PATCH>`.
 | Security / container | Patch | Rebuilding `grc-scanner:local` for new offline CVE databases or base image packages |
 | Docs | Patch | Documentation, diagrams, file naming, `.gitignore`, formatting |
 
-### Companion Repository Synchronization (`GRC-xTEST` & `GRC-xBOT`)
+### Companion Repository Synchronization (Triad & Pre-Beta Cloud Alignment)
 
-The companion test corpus **`GRC-xTEST`** ([`https://github.com/eodartintlabs-hue/grc-xtest.git`](https://github.com/eodartintlabs-hue/grc-xtest.git)) and companion interactive co-pilot **`GRC-xBOT`** are synchronized on **Minor Release numbering** with `GRC-x`:
-* **Minor Version Alignment (`v<MAJOR>.<MINOR>.x`)**: All three Triad repositories advance together across major and minor feature baselines (e.g., `v1.5.0`, `v2.0.0`). `GRC-xTEST` shares the military installation codenames with `GRC-xMINI` (e.g., `v1.5.0 Iwakuni`), while `GRC-xBOT` retains its own racing-circuit codename progression (e.g., `v1.5.0 Tsukuba`).
-* **Decoupled Patch Cadence**: `GRC-xTEST` and `GRC-xBOT` do **not** need to sync down to individual patch releases. When `GRC-x` increments for bug fixes, documentation hygiene, or patch updates (e.g., `v1.5.1`), `GRC-xTEST` and `GRC-xBOT` remain stable on the active minor series (`v1.5.x`) unless new synthetic fixtures or co-pilot playbook changes are specifically introduced.
+The **GRCx Initiative Triad** — consisting of core engine **`GRC-xMINI`**, companion test corpus **`GRC-xTEST`** ([`https://github.com/eodartintlabs-hue/grc-xtest.git`](https://github.com/eodartintlabs-hue/grc-xtest.git)), and companion interactive co-pilot **`GRC-xBOT`** — is synchronized on **Minor Release numbering**:
+* **Minor Version Alignment (`v<MAJOR>.<MINOR>.x`)**: All three Triad repositories advance together across major and minor feature baselines (e.g., `v1.5.0`, `v1.6.0`, `v2.0.0`). `GRC-xTEST` shares the military installation codenames with `GRC-xMINI` (e.g., `v1.5.0 Iwakuni`, `v1.6.0 Zama`), while `GRC-xBOT` retains its own racing-circuit codename progression (e.g., `v1.5.0 Tsukuba`, `v1.6.0 Autopolis`).
+* **Decoupled Patch Cadence**: `GRC-xTEST` and `GRC-xBOT` do **not** need to sync down to individual patch releases. When `GRC-xMINI` increments for bug fixes, documentation hygiene, or patch updates (e.g., `v1.5.1`), `GRC-xTEST` and `GRC-xBOT` remain stable on the active minor series (`v1.5.x`) unless new synthetic fixtures or co-pilot playbook changes are specifically introduced.
+* **Pre-Beta Track Isolation (`GRC-xCLOUD`)**: Per Owner Decision 2026-11-21, cloud control-plane orchestration repository **`GRC-xCLOUD`** is maintained on an independent sub-`v1.0` (`v0.x`) pre-beta release track (e.g., `v0.2.x — Himawari`). It synchronizes via engine-core compatibility notes and never jumps to the `v1.x` Triad numbering line until entering formal production beta.
 
 ---
 

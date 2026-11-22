@@ -20,7 +20,7 @@
   <a href="grc-xtest-guide.md"><b>🎯 GRC-xTEST Guide</b></a>
 </p>
 
-> **Engine**: [`scripts/fips_discovery.py`](../scripts/fips_discovery.py) (`FIPSDiscovery` v1.5.4 — Pipeline Engine #8, with internal [`scripts/fips_profiles/`](../scripts/fips_profiles/) language profile modules)  
+> **Engine**: [`scripts/fips_discovery.py`](../scripts/fips_discovery.py) (`FIPSDiscovery` v1.6.0 — Pipeline Engine #8, with internal [`scripts/fips_profiles/`](../scripts/fips_profiles/) language profile modules)  
 > **CLI Entrypoints**: `./grc fips`, `./grc scan fips` (`./grc scan --fips`), `./grc scan all`, `./grc test fips`, and `python3 scripts/fips_discovery.py`  
 > **Governing Standards**: NIST FIPS 140-3 (SP 800-140C/D), NIST SP 800-131A Rev. 2, FIPS 186-5, NIST SP 800-52 Rev. 2, NIST SP 800-53 Rev. 5 (`SC-13`, `SC-12`, `SC-8`, `SC-8(1)`, `SC-28`, `SC-28(1)`, `IA-7`, `SC-23`, `SI-7`, `SI-17`, `CM-6`)  
 > **Assessed Areas of Concern (AOCs)**: `AOC-03` (Weak/Deprecated Crypto), `AOC-05` (Improper TLS), `AOC-09` (EOL/Unvalidated Crypto Libraries), `AOC-12` (Lack of FIPS Mode)  
@@ -33,6 +33,7 @@
 1. [Overview & FIPS 140-3 Framing](#1-overview--fips-140-3-framing)
    * [1.1 What the Engine Evaluates](#11-what-the-engine-evaluates)
    * [1.2 The Five Conformance Determinations](#12-the-five-conformance-determinations)
+   * [1.3 Flagship Language Profiles & Declarative Rule Packs](#13-flagship-language-profiles--declarative-rule-packs)
 2. [Complete CLI Flags & Options Reference](#2-complete-cli-flags--options-reference)
    * [2.1 Direct Flags for `scripts/fips_discovery.py` (`./grc fips`)](#21-direct-flags-for-scriptsfips_discoverypy-grc-fips)
    * [2.2 Choosing Between `./grc fips`, `./grc scan`, `./grc test`, and Direct Python](#22-choosing-between-grc-fips-grc-scan-grc-test-and-direct-python)
@@ -77,9 +78,40 @@ Where static analysis alone cannot verify runtime FIPS mode or Operational Envir
 |---|---|---|
 | **`PASS`** | Validated module evidence + component-scoped/appliance approved-mode evidence + approved algorithm/parameters | AES-256-GCM via `secrets`, SHA-384 manifest, source-built/system-linked `cryptography` on UBI 9 CMVP `#4857` (`--no-binary cryptography`), `fips=1` + `FIPS` crypto-policy + active `fips_sect` |
 | **`FAIL`** | Disallowed algorithm/protocol, explicit non-FIPS toggle, or unvalidated/historical crypto module | MD5 security digest, AES-ECB, RSA-1024, TLS 1.0/1.1, `fips=0`, `pycryptodome`, `golang.org/x/crypto`, `bc-fips` 1.0.2.5 (Historical) |
-| **`WARN`** *(reserved in `v1.5.4`)* | Reserved in Finding Schema v1.0.0 and policy engine for transitional or advisory notices (no active rule in `v1.5.4` currently emits `WARN`) | Transitional parameter notice or policy/catalog advisory |
+| **`WARN`** *(reserved)* | Reserved in Finding Schema v1.1.0 and policy engine for transitional or advisory notices (no active rule currently emits `WARN`) | Transitional parameter notice or policy/catalog advisory |
 | **`NEEDS_REVIEW`** | Context-dependent or legacy transition item requiring ISSO/assessor confirmation | `hashlib.md5(..., usedforsecurity=False)` for cache keys (`cache.py`), ECDSA `P-224` legacy partner receipt verification |
 | **`CANNOT_DETERMINE_STATICALLY`** | FIPS-capable wrapper is present, but its owning component/workspace lacks static evidence of approved-mode binding | `cryptography==42.0.5` in `gateway/requirements.txt` installed from a prebuilt PyPI wheel or in a component lacking UBI 9 / OpenSSL FIPS linkage (even if an unrelated `docs-site/Dockerfile` uses UBI 9) |
+
+> [!NOTE]
+> Under Finding Envelope Schema `1.1.0`, findings on modules with expired or transitioned CMVP certificates emit `FAIL` with `determination_detail: "FAIL_HISTORICAL_CERT"` (mapping to status `HISTORICAL` in `cmvp_mapping.md` and CBOM output per NIST SP 800-131A Rev. 2 transition rules).
+
+### 1.3 Flagship Language Profiles & Declarative Rule Packs
+
+`fips_discovery.py` externalizes its flagship detection rules into declarative JSON rule packs under [`rules/profiles/`](../rules/profiles/) (`go.json`, `java.json`, `node.json`), loaded via `--profiles-dir` (default: `rules/profiles/`). This decouples policy thresholds from core scanning logic while preserving 100% Python 3.9+ stdlib host execution.
+
+#### Flagship Language Profiles (`B5`)
+* **Go Flagship (`go.py` / `go.json`)**:
+  * Detects NIST FIPS 140-3 Active Certificate **CMVP #5247** (Go Cryptographic Module v1.0.0 in Go 1.24+).
+  * Distinguishes strict approved mode (`//go:debug fips140=only`) vs. permissive mode (`fips140=on`), surfacing warnings if permissive mode is configured without OE enforcement.
+  * Identifies legacy Go versions (`go.mod < 1.24`) incapable of native CMVP #5247 operation.
+  * Evaluates runtime environment intent via `GOFIPS140` configuration signals and legacy BoringCrypto `cgo` bridges (`golang.org/x/crypto`).
+* **Java Flagship (`java.py` / `java.json`)**:
+  * Enforces coupled configuration: Bouncy Castle FIPS (`BouncyCastleFipsProvider` / `BCFIPS`) must be paired with explicit approved-only mode (`CryptoServicesRegistrar.setApprovedOnlyMode(true)`).
+  * Validates provider registration priority (BCFIPS must be installed at Provider Priority 1 in `java.security` or runtime).
+  * Detects conflicting co-registered non-FIPS providers (e.g., standard `BouncyCastleProvider` / `BC` alongside `BCFIPS`).
+  * Emits caveat guidance for NSS database binding (`SunPKCS11` with system NSS DB).
+* **Node.js Flagship (`node.py` / `node.json`)**:
+  * Distinguishes process-level enforcement (`--force-fips` in Node flags) from runtime-toggleable mode (`--enable-fips` / `crypto.setFips(1)`).
+  * Inspects `package.json` scripts and process execution wrappers.
+  * Checks OpenSSL configuration binding (`OPENSSL_CONF` pointing to an activated FIPS provider section).
+* **Python Flagship (`python.py`)**:
+  * AST inspection across standard library and third-party cryptography (`hashlib`, `hmac`, `secrets`, `cryptography`, `pycryptodome`).
+  * Evaluates component-scoped dependency linkage (`H7`): inspects `requirements*.txt` and `pip.conf` for non-binary builds (`PIP_NO_BINARY=cryptography` / `--no-binary cryptography`) or OS-packaged bindings (`python3-cryptography` on UBI 9 CMVP #4857).
+
+#### Engine Architectural Invariants
+* **Strict Catalog Loading (`K3`)**: `load_crypto_catalog(..., strict=True)` enforces fail-fast error checking on startup. If any catalog is missing, unreadable, or malformed JSON, execution aborts immediately with an actionable error.
+* **Empty Workspace Refusal (`R2`)**: Refuses empty or unpopulated workspaces by exiting with code `2` without creating or sealing deliverables in `artifacts/pick-up/`, unless `--allow-empty` is explicitly supplied.
+* **Finding Envelope Schema 1.1.0**: Emits language-level breakdown under `scope.languages` (tracking `files_inspected`, `approved_mode_evidence`, and determination metrics per ecosystem) and generates a dedicated `Languages Assessed` summary table in `fips_assessment.md`.
 
 ---
 
@@ -94,6 +126,7 @@ usage: grc fips [-h] [-w WORKSPACE] [-e EVIDENCE] [--dry-run]
                 [-f {all,terminal,json,markdown,sarif,cbom,cmvp}] [-o OUTPUT]
                 [--policy POLICY] [--cmvp-catalog CMVP_CATALOG]
                 [--crypto-catalog CRYPTO_CATALOG]
+                [--profiles-dir PROFILES_DIR]
                 [--staleness-days STALENESS_DAYS] [--allow-empty]
                 [--fail-on {FAIL,NEEDS_REVIEW,never}]
 ```
@@ -108,6 +141,7 @@ usage: grc fips [-h] [-w WORKSPACE] [-e EVIDENCE] [--dry-run]
 | `--policy` | — | `<path>` | `rules/fips_algorithm_policy.json` | Overrides the FIPS algorithm/protocol policy JSON used for allowed/disallowed checks. |
 | `--cmvp-catalog` | — | `<path>` | `rules/cmvp_catalog.json` | Overrides the offline NIST CMVP validated module snapshot catalog JSON. |
 | `--crypto-catalog` | — | `<path>` | `rules/crypto_catalog.json` | Overrides the cryptographic library and EOL version catalog JSON. |
+| `--profiles-dir` | — | `<path>` | `rules/profiles/` | Path to directory containing declarative language profile rule packs (`go.json`, `java.json`, `node.json`). |
 | `--staleness-days` | — | `<int>` | `90` | Overrides the age threshold (in days) before the offline CMVP catalog emits a staleness warning in `fips_provenance.json` and Markdown reports. |
 | `--allow-empty` | — | *(boolean switch)* | `False` | Permits a `0`-file workspace scan to exit `0` (and write empty-scope deliverables if not in `--dry-run`). Without `--allow-empty`, inspecting `0` assessable files across Python, polyglot source, manifests, deploy/IaC, and OS config emits `[WARN]` on `stderr` and exits with code `2`. |
 | `--fail-on` | — | `FAIL`, `NEEDS_REVIEW`, `never` | `never` | Controls policy-gate exit code after an assessment (`M1`):<br>• `never`: Exit `0` regardless of findings (still exits `2` on `0` inspected files unless `--allow-empty`).<br>• `FAIL`: Exit `1` when any `FAIL` or `WARN` finding exists.<br>• `NEEDS_REVIEW`: Exit `1` when any `FAIL`, `WARN`, `NEEDS_REVIEW`, or `CANNOT_DETERMINE_STATICALLY` finding exists. |
@@ -248,11 +282,11 @@ Inspect the printed path at the bottom (`[SUCCESS] Wrote 7 FIPS assessment deliv
 
 ### 4.2 Use Case 2: `GRC-xBOT` & `GRC-xMINI` (Co-Pilot Guided Assessment of Staged Bundles)
 
-**Scenario**: An analyst or ISSO uses **`GRC-xBOT`** (`v1.5.x — Tsukuba`) as a guided co-pilot alongside **`GRC-xMINI`** to audit an incoming production `.bundle` staged in `GRC-xMINI/artifacts/drop-off/`. Because `GRC-xBOT` actively watches `../GRC-xMINI/artifacts/drop-off/`, `../GRC-xMINI/artifacts/pick-up/`, and `../GRC-xMINI/ephemeral_workspace`, it tailors exact `GRC-xMINI` commands around your staged files.
+**Scenario**: An analyst or ISSO uses **`GRC-xBOT`** (`v1.6.0 — Autopolis`) as a guided co-pilot alongside **`GRC-xMINI`** to audit an incoming production `.bundle` staged in `GRC-xMINI/artifacts/drop-off/`. Because `GRC-xBOT` actively watches `../GRC-xMINI/artifacts/drop-off/`, `../GRC-xMINI/artifacts/pick-up/`, and `../GRC-xMINI/ephemeral_workspace`, it tailors exact `GRC-xMINI` commands around your staged files.
 
 > [!IMPORTANT]
 > Two architectural notes when pairing `GRC-xBOT` with `fips_discovery.py`:
-> 1. `GRC-xBOT` (`v1.5.x — Tsukuba`) routes `"fips"`, `"140-3"`, `"cmvp"`, `"cbom"`, and `"aoc-12"` intents directly to its dedicated **`fips` playbook** (`./grc fips -w <workspace> --dry-run` preview, followed by `./grc fips ... && ./grc report ...`), separates general EOL crypto scans under its **`crypto` playbook**, and routes full multi-engine bundle reviews through its **`bundle` playbook** (`./grc scan -w ./ephemeral_workspace`).
+> 1. `GRC-xBOT` (`v1.6.0 — Autopolis`) routes `"fips"`, `"140-3"`, `"cmvp"`, `"cbom"`, and `"aoc-12"` intents directly to its dedicated **`fips` playbook** (`./grc fips -w <workspace> --dry-run` preview, followed by `./grc fips ... && ./grc report ...`), separates general EOL crypto scans under its **`crypto` playbook**, and routes full multi-engine bundle reviews through its **`bundle` playbook** (`./grc scan -w ./ephemeral_workspace`).
 > 2. When `artifacts/drop-off/` contains a `.bundle` and `./ephemeral_workspace` does not yet exist, `GRC-xBOT`'s `fips`, `crypto`, and `bundle` playbooks restore the selected release tag read-only before scanning and disclose any skipped bundles or release tags.
 
 #### Step 1: Stage Your Release Bundle into `GRC-xMINI/artifacts/drop-off/`
@@ -317,7 +351,7 @@ Finish by running `./grc-bot status` from `~/Desktop/GRC-xBOT` to verify the new
 
 ### 4.3 Use Case 3: `GRC-xMINI` Through `GRC-xBOT` with `GRC-xTEST` (Full Triad Sandbox & Training)
 
-**Scenario**: You have the complete **GRCx Initiative Triad** side-by-side (`~/Desktop/GRC-xMINI`, `~/Desktop/GRC-xBOT`, `~/Desktop/GRC-xTEST`) and want to onboard an analyst, rehearse a FIPS audit via `GRC-xBOT`, or run guided sandbox exercises without touching production data.
+**Scenario**: You have the complete **GRCx Initiative Triad** side-by-side (`~/Desktop/GRC-xMINI` [v1.6.0 — Zama], `~/Desktop/GRC-xBOT` [v1.6.0 — Autopolis], `~/Desktop/GRC-xTEST` [v1.6.0 — Zama]) and want to onboard an analyst, rehearse a FIPS audit via `GRC-xBOT`, or run guided sandbox exercises without touching production data.
 
 There are **two Triad workflows** depending on whether `GRC-xMINI/artifacts/drop-off/` is empty or staged with a `GRC-xTEST` FIPS bundle:
 
@@ -441,7 +475,7 @@ cd ~/Desktop/GRC-xMINI
 
 > **Pre-flight for Docker-based `./grc scan --fips` demos**: If you plan to run `./grc scan --fips` (instead of host-native `./grc fips`), confirm Docker Desktop is up (`docker info >/dev/null 2>&1`) and `grc-scanner:local` is built (`./grc docker-build`) before recording.
 
-**Expected Baseline Progression (`fips_discovery.py` v1.5.4):**
+**Expected Baseline Progression (`fips_discovery.py` v1.6.0):**
 
 | Release | Story | FAIL | NEEDS_REVIEW | CANNOT_DETERMINE_STATICALLY | PASS |
 |---|---|---|---|---|---|
