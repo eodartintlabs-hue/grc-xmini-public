@@ -38,7 +38,12 @@ try:
         DependencyExtractor,
         load_crypto_catalog,
     )
-    from fips_profiles import _PythonCryptoVisitor, profile_for_file
+    from fips_profiles import (
+        _PythonCryptoVisitor,
+        dispatch_deploy_file,
+        dispatch_manifest_file,
+        profile_for_file,
+    )
     from fips_profiles.base import (
         DEFAULT_PROFILES_DIR,
         _NONSEC_HINT_RE,
@@ -76,7 +81,12 @@ except ImportError:
         DependencyExtractor,
         load_crypto_catalog,
     )
-    from fips_profiles import _PythonCryptoVisitor, profile_for_file
+    from fips_profiles import (
+        _PythonCryptoVisitor,
+        dispatch_deploy_file,
+        dispatch_manifest_file,
+        profile_for_file,
+    )
     from fips_profiles.base import (
         DEFAULT_PROFILES_DIR,
         _NONSEC_HINT_RE,
@@ -272,6 +282,9 @@ class WorkspaceCryptoScanner:
         )
         if is_manifest:
             self.surface_counts["manifests"] += 1
+            dispatch_manifest_file(self._scan_ctx, fpath, rel, fname)
+        elif flc == "pip.conf":
+            dispatch_manifest_file(self._scan_ctx, fpath, rel, fname)
 
         # Config / Host / IaC checks first
         if rel_lc.endswith("etc/default/grub") or flc == "grub":
@@ -524,11 +537,6 @@ class WorkspaceCryptoScanner:
         if buf_parts:
             logical_cmds.append((buf_start, " ".join(buf_parts)))
 
-        has_sys_openssl_py = False
-        sys_py_line = 1
-        has_pypi_wheel_py = False
-        pypi_wheel_line = 1
-
         for idx, line in logical_cmds:
             m_from = re.match(r'^FROM\s+(?:--platform=[^\s]+\s+)?([^\s]+)', line, re.IGNORECASE)
             if m_from:
@@ -539,38 +547,8 @@ class WorkspaceCryptoScanner:
                     "image": m_from.group(1),
                     "snippet": line,
                 })
-            if re.search(r'GODEBUG\s*=\s*["\']?[^"\']*fips140=(on|only)', line):
-                self.config_signals.append({"kind": "go_fips_enabled", "path": rel, "line": idx, "snippet": line})
-            elif re.search(r'GODEBUG\s*=\s*["\']?[^"\']*fips140=off', line):
-                self.config_signals.append({"kind": "go_fips_disabled", "path": rel, "line": idx, "snippet": line})
-            if "GOEXPERIMENT=boringcrypto" in line:
-                self.config_signals.append({"kind": "go_boringcrypto_enabled", "path": rel, "line": idx, "snippet": line})
-            if "--enable-fips" in line or "--force-fips" in line:
-                self.config_signals.append({"kind": "node_fips_enabled", "path": rel, "line": idx, "snippet": line})
 
-            if re.search(r'\b(dnf|yum|microdnf|apt-get|apt|apk|zypper)\b.*\b(python3?-cryptography|py3-cryptography)\b', line, re.IGNORECASE) or (
-                re.search(r'--no-binary(?:\s+|=)(?::all:|.*\bcryptography\b)', line, re.IGNORECASE)
-            ) or re.search(r'\bPIP_NO_BINARY\s*=\s*["\']?(?::all:|[^"\']*\bcryptography\b)', line, re.IGNORECASE):
-                has_sys_openssl_py = True
-                sys_py_line = idx
-            elif re.search(r'\bpip3?\s+install\b', line, re.IGNORECASE):
-                has_pypi_wheel_py = True
-                pypi_wheel_line = idx
-
-        if has_sys_openssl_py:
-            self.config_signals.append({
-                "kind": "dockerfile_python_system_openssl",
-                "path": rel,
-                "line": sys_py_line,
-                "evidence_tag": f"{rel}:system-openssl-linked",
-            })
-        elif has_pypi_wheel_py:
-            self.config_signals.append({
-                "kind": "dockerfile_python_pypi_wheel",
-                "path": rel,
-                "line": pypi_wheel_line,
-                "evidence_tag": f"{rel}:pypi-wheel-install",
-            })
+        dispatch_deploy_file(self._scan_ctx, "dockerfile", rel, logical_cmds)
 
     def _scan_iac_hcl(self, fpath: Path, rel: str) -> None:
         text = self._read_text(fpath)
@@ -649,14 +627,15 @@ class WorkspaceCryptoScanner:
         text = self._read_text(fpath)
         if text is None:
             return
+        yaml_lines: List[Tuple[int, str]] = []
         for idx, raw_line in enumerate(text.splitlines(), start=1):
             line = raw_line.split("#", 1)[0].strip()
             if not line:
                 continue
-            if re.search(r'GODEBUG.*fips140=(on|only)', line):
-                self.config_signals.append({"kind": "go_fips_enabled", "path": rel, "line": idx, "snippet": raw_line.strip()})
+            yaml_lines.append((idx, raw_line.strip()))
             if re.search(r'minVersion\s*:\s*["\']?VersionTLS1[01]["\']?', line) or re.search(r'tlsMinimumProtocolVersion\s*:\s*["\']?TLSv1_[01]["\']?', line):
                 self.assets.append(CryptoAssetRecord("protocol", "tls1.0", "yaml", rel, idx, "K8s TLS minVersion", "config", "HIGH", snippet=raw_line))
+        dispatch_deploy_file(self._scan_ctx, "yaml", rel, yaml_lines)
 
 
 # ==============================================================================
@@ -704,33 +683,6 @@ class FIPSAssessmentEngine:
         self.ws_scanner.scan()
         self.dependencies = DependencyExtractor.extract_from_workspace(self.workspace_root)
         self.cargo_features = DependencyExtractor.extract_cargo_features(self.workspace_root)
-
-        cargo_files = [
-            p.relative_to(self.workspace_root).as_posix()
-            for p in sorted(self.workspace_root.rglob("Cargo.toml"))
-            if not (set(p.relative_to(self.workspace_root).parts) & SKIP_DIRS)
-        ]
-        cargo_path = cargo_files[0] if len(cargo_files) == 1 else "Cargo.toml"
-
-        # Register Cargo 'fips' feature signals
-        for crate, feats in self.cargo_features.items():
-            if crate in ("aws-lc-rs", "aws-lc-fips-sys", "rustls", "boring") and "fips" in feats:
-                c_match = cargo_path
-                if len(cargo_files) > 1:
-                    for cand_rel in cargo_files:
-                        try:
-                            if crate in (self.workspace_root / cand_rel).read_text(encoding="utf-8", errors="ignore").lower():
-                                c_match = cand_rel
-                                break
-                        except OSError:
-                            pass
-                self.ws_scanner.config_signals.append({
-                    "kind": "rust_fips_feature",
-                    "path": c_match,
-                    "line": 1,
-                    "snippet": f'{crate} features = {sorted(feats)}',
-                    "evidence_tag": f"{c_match}:{crate}[fips]",
-                })
 
         self._evaluate_config_signals()
         self._evaluate_assets()

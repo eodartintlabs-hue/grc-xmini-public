@@ -14,7 +14,7 @@ Zero Disk I/O at Import Time.
 
 import re
 from pathlib import Path
-from typing import Tuple
+from typing import Sequence, Tuple
 
 from .base import (
     _SECURITY_VAR_RE,
@@ -112,3 +112,21 @@ class NodeProfile(LanguageProfile):
                 ctx.assets[start_idx:],
                 key=lambda a: (a.line_start or 0, _node_detector_rank(a.api)),
             )
+
+    def scan_deploy_file(
+        self,
+        ctx: ScanContext,
+        file_kind: str,
+        rel: str,
+        logical_lines: Sequence[Tuple[int, str]],
+    ) -> None:
+        if file_kind != "dockerfile":
+            return
+        for idx, line in logical_lines:
+            if "--enable-fips" in line or "--force-fips" in line:
+                ctx.config_signals.append({
+                    "kind": SignalKind.NODE_FIPS_ENABLED,
+                    "path": rel,
+                    "line": idx,
+                    "snippet": line,
+                })

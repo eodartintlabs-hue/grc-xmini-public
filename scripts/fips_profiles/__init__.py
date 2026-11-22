@@ -11,7 +11,9 @@ Zero External Dependencies: 100% Python 3.9+ Standard Library.
 Zero Disk I/O at Import Time.
 """
 
-from typing import Optional, Tuple
+import fnmatch
+from pathlib import Path
+from typing import Optional, Sequence, Tuple
 
 from .base import (
     CONFLICTING_MODE_FLAGS,
@@ -69,6 +71,44 @@ def profile_for_file(fname: str) -> Optional[LanguageProfile]:
     return None
 
 
+def _matches_manifest_name(fname: str, patterns: Tuple[str, ...]) -> bool:
+    """Case-insensitive basename or glob match against a profile's `manifest_names`."""
+    if not patterns:
+        return False
+    flc = fname.lower()
+    for pat in patterns:
+        pat_lc = pat.lower()
+        if "*" in pat_lc or "?" in pat_lc or "[" in pat_lc:
+            if fnmatch.fnmatchcase(flc, pat_lc):
+                return True
+        elif flc == pat_lc:
+            return True
+    return False
+
+
+def dispatch_deploy_file(
+    ctx: ScanContext,
+    file_kind: str,
+    rel: str,
+    logical_lines: Sequence[Tuple[int, str]],
+) -> None:
+    """Invokes `scan_deploy_file` on every registered profile in deterministic registry order."""
+    for profile in PROFILES:
+        profile.scan_deploy_file(ctx, file_kind, rel, logical_lines)
+
+
+def dispatch_manifest_file(
+    ctx: ScanContext,
+    fpath: Path,
+    rel: str,
+    fname: str,
+) -> None:
+    """Invokes `scan_manifest_file` on every registered profile whose `manifest_names` match `fname`."""
+    for profile in PROFILES:
+        if _matches_manifest_name(fname, profile.manifest_names):
+            profile.scan_manifest_file(ctx, fpath, rel, fname)
+
+
 __all__ = [
     "CONFLICTING_MODE_FLAGS",
     "CORE_SIGNAL_KINDS",
@@ -96,6 +136,8 @@ __all__ = [
     "_SECURITY_VAR_RE",
     "_redact_snippet",
     "_strip_c_style_comments",
+    "dispatch_deploy_file",
+    "dispatch_manifest_file",
     "get_loaded_profile_packs",
     "get_profile_pack",
     "load_profile_pack",

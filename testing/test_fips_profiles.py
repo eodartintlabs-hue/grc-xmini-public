@@ -80,6 +80,8 @@ from fips_profiles import (  # noqa: E402
     _SECURITY_VAR_RE,
     _redact_snippet,
     _strip_c_style_comments,
+    dispatch_deploy_file,
+    dispatch_manifest_file,
     get_loaded_profile_packs,
     get_profile_pack,
     load_profile_pack,
@@ -2118,6 +2120,262 @@ class TestCatalogProvenanceAndStrictLoading(unittest.TestCase):
                     "rules/profiles/node.json",
                 ],
             )
+
+
+# ==============================================================================
+# 11. DEPLOY & MANIFEST HOOK TESTS (Phase B Step B3)
+# ==============================================================================
+
+class TestDeployAndManifestHooks(unittest.TestCase):
+    """Validates Phase B Step B3 file-level deploy hooks and explicit manifest hooks."""
+
+    def test_python_dockerfile_multiline_precedence_and_statelessness(self) -> None:
+        """
+        Verifies PythonProfile.scan_deploy_file:
+          1. Multi-line backslash-continued Dockerfile installing system-linked
+             cryptography wins over plain `pip install` in the same Dockerfile.
+          2. Calling scan_deploy_file across two Dockerfiles on the SAME PythonProfile
+             instance leaks zero state from the first file into the second.
+          3. YAML deploy files are ignored by PythonProfile.
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            # Multi-line backslash-continued Dockerfile where pip install appears AFTER system package
+            (ws / "Dockerfile").write_text(
+                "FROM registry.access.redhat.com/ubi9/python-312\n"
+                "RUN dnf install -y \\\n"
+                "    python3-cryptography && \\\n"
+                "    dnf clean all\n"
+                "RUN pip install --no-cache-dir flask\n",
+                encoding="utf-8",
+            )
+            # Second Dockerfile in a subdirectory using only plain PyPI wheel install
+            sub = ws / "worker"
+            sub.mkdir()
+            (sub / "Dockerfile").write_text(
+                "FROM python:3.12-slim\n"
+                "RUN pip3 install cryptography\n",
+                encoding="utf-8",
+            )
+
+            scanner = fips_discovery.WorkspaceCryptoScanner(ws)
+            scanner.scan()
+
+            py_sigs = [
+                s for s in scanner.config_signals
+                if s["kind"] in (
+                    SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,
+                    SignalKind.DOCKERFILE_PYTHON_PYPI_WHEEL,
+                )
+            ]
+            by_path = {s["path"]: s for s in py_sigs}
+            self.assertEqual(set(by_path.keys()), {"Dockerfile", "worker/Dockerfile"})
+            self.assertEqual(by_path["Dockerfile"]["kind"], SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL)
+            self.assertEqual(by_path["Dockerfile"]["line"], 2)
+            self.assertEqual(by_path["Dockerfile"]["evidence_tag"], "Dockerfile:system-openssl-linked")
+            # Zero cross-file leakage from root Dockerfile into worker/Dockerfile
+            self.assertEqual(by_path["worker/Dockerfile"]["kind"], SignalKind.DOCKERFILE_PYTHON_PYPI_WHEEL)
+            self.assertEqual(by_path["worker/Dockerfile"]["line"], 2)
+            self.assertEqual(by_path["worker/Dockerfile"]["evidence_tag"], "worker/Dockerfile:pypi-wheel-install")
+
+        # Direct profile test: --no-binary after pip install still wins; YAML ignored
+        profile = PythonProfile()
+        ctx1 = ScanContext(Path("/virtual"))
+        profile.scan_deploy_file(
+            ctx1,
+            "dockerfile",
+            "svc/Dockerfile",
+            [
+                (1, "FROM registry.access.redhat.com/ubi9/ubi-minimal"),
+                (2, "RUN pip install -r requirements.txt"),
+                (3, "RUN pip install --no-binary cryptography cryptography==42.0.5"),
+            ],
+        )
+        self.assertEqual(len(ctx1.config_signals), 1)
+        self.assertEqual(ctx1.config_signals[0]["kind"], SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL)
+        self.assertEqual(ctx1.config_signals[0]["line"], 3)
+
+        ctx2 = ScanContext(Path("/virtual"))
+        profile.scan_deploy_file(
+            ctx2,
+            "dockerfile",
+            "other/Dockerfile",
+            [(1, "RUN pip install cryptography==42.0.5")],
+        )
+        self.assertEqual(len(ctx2.config_signals), 1)
+        self.assertEqual(ctx2.config_signals[0]["kind"], SignalKind.DOCKERFILE_PYTHON_PYPI_WHEEL)
+
+        ctx_yaml = ScanContext(Path("/virtual"))
+        profile.scan_deploy_file(
+            ctx_yaml,
+            "yaml",
+            "deploy.yaml",
+            [(1, "command: pip install cryptography")],
+        )
+        self.assertEqual(ctx_yaml.config_signals, [])
+
+    def test_go_deploy_file_dockerfile_and_yaml(self) -> None:
+        """Verifies GoProfile.scan_deploy_file handles Dockerfile and YAML deploy signals cleanly."""
+        profile = GoProfile()
+        ctx_df = ScanContext(Path("/virtual"))
+        profile.scan_deploy_file(
+            ctx_df,
+            "dockerfile",
+            "go/Dockerfile",
+            [
+                (1, "FROM golang:1.24"),
+                (2, "ENV GODEBUG=fips140=only"),
+                (3, "ENV GODEBUG=fips140=off"),
+                (4, "RUN GOEXPERIMENT=boringcrypto go build ./..."),
+            ],
+        )
+        self.assertEqual(
+            [(s["kind"], s["line"]) for s in ctx_df.config_signals],
+            [
+                (SignalKind.GO_FIPS_ENABLED, 2),
+                (SignalKind.GO_FIPS_DISABLED, 3),
+                (SignalKind.GO_BORINGCRYPTO_ENABLED, 4),
+            ],
+        )
+
+        # YAML: ignores full-line comments and preserves raw line snippet for active lines
+        ctx_yml = ScanContext(Path("/virtual"))
+        profile.scan_deploy_file(
+            ctx_yml,
+            "yaml",
+            "k8s/deploy.yaml",
+            [
+                (1, "# value: GODEBUG=fips140=only"),
+                (2, "value: GODEBUG=fips140=only # enforce strict"),
+            ],
+        )
+        self.assertEqual(len(ctx_yml.config_signals), 1)
+        self.assertEqual(ctx_yml.config_signals[0]["kind"], SignalKind.GO_FIPS_ENABLED)
+        self.assertEqual(ctx_yml.config_signals[0]["line"], 2)
+        self.assertEqual(ctx_yml.config_signals[0]["snippet"], "value: GODEBUG=fips140=only # enforce strict")
+
+    def test_node_deploy_file_dockerfile_and_yaml_ignore(self) -> None:
+        """Verifies NodeProfile.scan_deploy_file detects --enable-fips/--force-fips in Dockerfiles only."""
+        profile = NodeProfile()
+        ctx = ScanContext(Path("/virtual"))
+        profile.scan_deploy_file(
+            ctx,
+            "dockerfile",
+            "portal/Dockerfile",
+            [
+                (1, 'CMD ["node", "--force-fips", "server.js"]'),
+                (2, 'ENTRYPOINT ["node", "--enable-fips", "worker.js"]'),
+                (3, 'RUN npm ci'),
+            ],
+        )
+        self.assertEqual(len(ctx.config_signals), 2)
+        self.assertTrue(all(s["kind"] == SignalKind.NODE_FIPS_ENABLED for s in ctx.config_signals))
+        self.assertEqual([s["line"] for s in ctx.config_signals], [1, 2])
+
+        ctx_yml = ScanContext(Path("/virtual"))
+        profile.scan_deploy_file(ctx_yml, "yaml", "deploy.yaml", [(1, 'args: ["--force-fips"]')])
+        self.assertEqual(ctx_yml.config_signals, [])
+
+    def test_rust_manifest_hook_cargo_toml_and_no_manifest_double_count(self) -> None:
+        """
+        Verifies RustProfile.scan_manifest_file:
+          1. Extracts Cargo `fips` features via TOML and regex fallback.
+          2. Emits exact `rust_fips_feature` signal shape during WorkspaceCryptoScanner.scan().
+          3. Does NOT double-count `surface_counts["manifests"]`, and `pip.conf` does NOT increment it.
+          4. Preserves `FIPSAssessmentEngine.cargo_features` and avoids duplicate findings.
+        """
+        self.assertEqual(RustProfile.manifest_names, ("Cargo.toml",))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            (ws / "Cargo.toml").write_text(
+                '[package]\nname = "demo"\nversion = "0.1.0"\n\n'
+                '[dependencies]\n'
+                'aws-lc-rs = { version = "1.9.3", features = ["bindgen", "fips"] }\n'
+                'serde = { version = "1.0", features = ["fips"] }\n'
+                'rustls = { version = "0.23", features = ["ring"] }\n\n'
+                '[features]\n'
+                'fips-tls = ["rustls/fips", "boring?/fips"]\n',
+                encoding="utf-8",
+            )
+            (ws / "pip.conf").write_text("[global]\nno-binary = cryptography\n", encoding="utf-8")
+
+            # Direct RustProfile.scan_manifest_file check
+            ctx = ScanContext(ws)
+            RustProfile().scan_manifest_file(ctx, ws / "Cargo.toml", "Cargo.toml", "Cargo.toml")
+            by_tag = {s["evidence_tag"]: s for s in ctx.config_signals}
+            self.assertEqual(
+                set(by_tag.keys()),
+                {"Cargo.toml:aws-lc-rs[fips]", "Cargo.toml:rustls[fips]", "Cargo.toml:boring[fips]"},
+            )
+            aws_sig = by_tag["Cargo.toml:aws-lc-rs[fips]"]
+            self.assertEqual(aws_sig["kind"], SignalKind.RUST_FIPS_FEATURE)
+            self.assertEqual(aws_sig["path"], "Cargo.toml")
+            self.assertEqual(aws_sig["line"], 1)
+            self.assertEqual(aws_sig["snippet"], "aws-lc-rs features = ['bindgen', 'fips']")
+
+            # Regex fallback path (unparseable TOML)
+            bad_toml = ws / "fallback_Cargo.toml"
+            bad_toml.write_text(
+                '[dependencies\naws-lc-rs = { version = "1.7.0", features = ["fips"] }\n',
+                encoding="utf-8",
+            )
+            ctx_fb = ScanContext(ws)
+            RustProfile().scan_manifest_file(ctx_fb, bad_toml, "sub/Cargo.toml", "Cargo.toml")
+            self.assertEqual(len(ctx_fb.config_signals), 1)
+            self.assertEqual(ctx_fb.config_signals[0]["evidence_tag"], "sub/Cargo.toml:aws-lc-rs[fips]")
+            bad_toml.unlink()
+
+            # End-to-end WorkspaceCryptoScanner & FIPSAssessmentEngine check
+            eng = fips_discovery.FIPSAssessmentEngine(workspace_root=ws)
+            env = eng.run()
+            # Only Cargo.toml is counted as a manifest (not double-counted; pip.conf is not a manifest)
+            self.assertEqual(eng.ws_scanner.surface_counts["manifests"], 1)
+            # Engine still exposes cargo_features cleanly
+            self.assertIn("fips", eng.cargo_features.get("aws-lc-rs", set()))
+            # Exactly one finding per FIPS-enabled crate (no duplicate from old engine loop)
+            rust_findings = [f for f in env["findings"] if f["rule_id"] == "fips-cfg:rust-fips-feature"]
+            self.assertEqual(len(rust_findings), 3)
+
+    def test_dispatch_deploy_and_manifest_helpers(self) -> None:
+        """Verifies dispatch_deploy_file and dispatch_manifest_file route across registered profiles."""
+        ctx = ScanContext(Path("/virtual"))
+        dispatch_deploy_file(
+            ctx,
+            "dockerfile",
+            "Dockerfile",
+            [
+                (1, "ENV GODEBUG=fips140=only"),
+                (2, 'CMD ["node", "--force-fips", "app.js"]'),
+                (3, "RUN dnf install -y python3-cryptography"),
+            ],
+        )
+        kinds = [s["kind"] for s in ctx.config_signals]
+        self.assertEqual(
+            kinds,
+            [
+                SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,
+                SignalKind.GO_FIPS_ENABLED,
+                SignalKind.NODE_FIPS_ENABLED,
+            ],
+        )
+
+        # dispatch_manifest_file routes Cargo.toml to RustProfile and ignores non-matching manifests
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            cargo = ws / "Cargo.toml"
+            cargo.write_text(
+                '[dependencies]\naws-lc-rs = { version = "1.7.0", features = ["fips"] }\n',
+                encoding="utf-8",
+            )
+            pkg = ws / "package.json"
+            pkg.write_text('{"name": "demo"}\n', encoding="utf-8")
+
+            m_ctx = ScanContext(ws)
+            dispatch_manifest_file(m_ctx, cargo, "Cargo.toml", "Cargo.toml")
+            dispatch_manifest_file(m_ctx, pkg, "package.json", "package.json")
+            self.assertEqual(len(m_ctx.config_signals), 1)
+            self.assertEqual(m_ctx.config_signals[0]["kind"], SignalKind.RUST_FIPS_FEATURE)
 
 
 # ==============================================================================

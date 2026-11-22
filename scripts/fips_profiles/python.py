@@ -13,8 +13,9 @@ Zero Disk I/O at Import Time.
 """
 
 import ast
+import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from .base import (
     _NONSEC_HINT_RE,
@@ -669,3 +670,52 @@ class PythonProfile(LanguageProfile):
         visitor.visit(tree)
         ctx.assets.extend(visitor.assets)
         ctx.config_signals.extend(visitor.config_signals)
+
+    def scan_deploy_file(
+        self,
+        ctx: ScanContext,
+        file_kind: str,
+        rel: str,
+        logical_lines: Sequence[Tuple[int, str]],
+    ) -> None:
+        if file_kind != "dockerfile":
+            return
+        has_sys_openssl_py = False
+        sys_py_line = 1
+        has_pypi_wheel_py = False
+        pypi_wheel_line = 1
+
+        for idx, line in logical_lines:
+            if (
+                re.search(
+                    r'\b(dnf|yum|microdnf|apt-get|apt|apk|zypper)\b.*\b(python3?-cryptography|py3-cryptography)\b',
+                    line,
+                    re.IGNORECASE,
+                )
+                or re.search(r'--no-binary(?:\s+|=)(?::all:|.*\bcryptography\b)', line, re.IGNORECASE)
+                or re.search(
+                    r'\bPIP_NO_BINARY\s*=\s*["\']?(?::all:|[^"\']*\bcryptography\b)',
+                    line,
+                    re.IGNORECASE,
+                )
+            ):
+                has_sys_openssl_py = True
+                sys_py_line = idx
+            elif re.search(r'\bpip3?\s+install\b', line, re.IGNORECASE):
+                has_pypi_wheel_py = True
+                pypi_wheel_line = idx
+
+        if has_sys_openssl_py:
+            ctx.config_signals.append({
+                "kind": SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,
+                "path": rel,
+                "line": sys_py_line,
+                "evidence_tag": f"{rel}:system-openssl-linked",
+            })
+        elif has_pypi_wheel_py:
+            ctx.config_signals.append({
+                "kind": SignalKind.DOCKERFILE_PYTHON_PYPI_WHEEL,
+                "path": rel,
+                "line": pypi_wheel_line,
+                "evidence_tag": f"{rel}:pypi-wheel-install",
+            })
