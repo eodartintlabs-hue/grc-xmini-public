@@ -54,6 +54,7 @@ import crypto_lib_scan  # noqa: E402
 import fips_discovery  # noqa: E402
 import fips_profiles  # noqa: E402
 import grc_common  # noqa: E402
+import grc_reporter  # noqa: E402
 from fips_profiles import (  # noqa: E402
     CONFLICTING_MODE_FLAGS,
     CORE_SIGNAL_KINDS,
@@ -2593,6 +2594,257 @@ class TestSignalOwnershipAndEvaluationAPI(unittest.TestCase):
         )
         with self.assertRaises(TypeError):
             CONFLICTING_MODE_FLAGS["foo"] = "bar"  # type: ignore[index]
+
+
+# ==============================================================================
+# 13. SCHEMA 1.1.0, HISTORICAL (K2/R5), LANGUAGES ASSESSED & MANDATORY R2 (Step B4)
+# ==============================================================================
+
+class TestSchema110HistoricalLanguagesAndR2(unittest.TestCase):
+    """Validates Phase B Step B4: Schema 1.1.0, HISTORICAL fips_status, scope.languages, and R2."""
+
+    def test_schema_110_scope_languages_and_historical_validation(self) -> None:
+        """Verifies rules/finding_schema.json v1.1.0, stale draft removal, and strict validator checks."""
+        schema = json.loads((REPO_ROOT / "rules" / "finding_schema.json").read_text(encoding="utf-8"))
+        self.assertEqual(schema["$id"], "https://grc-xmini.local/schemas/finding/1.1.0")
+        self.assertIn("HISTORICAL", schema["$defs"]["fips_extension"]["properties"]["fips_status"]["enum"])
+        self.assertIn("HISTORICAL", grc_common.VALID_FIPS_STATUSES)
+        self.assertIn("languages", schema["properties"]["scope"]["properties"])
+        self.assertFalse(schema["properties"]["scope"]["properties"]["languages"]["items"]["additionalProperties"])
+
+        # Stale draft copy removed
+        self.assertFalse((REPO_ROOT / "security-reviews" / "finding_schema.json").exists())
+
+        # Valid v1.1.0 envelope with scope.languages and HISTORICAL passes cleanly
+        base_env: Dict[str, Any] = {
+            "schema_version": "1.1.0",
+            "engine": {"name": "FIPSDiscovery", "version": "1.6.0"},
+            "generated_at": "2026-11-22T00:00:00Z",
+            "scope": {
+                "assessed_controls": ["SC-13"],
+                "languages": [
+                    {
+                        "language": "java",
+                        "files_inspected": 1,
+                        "approved_mode_evidence": ["java.security:1"],
+                        "cmvp_status_note": "bc-fips 1.0.2.5 -> #3673 (FIPS 140-2 HISTORICAL)",
+                        "counts": {
+                            "FAIL": 1,
+                            "WARN": 0,
+                            "NEEDS_REVIEW": 0,
+                            "CANNOT_DETERMINE_STATICALLY": 0,
+                            "PASS": 0,
+                        },
+                    }
+                ],
+            },
+            "findings": [
+                {
+                    "finding_id": "fipsdisc-1234567890abcdef",
+                    "rule_id": "fips-cmvp:bc-fips-1x",
+                    "aoc": {"id": "AOC-09", "title": "Crypto Dependencies"},
+                    "controls": ["SC-13"],
+                    "determination": "FAIL",
+                    "determination_detail": "FAIL_HISTORICAL_CERT",
+                    "severity": "HIGH",
+                    "subject": {"kind": "module", "name": "bc-fips", "version": "1.0.2.5", "ecosystem": "maven"},
+                    "location": {"kind": "manifest", "path": "pom.xml"},
+                    "detection": {"method": "manifest", "confidence": "HIGH"},
+                    "title": "Historical FIPS 140-2 module certificate only: bc-fips (1.0.2.5)",
+                    "message": "Maps only to Historical FIPS 140-2 cert #3673.",
+                    "remediation": "Upgrade to bc-fips 2.0.0+.",
+                    "extensions": {
+                        "fips": {
+                            "fips_status": "HISTORICAL",
+                            "cmvp_cert": "3673",
+                            "cert_standard": "FIPS 140-2",
+                            "cert_status": "Historical",
+                        }
+                    },
+                }
+            ],
+        }
+        self.assertEqual(grc_common.validate_finding_envelope(base_env), [])
+
+        # Reject unexpected field in scope.languages[0]
+        bad_extra = json.loads(json.dumps(base_env))
+        bad_extra["scope"]["languages"][0]["unexpected_field"] = True
+        self.assertTrue(any("Unexpected scope.languages[0]" in e for e in grc_common.validate_finding_envelope(bad_extra)))
+
+        # Reject boolean or negative counts / files_inspected
+        bad_bool = json.loads(json.dumps(base_env))
+        bad_bool["scope"]["languages"][0]["files_inspected"] = True
+        self.assertTrue(any("files_inspected" in e for e in grc_common.validate_finding_envelope(bad_bool)))
+
+        bad_cnt = json.loads(json.dumps(base_env))
+        bad_cnt["scope"]["languages"][0]["counts"]["EXTRA"] = 0
+        self.assertTrue(any("counts" in e for e in grc_common.validate_finding_envelope(bad_cnt)))
+
+        # Reject invalid fips_status
+        bad_stat = json.loads(json.dumps(base_env))
+        bad_stat["findings"][0]["extensions"]["fips"]["fips_status"] = "DEPRECATED_LEGACY"
+        self.assertTrue(any("fips_status" in e for e in grc_common.validate_finding_envelope(bad_stat)))
+
+    def test_k2_r5_historical_fips_status_in_cryptoscan_and_fips_discovery(self) -> None:
+        """Verifies K2/R5: bc-fips 1.0.2.5 and OpenSSL 1.x emit HISTORICAL (never CAPABLE_IF_CONFIGURED)."""
+        cat = crypto_lib_scan.load_crypto_catalog(REPO_ROOT / "rules" / "crypto_catalog.json", strict=True)
+        c_scanner = crypto_lib_scan.CryptoScanner(cat)
+        c_findings = c_scanner.evaluate([("bc-fips", "1.0.2.5", "signer/pom.xml", "java")])
+        self.assertEqual(len(c_findings), 1)
+        self.assertEqual(c_findings[0].status, "FAIL_HISTORICAL_FIPS")
+        self.assertEqual(c_findings[0].fips_status, "HISTORICAL")
+
+        term_txt = crypto_lib_scan.CryptoReporter.to_terminal(c_findings, "/tmp/ws")
+        self.assertIn("FAIL_HISTORICAL_FIPS (FIPS: HISTORICAL)", term_txt)
+        self.assertNotIn("CAPABLE_IF_CONFIGURED", term_txt)
+
+        c_env = json.loads(crypto_lib_scan.CryptoReporter.to_json(c_findings, "/tmp/ws"))
+        self.assertEqual(c_env["schema_version"], "1.1.0")
+        self.assertEqual(grc_common.validate_finding_envelope(c_env), [])
+        hist_c = [f for f in c_env["findings"] if f.get("determination_detail") == "FAIL_HISTORICAL_CERT"]
+        self.assertEqual(len(hist_c), 1)
+        self.assertEqual(hist_c[0]["extensions"]["fips"]["fips_status"], "HISTORICAL")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "ws"
+            ev = Path(tmp) / "ev"
+            ws.mkdir()
+            (ws / "pom.xml").write_text(
+                "<project><dependencies><dependency>"
+                "<groupId>org.bouncycastle</groupId>"
+                "<artifactId>bc-fips</artifactId>"
+                "<version>1.0.2.5</version>"
+                "</dependency></dependencies></project>\n",
+                encoding="utf-8",
+            )
+            (ws / "libcrypto.so.1.1").write_bytes(b"stub")
+
+            eng = fips_discovery.FIPSAssessmentEngine(workspace_root=ws)
+            f_env = eng.run()
+            self.assertEqual(f_env["schema_version"], "1.1.0")
+            self.assertEqual(grc_common.validate_finding_envelope(f_env), [])
+
+            hist_f = [f for f in f_env["findings"] if f.get("determination_detail") == "FAIL_HISTORICAL_CERT"]
+            self.assertEqual(len(hist_f), 2)
+            for hf in hist_f:
+                self.assertEqual(hf["extensions"]["fips"]["fips_status"], "HISTORICAL")
+
+            # Reporter ingests both v1.1.0 envelopes cleanly
+            eng.write_deliverables(ev)
+            (ev / "crypto_findings.json").write_text(json.dumps(c_env, indent=2), encoding="utf-8")
+            rep = grc_reporter.GRCComplianceReporter(evidence_dir=ev, workspace_dir=ws)
+            rep.run(write_files=True)
+            pkg = json.loads((ev / "scr_scn_package.json").read_text(encoding="utf-8"))
+            self.assertGreaterEqual(len(pkg["findings"]), 2)
+
+    def test_per_language_scope_markdown_and_terminal_rendering(self) -> None:
+        """Verifies profile_file_counts, scope.languages, ### Languages Assessed markdown, and terminal preview."""
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            (ws / "app.py").write_text("import hashlib\nhashlib.sha256(b'ok')\n", encoding="utf-8")
+            (ws / "main.go").write_text('//go:debug fips140=only\npackage main\nimport "crypto/sha256"\nvar _ = sha256.New\n', encoding="utf-8")
+            (ws / "Signer.java").write_text('import java.security.MessageDigest;\nclass S { void f() throws Exception { MessageDigest.getInstance("SHA-256"); } }\n', encoding="utf-8")
+            (ws / "pom.xml").write_text(
+                "<project><dependencies><dependency>"
+                "<groupId>org.bouncycastle</groupId><artifactId>bc-fips</artifactId><version>1.0.2.5</version>"
+                "</dependency></dependencies></project>\n",
+                encoding="utf-8",
+            )
+
+            eng = fips_discovery.FIPSAssessmentEngine(workspace_root=ws)
+            env = eng.run()
+            self.assertEqual(eng.ws_scanner.profile_file_counts["python"], 1)
+            self.assertEqual(eng.ws_scanner.profile_file_counts["go"], 1)
+            self.assertEqual(eng.ws_scanner.profile_file_counts["java"], 1)
+            self.assertEqual(eng.ws_scanner.profile_file_counts["rust"], 0)
+
+            langs = env["scope"]["languages"]
+            self.assertEqual([item["language"] for item in langs], ["python", "go", "java"])
+            by_lang = {item["language"]: item for item in langs}
+            self.assertIn("HISTORICAL", by_lang["java"]["cmvp_status_note"])
+            self.assertEqual(by_lang["go"]["approved_mode_evidence"], ["main.go:1"])
+
+            md = eng.build_assessment_markdown()
+            self.assertIn("### Languages Assessed", md)
+            self.assertIn("| `java` | `1` |", md)
+            self.assertIn("bc-fips 1.0.2.5 -> #3673 (FIPS 140-2 HISTORICAL)", md)
+
+            term = eng.build_terminal_preview(dry_run=True)
+            self.assertIn("Languages Assessed:", term)
+            self.assertIn("python   files=1", term)
+            self.assertIn("go       files=1", term)
+            self.assertIn("java     files=1", term)
+
+    def test_r2_refuses_to_write_or_seal_empty_and_non_assessable_workspaces(self) -> None:
+        """Verifies mandatory R2: refuses to write/seal on 0 assessable files unless --allow-empty is passed."""
+        fips_script = SCRIPTS_DIR / "fips_discovery.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            tdir = Path(tmp)
+
+            # 1. Completely empty workspace (0 files total) without --allow-empty
+            empty_ws = tdir / "empty_ws"
+            empty_ws.mkdir()
+            ev_empty_blocked = tdir / "ev_empty_blocked"
+            res_empty = subprocess.run(
+                [sys.executable, str(fips_script), "-w", str(empty_ws), "-e", str(ev_empty_blocked)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_empty.returncode, 2)
+            self.assertIn("is empty (0 files found)", res_empty.stderr)
+            self.assertIn("--allow-empty", res_empty.stderr)
+            self.assertFalse(ev_empty_blocked.exists(), "R2 must not create/seal evidence dir on empty workspace")
+
+            # 2. Populated workspace with 0 assessable crypto/config files without --allow-empty
+            non_assess_ws = tdir / "non_assess_ws"
+            non_assess_ws.mkdir()
+            (non_assess_ws / "README.md").write_text("# Docs\n", encoding="utf-8")
+            (non_assess_ws / "notes.txt").write_text("plain text\n", encoding="utf-8")
+            (non_assess_ws / "image.png").write_bytes(b"\x89PNG\r\n")
+            ev_non_assess_blocked = tdir / "ev_non_assess_blocked"
+            res_non = subprocess.run(
+                [sys.executable, str(fips_script), "-w", str(non_assess_ws), "-e", str(ev_non_assess_blocked)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_non.returncode, 2)
+            self.assertIn("0 assessable files among 3 total workspace files", res_non.stderr)
+            self.assertIn("--allow-empty", res_non.stderr)
+            self.assertFalse(ev_non_assess_blocked.exists(), "R2 must not create/seal evidence dir on non-assessable workspace")
+
+            # 3. Single-file -o output also blocked without --allow-empty
+            out_json = tdir / "blocked.json"
+            res_out = subprocess.run(
+                [sys.executable, str(fips_script), "-w", str(non_assess_ws), "-f", "json", "-o", str(out_json)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_out.returncode, 2)
+            self.assertFalse(out_json.exists())
+
+            # 4. With --allow-empty, populated non-assessable workspace writes/seals cleanly and exits 0
+            ev_allowed = tdir / "ev_non_assess_allowed"
+            res_ok = subprocess.run(
+                [sys.executable, str(fips_script), "-w", str(non_assess_ws), "-e", str(ev_allowed), "--allow-empty"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res_ok.returncode, 0, res_ok.stderr)
+            self.assertTrue((ev_allowed / "sha256sum").is_file())
+            self.assertTrue((ev_allowed / "fips_findings.json").is_file())
+            env_allowed = json.loads((ev_allowed / "fips_findings.json").read_text(encoding="utf-8"))
+            self.assertEqual(env_allowed["scope"]["files_inspected"]["total"], 0)
+            self.assertEqual(env_allowed["scope"]["files_inspected"]["workspace_files_total"], 3)
+            self.assertEqual(env_allowed["scope"]["languages"], [])
+
+            rep = grc_reporter.GRCComplianceReporter(evidence_dir=ev_allowed, workspace_dir=non_assess_ws)
+            rep.run(write_files=True)
+            pkg = json.loads((ev_allowed / "scr_scn_package.json").read_text(encoding="utf-8"))
+            self.assertEqual(pkg["summary"]["overall_status"], "NOT_ASSESSED")
 
 
 # ==============================================================================

@@ -159,11 +159,11 @@ class TestEngine:
 
     def test_crypto_scan(self) -> bool:
         """
-        Tests scripts/crypto_lib_scan.py content invariants (Normalized Schema v1.0.0 validation,
+        Tests scripts/crypto_lib_scan.py content invariants (Normalized Schema v1.1.0 validation,
         P0 #5 numeric version compare, P0 #6 parent 'vendor' path handling, .so soname version
         parsing, and Rule 1 SI-7 PASS + SC-13 FIPS split).
         """
-        print("[*] [grc_test] Testing Engine #3: crypto_lib_scan.py (EOL Cryptography & Schema v1.0.0)...")
+        print("[*] [grc_test] Testing Engine #3: crypto_lib_scan.py (EOL Cryptography & Schema v1.1.0)...")
         from grc_common import validate_finding_envelope
 
         crypto_script = os.path.join(SCRIPT_DIR, "crypto_lib_scan.py")
@@ -211,7 +211,7 @@ class TestEngine:
             }
 
             invariants_ok = (
-                payload.get("schema_version") == "1.0.0"
+                payload.get("schema_version") == "1.1.0"
                 and by_key.get(("pycrypto", "2.6.1", ("SI-7", "SC-13"))) == ("FAIL", "FAIL_DEPRECATED")
                 and by_key.get(("cryptography", "9.0", ("SI-7", "SC-13"))) == ("WARN", "WARN_OUTDATED")
                 and by_key.get(("cryptography", "100.0.0", ("SI-7",))) == ("PASS", None)
@@ -228,7 +228,7 @@ class TestEngine:
             return self._record(
                 "crypto_lib_scan",
                 invariants_ok,
-                "Schema v1.0.0, DEPRECATED, numeric compare, SI-7/SC-13 split, vendor path & soname EOL verified"
+                "Schema v1.1.0, DEPRECATED, numeric compare, SI-7/SC-13 split, vendor path & soname EOL verified"
                 if invariants_ok
                 else f"unexpected schema findings: {by_key}",
             )
@@ -238,7 +238,7 @@ class TestEngine:
     def test_fips_discovery(self) -> bool:
         """
         Tests scripts/fips_discovery.py (Phases 2-5):
-          - Validates `rules/finding_schema.example.json` and `fips_findings.json` against v1.0.0 schema
+          - Validates `rules/finding_schema.example.json` and `fips_findings.json` against v1.1.0 schema
           - Verifies `--dry-run` preview writes zero files
           - Verifies CycloneDX 1.6 CBOM, SARIF 2.1.0, CMVP mapping, FIPS assessment & provenance deliverables
           - Verifies cross-engine deduplication between Semgrep and FIPSDiscovery in `grc_reporter.py`
@@ -349,7 +349,7 @@ class TestEngine:
             return self._record(
                 "fips_discovery",
                 invariants_ok,
-                "Schema v1.0.0, dry-run, CBOM 1.6, SARIF 2.1.0 & Semgrep cross-engine dedup verified"
+                "Schema v1.1.0, dry-run, CBOM 1.6, SARIF 2.1.0 & Semgrep cross-engine dedup verified"
                 if invariants_ok
                 else f"md5_poams={md5_poams}",
             )

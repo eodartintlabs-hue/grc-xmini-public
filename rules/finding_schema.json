@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://grc-xmini.local/schemas/finding/1.0.0",
+  "$id": "https://grc-xmini.local/schemas/finding/1.1.0",
   "title": "GRC-xMINI Normalized Finding Envelope",
-  "description": "Normalized Finding Envelope v1.0.0. The contract between GRC-xMINI engines and grc_reporter.py. Native engines (crypto_lib_scan.py, fips_discovery.py, future engines) emit this envelope directly. Third-party tools (Semgrep, Checkov, Grype, Trivy, Gitleaks) keep their native output; their reporter adapters translate into this same record in memory. Severity -> CAT/SLA derivation stays in rules/severity_policy.json and is applied by the reporter, never by engines.",
+  "description": "Normalized Finding Envelope v1.1.0. The contract between GRC-xMINI engines and grc_reporter.py. Native engines (crypto_lib_scan.py, fips_discovery.py, future engines) emit this envelope directly. Third-party tools (Semgrep, Checkov, Grype, Trivy, Gitleaks) keep their native output; their reporter adapters translate into this same record in memory. Severity -> CAT/SLA derivation stays in rules/severity_policy.json and is applied by the reporter, never by engines.",
   "type": "object",
   "required": ["schema_version", "engine", "generated_at", "scope", "findings"],
   "additionalProperties": false,
@@ -74,6 +74,33 @@
             "manifests": { "type": "integer", "minimum": 0 },
             "deploy_iac": { "type": "integer", "minimum": 0 },
             "os_config": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "languages": {
+          "description": "Per-language breakdown of files inspected, approved-mode evidence, CMVP note, and determination counts.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["language", "files_inspected", "counts"],
+            "additionalProperties": false,
+            "properties": {
+              "language": { "type": "string" },
+              "files_inspected": { "type": "integer", "minimum": 0 },
+              "approved_mode_evidence": { "type": "array", "items": { "type": "string" } },
+              "cmvp_status_note": { "type": "string" },
+              "counts": {
+                "type": "object",
+                "required": ["FAIL", "WARN", "NEEDS_REVIEW", "CANNOT_DETERMINE_STATICALLY", "PASS"],
+                "additionalProperties": false,
+                "properties": {
+                  "FAIL": { "type": "integer", "minimum": 0 },
+                  "WARN": { "type": "integer", "minimum": 0 },
+                  "NEEDS_REVIEW": { "type": "integer", "minimum": 0 },
+                  "CANNOT_DETERMINE_STATICALLY": { "type": "integer", "minimum": 0 },
+                  "PASS": { "type": "integer", "minimum": 0 }
+                }
+              }
+            }
           }
         }
       }
@@ -223,7 +250,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "fips_status": { "enum": ["VALIDATED_MODULE", "CAPABLE_IF_CONFIGURED", "NOT_VALIDATED", "UNKNOWN"] },
+        "fips_status": { "enum": ["VALIDATED_MODULE", "CAPABLE_IF_CONFIGURED", "HISTORICAL", "NOT_VALIDATED", "UNKNOWN"] },
         "module_name": { "type": "string" },
         "cmvp_cert": { "type": "string", "pattern": "^\\d{1,5}$" },
         "cert_standard": { "enum": ["FIPS 140-2", "FIPS 140-3"] },

@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "engine": {
     "name": "CryptoScan",
     "catalogs": [
@@ -134,7 +134,7 @@
       "remediation": "Upgrade bc-fips to >= 2.0.0 (FIPS 140-3 cert #4743) and confirm JVM/application approved-only mode enforcement.",
       "extensions": {
         "fips": {
-          "fips_status": "CAPABLE_IF_CONFIGURED",
+          "fips_status": "HISTORICAL",
           "cert_standard": "FIPS 140-2",
           "cert_status": "Historical"
         }

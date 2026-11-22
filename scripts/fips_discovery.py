@@ -39,6 +39,7 @@ try:
         load_crypto_catalog,
     )
     from fips_profiles import (
+        PROFILES,
         _PythonCryptoVisitor,
         dispatch_deploy_file,
         dispatch_manifest_file,
@@ -87,6 +88,7 @@ except ImportError:
         load_crypto_catalog,
     )
     from fips_profiles import (
+        PROFILES,
         _PythonCryptoVisitor,
         dispatch_deploy_file,
         dispatch_manifest_file,
@@ -146,6 +148,51 @@ ASSESSED_CONTROLS = [
     "CM-6",
 ]
 ASSESSED_AOCS = ["AOC-03", "AOC-05", "AOC-09", "AOC-12"]
+
+_ECOSYSTEM_TO_PROFILE: Dict[str, str] = {
+    "pypi": "python",
+    "python": "python",
+    "go": "go",
+    "golang": "go",
+    "maven": "java",
+    "gradle": "java",
+    "java": "java",
+    "kotlin": "java",
+    "npm": "node",
+    "node": "node",
+    "nodejs": "node",
+    "javascript": "node",
+    "typescript": "node",
+    "system": "native",
+    "c": "native",
+    "cpp": "native",
+    "c_cpp": "native",
+    "native": "native",
+    "cargo": "rust",
+    "rust": "rust",
+    "nuget": "dotnet",
+    "dotnet": "dotnet",
+    "csharp": "dotnet",
+}
+
+_LANGUAGE_POSITIVE_MODE_FLAGS: Dict[str, Tuple[str, ...]] = {
+    "python": (SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,),
+    "go": (SignalKind.GO_FIPS_ENABLED, SignalKind.GO_BORINGCRYPTO_ENABLED),
+    "java": (SignalKind.JAVA_FIPS_ENABLED,),
+    "node": (SignalKind.NODE_FIPS_ENABLED,),
+    "native": (),
+    "rust": (SignalKind.RUST_FIPS_FEATURE,),
+    "dotnet": (SignalKind.DOTNET_FIPS_ENABLED,),
+}
+
+_RULE_PREFIX_TO_LANGUAGE: Tuple[Tuple[str, str], ...] = (
+    ("fips-cfg:python-", "python"),
+    ("fips-cfg:go-", "go"),
+    ("fips-cfg:java-", "java"),
+    ("fips-cfg:node-", "node"),
+    ("fips-cfg:rust-", "rust"),
+    ("fips-cfg:dotnet-", "dotnet"),
+)
 
 
 # ==============================================================================
@@ -258,6 +305,7 @@ class WorkspaceCryptoScanner:
             "deploy_iac": 0,
             "os_config": 0,
         }
+        self.profile_file_counts: Dict[str, int] = {p.name: 0 for p in PROFILES}
         self.workspace_files_total: int = 0
         self._scan_ctx = ScanContext(
             self.workspace_root,
@@ -350,6 +398,7 @@ class WorkspaceCryptoScanner:
         if prof is not None:
             if not is_manifest:
                 self.surface_counts[prof.surface] += 1
+            self.profile_file_counts[prof.name] = self.profile_file_counts.get(prof.name, 0) + 1
             self.ecosystems_seen.add(prof.ecosystem)
             prof.scan_file(self._scan_ctx, fpath, rel)
         elif flc.endswith(".sh"):
@@ -1549,7 +1598,11 @@ class FIPSAssessmentEngine:
                     )
 
                 fips_ext: Dict[str, Any] = {
-                    "fips_status": "VALIDATED_MODULE" if determination == "PASS" else df.fips_status,
+                    "fips_status": (
+                        "VALIDATED_MODULE"
+                        if determination == "PASS"
+                        else ("HISTORICAL" if detail == "FAIL_HISTORICAL_CERT" else df.fips_status)
+                    ),
                 }
                 if c0:
                     fips_ext["module_name"] = c0["module_name"]
@@ -1780,6 +1833,96 @@ class FIPSAssessmentEngine:
             "os_config": sc["os_config"],
         }
 
+    @staticmethod
+    def _finding_language(finding: Dict[str, Any]) -> Optional[str]:
+        path = str(finding.get("location", {}).get("path") or "")
+        if path:
+            prof = profile_for_file(Path(path).name)
+            if prof is not None:
+                return prof.name
+        eco = str(finding.get("subject", {}).get("ecosystem") or "").strip().lower()
+        if eco in _ECOSYSTEM_TO_PROFILE:
+            return _ECOSYSTEM_TO_PROFILE[eco]
+        rid = str(finding.get("rule_id") or "")
+        for pfx, lang in _RULE_PREFIX_TO_LANGUAGE:
+            if rid.startswith(pfx):
+                return lang
+        return None
+
+    def build_languages_summary(self) -> List[Dict[str, Any]]:
+        """Builds deterministic per-language scope summary conforming to Schema v1.1.0 `scope.languages`."""
+        findings_by_lang: Dict[str, List[Dict[str, Any]]] = {p.name: [] for p in PROFILES}
+        for f in self.findings:
+            flang = self._finding_language(f)
+            if flang in findings_by_lang:
+                findings_by_lang[flang].append(f)
+
+        mappings_by_lang: Dict[str, List[Dict[str, Any]]] = {p.name: [] for p in PROFILES}
+        for m in self.cmvp_mappings:
+            mlang = _ECOSYSTEM_TO_PROFILE.get(str(m.get("ecosystem") or "").strip().lower())
+            if mlang in mappings_by_lang:
+                mappings_by_lang[mlang].append(m)
+
+        entries: List[Dict[str, Any]] = []
+        for profile in PROFILES:
+            lang = profile.name
+            files_cnt = int(self.ws_scanner.profile_file_counts.get(lang, 0))
+            lang_findings = findings_by_lang[lang]
+            lang_mappings = mappings_by_lang[lang]
+
+            counts: Dict[str, int] = {
+                "FAIL": 0,
+                "WARN": 0,
+                "NEEDS_REVIEW": 0,
+                "CANNOT_DETERMINE_STATICALLY": 0,
+                "PASS": 0,
+            }
+            for f in lang_findings:
+                det = str(f.get("determination") or "")
+                if det in counts:
+                    counts[det] += 1
+
+            mode_evid: List[str] = []
+            for flag in _LANGUAGE_POSITIVE_MODE_FLAGS.get(lang, ()):
+                for tag in self.mode_evidence_by_flag.get(flag, []):
+                    if tag not in mode_evid:
+                        mode_evid.append(tag)
+            for m in lang_mappings:
+                if m.get("determination") == "PASS":
+                    for tag in m.get("approved_mode_evidence", []):
+                        if tag not in mode_evid:
+                            mode_evid.append(tag)
+
+            if files_cnt == 0 and not lang_findings and not mode_evid and not lang_mappings:
+                continue
+
+            if lang_mappings:
+                note_parts: List[str] = []
+                for m in lang_mappings:
+                    certs = m.get("certificates", [])
+                    if certs:
+                        c0 = certs[0]
+                        st = "HISTORICAL" if m.get("determination_detail") == "FAIL_HISTORICAL_CERT" else c0.get("status", "Unknown")
+                        part = f"{m['dependency']} {m['version']} -> #{c0['cert_number']} ({c0['standard']} {st})"
+                    else:
+                        part = f"{m['dependency']} {m['version']} ({m.get('determination_detail', m['determination'])})"
+                    if part not in note_parts:
+                        note_parts.append(part)
+                cmvp_note = "; ".join(note_parts)
+            elif lang == "go" and mode_evid:
+                cmvp_note = "Go stdlib FIPS mode indicator detected; verify compiled Go Cryptographic Module version and OE at runtime."
+            else:
+                cmvp_note = "No manifest cryptographic module mapped (source/config inspection only)."
+
+            entries.append({
+                "language": lang,
+                "files_inspected": files_cnt,
+                "approved_mode_evidence": mode_evid,
+                "cmvp_status_note": cmvp_note,
+                "counts": counts,
+            })
+        return entries
+
     def build_envelope(self) -> Dict[str, Any]:
         catalogs = [
             get_catalog_descriptor(self.policy_path),
@@ -1789,7 +1932,7 @@ class FIPSAssessmentEngine:
         for lang in sorted(self.profile_packs.keys()):
             catalogs.append(get_catalog_descriptor(self.profile_packs[lang].path))
         envelope: Dict[str, Any] = {
-            "schema_version": "1.0.0",
+            "schema_version": "1.1.0",
             "engine": {
                 "name": ENGINE_NAME,
                 "version": ENGINE_VERSION,
@@ -1803,6 +1946,7 @@ class FIPSAssessmentEngine:
                 "ecosystems": sorted(self.ws_scanner.ecosystems_seen),
                 "limitations": self._limitations_list(),
                 "files_inspected": self.files_inspected_summary(),
+                "languages": self.build_languages_summary(),
             },
             "findings": self.findings,
         }
@@ -2076,6 +2220,31 @@ class FIPSAssessmentEngine:
             f"| **`CANNOT_DETERMINE_STATICALLY`** | **{counts['CANNOT_DETERMINE_STATICALLY']}** | Capable module detected, but runtime linkage/OE/approved mode cannot be proven statically |",
             f"| **`PASS` (Conformance Indicators)** | **{counts['PASS']}** | Approved algorithm/parameter or explicit approved-mode configuration indicator |",
             "",
+            "### Languages Assessed",
+            "",
+        ])
+
+        languages_summary = self.build_languages_summary()
+        if not languages_summary:
+            lines.append("*No language-specific source files, manifests, or language configuration signals were assessed.*")
+        else:
+            lines.extend([
+                "| Language | Files Inspected | Approved-Mode Evidence | CMVP Status Note | `FAIL` | `WARN` | `NEEDS_REVIEW` | `CANNOT_DETERMINE_STATICALLY` | `PASS` |",
+                "| :--- | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |",
+            ])
+            for item in languages_summary:
+                ev_list = item.get("approved_mode_evidence", [])
+                ev_str = ", ".join(f"`{e}`" for e in ev_list) if ev_list else "*None*"
+                note_str = str(item.get("cmvp_status_note", "")).replace("|", "\\|") or "N/A"
+                lc = item["counts"]
+                lines.append(
+                    f"| `{item['language']}` | `{item['files_inspected']}` | {ev_str} | {note_str} | "
+                    f"`{lc['FAIL']}` | `{lc['WARN']}` | `{lc['NEEDS_REVIEW']}` | "
+                    f"`{lc['CANNOT_DETERMINE_STATICALLY']}` | `{lc['PASS']}` |"
+                )
+
+        lines.extend([
+            "",
             "---",
             "",
             "## 3. CMVP Module Mapping Summary",
@@ -2212,6 +2381,20 @@ class FIPSAssessmentEngine:
             f"  CBOM Cryptographic Assets      : {len(self.ws_scanner.assets) + len(self.cmvp_mappings)}",
             "--------------------------------------------------------------------------",
         ]
+        languages_summary = self.build_languages_summary()
+        if languages_summary:
+            out.append("  Languages Assessed:")
+            for item in languages_summary:
+                lc = item["counts"]
+                ev_list = item.get("approved_mode_evidence", [])
+                ev_preview = ", ".join(ev_list[:2]) + (f" (+{len(ev_list) - 2})" if len(ev_list) > 2 else "") if ev_list else "none"
+                out.append(
+                    f"    {item['language']:<8} files={item['files_inspected']}  "
+                    f"FAIL={lc['FAIL']}  WARN={lc['WARN']}  REVIEW={lc['NEEDS_REVIEW']}  "
+                    f"CANT_DET={lc['CANNOT_DETERMINE_STATICALLY']}  PASS={lc['PASS']}  "
+                    f"mode={ev_preview}"
+                )
+            out.append("--------------------------------------------------------------------------")
         if fi["total"] == 0:
             out.append("  [WARN] No assessable files found in workspace (0 files inspected).")
             out.append("--------------------------------------------------------------------------")
@@ -2306,7 +2489,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--allow-empty",
         action="store_true",
-        help="Return exit code 0 even when 0 assessable files are found in the workspace.",
+        help="Write/seal deliverables and return exit code 0 even when 0 assessable files are found in the workspace.",
     )
     parser.add_argument(
         "--fail-on",
@@ -2373,13 +2556,22 @@ def main() -> None:
     except (ValueError, OSError) as exc:
         print(f"[FATAL] {exc}", file=sys.stderr)
         sys.exit(1)
-    fi_total = envelope["scope"]["files_inspected"]["total"]
+    fi_info = envelope["scope"]["files_inspected"]
+    fi_total = fi_info["total"]
+    ws_total = fi_info.get("workspace_files_total", 0)
     if fi_total == 0:
-        print(
-            f"[WARN] No assessable files found in workspace '{ws}' "
-            f"(0 files inspected across Python, polyglot source, manifests, deploy/IaC, and OS config).",
-            file=sys.stderr,
-        )
+        if ws_total == 0:
+            print(
+                f"[WARN] Workspace '{ws}' is empty (0 files found). "
+                "No assessable files found across Python, polyglot source, manifests, deploy/IaC, and OS config.",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                f"[WARN] No assessable files found in workspace '{ws}' "
+                f"(0 assessable files among {ws_total} total workspace files).",
+                file=sys.stderr,
+            )
 
     rc = _compute_exit_code(envelope, allow_empty=args.allow_empty, fail_on=args.fail_on)
 
@@ -2398,6 +2590,12 @@ def main() -> None:
             rendered = engine.build_terminal_preview(dry_run=True)
 
         if args.output and not args.dry_run:
+            if fi_total == 0 and not args.allow_empty:
+                print(
+                    "[WARN] Refusing to write empty-scope deliverable; pass --allow-empty to force.",
+                    file=sys.stderr,
+                )
+                sys.exit(rc)
             out_p = Path(args.output).resolve()
             out_p.parent.mkdir(parents=True, exist_ok=True)
             out_p.write_text(rendered + ("\n" if not rendered.endswith("\n") else ""), encoding="utf-8")
@@ -2413,6 +2611,15 @@ def main() -> None:
         if rc != 0:
             sys.exit(rc)
         return
+
+    if fi_total == 0 and not args.allow_empty:
+        print(
+            "[WARN] Refusing to write or seal an empty evidence package; "
+            "pass --allow-empty to force writing an empty-scope package.",
+            file=sys.stderr,
+        )
+        print(engine.build_terminal_preview(dry_run=True))
+        sys.exit(rc)
 
     if args.evidence:
         ev_dir = Path(args.evidence).resolve()

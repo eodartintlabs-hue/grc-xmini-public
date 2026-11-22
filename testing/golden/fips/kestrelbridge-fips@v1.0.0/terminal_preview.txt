@@ -12,6 +12,12 @@
   Conformance Indicators (PASS)  : 1
   CBOM Cryptographic Assets      : 26
 --------------------------------------------------------------------------
+  Languages Assessed:
+    python   files=6  FAIL=8  WARN=0  REVIEW=0  CANT_DET=0  PASS=1  mode=none
+    go       files=1  FAIL=8  WARN=0  REVIEW=0  CANT_DET=0  PASS=0  mode=none
+    java     files=1  FAIL=5  WARN=0  REVIEW=0  CANT_DET=0  PASS=0  mode=none
+    node     files=1  FAIL=3  WARN=0  REVIEW=0  CANT_DET=0  PASS=0  mode=none
+--------------------------------------------------------------------------
   [FAIL]                         fips-tls:verification-disabled @ gateway/kestrelbridge/transport.py:8
       TLS X.509 certificate verification disabled
   [FAIL]                         fips-tls:verification-disabled @ gateway/kestrelbridge/transport.py:9

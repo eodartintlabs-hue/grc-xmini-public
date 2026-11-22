@@ -31,6 +31,18 @@
 | **`CANNOT_DETERMINE_STATICALLY`** | **0** | Capable module detected, but runtime linkage/OE/approved mode cannot be proven statically |
 | **`PASS` (Conformance Indicators)** | **42** | Approved algorithm/parameter or explicit approved-mode configuration indicator |
 
+### Languages Assessed
+
+| Language | Files Inspected | Approved-Mode Evidence | CMVP Status Note | `FAIL` | `WARN` | `NEEDS_REVIEW` | `CANNOT_DETERMINE_STATICALLY` | `PASS` |
+| :--- | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `python` | `3` | `Dockerfile:system-openssl-linked`, `etc/crypto-policies/config:FIPS`, `etc/ssl/openssl.cnf:fips_activated`, `src/native.c:4`, `Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal`, `Dockerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal` | cryptography 42.0.5 -> #4282 (FIPS 140-3 Active) | `2` | `0` | `1` | `0` | `7` |
+| `go` | `1` | `Containerfile:2`, `Dockerfile:4`, `src/service.go:1` | golang.org/x/crypto 0.28.0 (NOT_VALIDATED) | `2` | `0` | `0` | `0` | `4` |
+| `java` | `2` | `etc/java/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider`, `src/CryptoService.java:3`, `src/CryptoService.java:6`, `src/KotlinCrypto.kt:3`, `src/KotlinCrypto.kt:6` | bc-fips 2.0.0 -> #4743 (FIPS 140-3 Active) | `2` | `0` | `0` | `0` | `8` |
+| `node` | `2` | `Dockerfile:5`, `src/crypto.ts:2`, `src/index.js:2` | crypto-js 4.2.0 (NOT_VALIDATED) | `3` | `0` | `0` | `0` | `5` |
+| `native` | `1` | `etc/default/grub:fips=1`, `etc/crypto-policies/config:FIPS`, `etc/ssl/openssl.cnf:fips_activated`, `Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal`, `Dockerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal` | libcrypto.so.3 3 -> #4282 (FIPS 140-3 Active) | `0` | `0` | `0` | `0` | `4` |
+| `rust` | `1` | `Cargo.toml:aws-lc-rs[fips]`, `Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal`, `Dockerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal` | aws-lc-rs 1.7.0 -> #4759 (FIPS 140-3 Active) | `1` | `0` | `0` | `0` | `4` |
+| `dotnet` | `1` | `deploy/web.config:3` | No manifest cryptographic module mapped (source/config inspection only). | `0` | `0` | `0` | `0` | `4` |
+
 ---
 
 ## 3. CMVP Module Mapping Summary

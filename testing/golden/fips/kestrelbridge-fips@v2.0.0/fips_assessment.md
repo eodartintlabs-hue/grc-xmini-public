@@ -31,6 +31,15 @@
 | **`CANNOT_DETERMINE_STATICALLY`** | **0** | Capable module detected, but runtime linkage/OE/approved mode cannot be proven statically |
 | **`PASS` (Conformance Indicators)** | **31** | Approved algorithm/parameter or explicit approved-mode configuration indicator |
 
+### Languages Assessed
+
+| Language | Files Inspected | Approved-Mode Evidence | CMVP Status Note | `FAIL` | `WARN` | `NEEDS_REVIEW` | `CANNOT_DETERMINE_STATICALLY` | `PASS` |
+| :--- | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `python` | `7` | `gateway/Dockerfile:system-openssl-linked`, `appliance/rootfs/etc/crypto-policies/config:FIPS`, `appliance/rootfs/etc/pki/tls/openssl.cnf:fips_activated`, `gateway/Dockerfile:FROM registry.access.redhat.com/ubi9/python-312` | cryptography 42.0.5 -> #4282 (FIPS 140-3 Active) | `0` | `0` | `0` | `0` | `11` |
+| `go` | `1` | `partner-client/cmd/kbclient/main.go:1` | Go stdlib FIPS mode indicator detected; verify compiled Go Cryptographic Module version and OE at runtime. | `0` | `0` | `0` | `0` | `5` |
+| `java` | `1` | `signer/conf/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider`, `signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:13` | bc-fips 2.0.0 -> #4743 (FIPS 140-3 Active) | `0` | `0` | `0` | `0` | `6` |
+| `node` | `1` | `portal/Dockerfile:5`, `portal/server.js:5` | No manifest cryptographic module mapped (source/config inspection only). | `0` | `0` | `0` | `0` | `4` |
+
 ---
 
 ## 3. CMVP Module Mapping Summary

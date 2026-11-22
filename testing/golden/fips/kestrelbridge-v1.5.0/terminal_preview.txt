@@ -12,6 +12,12 @@
   Conformance Indicators (PASS)  : 17
   CBOM Cryptographic Assets      : 24
 --------------------------------------------------------------------------
+  Languages Assessed:
+    python   files=7  FAIL=0  WARN=0  REVIEW=1  CANT_DET=1  PASS=9  mode=none
+    go       files=1  FAIL=3  WARN=0  REVIEW=1  CANT_DET=0  PASS=2  mode=none
+    java     files=1  FAIL=2  WARN=0  REVIEW=0  CANT_DET=0  PASS=3  mode=none
+    node     files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=2  mode=none
+--------------------------------------------------------------------------
   [FAIL]                         fips-cfg:kernel-fips-missing @ appliance/rootfs/etc/default/grub:6
       Kernel command line omits fips=1 boot parameter
   [FAIL]                         fips-cfg:java-security-non-fips-provider @ signer/conf/java.security:1

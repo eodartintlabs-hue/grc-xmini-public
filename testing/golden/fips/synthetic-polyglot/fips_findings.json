@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "engine": {
     "name": "FIPSDiscovery",
     "catalogs": [
@@ -92,7 +92,133 @@
       "manifests": 6,
       "deploy_iac": 8,
       "os_config": 4
-    }
+    },
+    "languages": [
+      {
+        "language": "python",
+        "files_inspected": 3,
+        "approved_mode_evidence": [
+          "Dockerfile:system-openssl-linked",
+          "etc/crypto-policies/config:FIPS",
+          "etc/ssl/openssl.cnf:fips_activated",
+          "src/native.c:4",
+          "Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal",
+          "Dockerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal"
+        ],
+        "cmvp_status_note": "cryptography 42.0.5 -> #4282 (FIPS 140-3 Active)",
+        "counts": {
+          "FAIL": 2,
+          "WARN": 0,
+          "NEEDS_REVIEW": 1,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 7
+        }
+      },
+      {
+        "language": "go",
+        "files_inspected": 1,
+        "approved_mode_evidence": [
+          "Containerfile:2",
+          "Dockerfile:4",
+          "src/service.go:1"
+        ],
+        "cmvp_status_note": "golang.org/x/crypto 0.28.0 (NOT_VALIDATED)",
+        "counts": {
+          "FAIL": 2,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 4
+        }
+      },
+      {
+        "language": "java",
+        "files_inspected": 2,
+        "approved_mode_evidence": [
+          "etc/java/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
+          "src/CryptoService.java:3",
+          "src/CryptoService.java:6",
+          "src/KotlinCrypto.kt:3",
+          "src/KotlinCrypto.kt:6"
+        ],
+        "cmvp_status_note": "bc-fips 2.0.0 -> #4743 (FIPS 140-3 Active)",
+        "counts": {
+          "FAIL": 2,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 8
+        }
+      },
+      {
+        "language": "node",
+        "files_inspected": 2,
+        "approved_mode_evidence": [
+          "Dockerfile:5",
+          "src/crypto.ts:2",
+          "src/index.js:2"
+        ],
+        "cmvp_status_note": "crypto-js 4.2.0 (NOT_VALIDATED)",
+        "counts": {
+          "FAIL": 3,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 5
+        }
+      },
+      {
+        "language": "native",
+        "files_inspected": 1,
+        "approved_mode_evidence": [
+          "etc/default/grub:fips=1",
+          "etc/crypto-policies/config:FIPS",
+          "etc/ssl/openssl.cnf:fips_activated",
+          "Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal",
+          "Dockerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal"
+        ],
+        "cmvp_status_note": "libcrypto.so.3 3 -> #4282 (FIPS 140-3 Active)",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 4
+        }
+      },
+      {
+        "language": "rust",
+        "files_inspected": 1,
+        "approved_mode_evidence": [
+          "Cargo.toml:aws-lc-rs[fips]",
+          "Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal",
+          "Dockerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal"
+        ],
+        "cmvp_status_note": "aws-lc-rs 1.7.0 -> #4759 (FIPS 140-3 Active)",
+        "counts": {
+          "FAIL": 1,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 4
+        }
+      },
+      {
+        "language": "dotnet",
+        "files_inspected": 1,
+        "approved_mode_evidence": [
+          "deploy/web.config:3"
+        ],
+        "cmvp_status_note": "No manifest cryptographic module mapped (source/config inspection only).",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 4
+        }
+      }
+    ]
   },
   "findings": [
     {

@@ -383,7 +383,7 @@ def version_matches_prefix(version_str: str, prefix_str: str) -> bool:
 
 
 # ==============================================================================
-# NORMALIZED FINDING ENVELOPE (v1.0.0) HELPERS & STDLIB VALIDATOR
+# NORMALIZED FINDING ENVELOPE (v1.1.0) HELPERS & STDLIB VALIDATOR
 # ==============================================================================
 
 _SCHEMA_VER_RE = re.compile(r"^1\.\d+\.\d+$")
@@ -421,7 +421,7 @@ VALID_PURPOSES = {
 VALID_LOCATION_KINDS = {"file", "manifest", "package", "host", "image"}
 VALID_DETECTION_METHODS = {"ast", "lexical", "manifest", "lockfile", "config", "binary", "external_tool"}
 VALID_CONFIDENCES = {"HIGH", "MEDIUM", "LOW"}
-VALID_FIPS_STATUSES = {"VALIDATED_MODULE", "CAPABLE_IF_CONFIGURED", "NOT_VALIDATED", "UNKNOWN"}
+VALID_FIPS_STATUSES = {"VALIDATED_MODULE", "CAPABLE_IF_CONFIGURED", "HISTORICAL", "NOT_VALIDATED", "UNKNOWN"}
 VALID_CERT_STANDARDS = {"FIPS 140-2", "FIPS 140-3"}
 VALID_CERT_STATUSES = {"Active", "Historical", "Revoked", "Unknown"}
 
@@ -562,7 +562,7 @@ def validate_finding_envelope(payload: Any) -> List[str]:
         for aoc_item in scope.get("assessed_aocs", []) or []:
             if not isinstance(aoc_item, str) or not _AOC_ID_RE.match(aoc_item):
                 errors.append(f"Invalid scope.assessed_aocs entry: {aoc_item!r}")
-        for uk in set(scope.keys()) - {"assessed_controls", "assessed_aocs", "ecosystems", "limitations", "files_inspected"}:
+        for uk in set(scope.keys()) - {"assessed_controls", "assessed_aocs", "ecosystems", "limitations", "files_inspected", "languages"}:
             errors.append(f"Unexpected scope field: '{uk}'")
         fi = scope.get("files_inspected")
         if fi is not None:
@@ -578,6 +578,47 @@ def validate_finding_envelope(payload: Any) -> List[str]:
                 for k, v in fi.items():
                     if isinstance(v, bool) or not isinstance(v, int) or v < 0:
                         errors.append(f"scope.files_inspected.{k} must be a non-negative integer")
+        langs = scope.get("languages")
+        if langs is not None:
+            if not isinstance(langs, list):
+                errors.append("scope.languages must be an array")
+            else:
+                req_lang = {"language", "files_inspected", "counts"}
+                allowed_lang = req_lang | {"approved_mode_evidence", "cmvp_status_note"}
+                req_counts = {"FAIL", "WARN", "NEEDS_REVIEW", "CANNOT_DETERMINE_STATICALLY", "PASS"}
+                for idx, item in enumerate(langs):
+                    lpfx = f"scope.languages[{idx}]"
+                    if not isinstance(item, dict):
+                        errors.append(f"{lpfx} must be an object")
+                        continue
+                    for rk in req_lang - set(item.keys()):
+                        errors.append(f"{lpfx} missing required field '{rk}'")
+                    for uk in set(item.keys()) - allowed_lang:
+                        errors.append(f"Unexpected {lpfx} field: '{uk}'")
+                    if "language" in item and (not isinstance(item["language"], str) or not item["language"]):
+                        errors.append(f"{lpfx}.language must be a non-empty string")
+                    if "files_inspected" in item:
+                        lfi = item["files_inspected"]
+                        if isinstance(lfi, bool) or not isinstance(lfi, int) or lfi < 0:
+                            errors.append(f"{lpfx}.files_inspected must be a non-negative integer")
+                    if "approved_mode_evidence" in item:
+                        ame = item["approved_mode_evidence"]
+                        if not isinstance(ame, list) or not all(isinstance(x, str) for x in ame):
+                            errors.append(f"{lpfx}.approved_mode_evidence must be an array of strings")
+                    if "cmvp_status_note" in item and not isinstance(item["cmvp_status_note"], str):
+                        errors.append(f"{lpfx}.cmvp_status_note must be a string")
+                    cnts = item.get("counts")
+                    if cnts is not None:
+                        if not isinstance(cnts, dict):
+                            errors.append(f"{lpfx}.counts must be an object")
+                        else:
+                            for rk in req_counts - set(cnts.keys()):
+                                errors.append(f"{lpfx}.counts missing required field '{rk}'")
+                            for uk in set(cnts.keys()) - req_counts:
+                                errors.append(f"Unexpected {lpfx}.counts field: '{uk}'")
+                            for ck, cv in cnts.items():
+                                if isinstance(cv, bool) or not isinstance(cv, int) or cv < 0:
+                                    errors.append(f"{lpfx}.counts.{ck} must be a non-negative integer")
     elif scope is not None:
         errors.append("scope must be an object")
 

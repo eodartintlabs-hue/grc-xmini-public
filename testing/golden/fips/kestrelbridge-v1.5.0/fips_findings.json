@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "engine": {
     "name": "FIPSDiscovery",
     "catalogs": [
@@ -87,7 +87,61 @@
       "manifests": 4,
       "deploy_iac": 5,
       "os_config": 2
-    }
+    },
+    "languages": [
+      {
+        "language": "python",
+        "files_inspected": 7,
+        "approved_mode_evidence": [],
+        "cmvp_status_note": "cryptography 42.0.5 -> #4282 (FIPS 140-3 Active)",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 1,
+          "CANNOT_DETERMINE_STATICALLY": 1,
+          "PASS": 9
+        }
+      },
+      {
+        "language": "go",
+        "files_inspected": 1,
+        "approved_mode_evidence": [],
+        "cmvp_status_note": "golang.org/x/crypto 0.17.0 (NOT_VALIDATED)",
+        "counts": {
+          "FAIL": 3,
+          "WARN": 0,
+          "NEEDS_REVIEW": 1,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 2
+        }
+      },
+      {
+        "language": "java",
+        "files_inspected": 1,
+        "approved_mode_evidence": [],
+        "cmvp_status_note": "bc-fips 2.0.0 -> #4743 (FIPS 140-3 Active)",
+        "counts": {
+          "FAIL": 2,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 3
+        }
+      },
+      {
+        "language": "node",
+        "files_inspected": 1,
+        "approved_mode_evidence": [],
+        "cmvp_status_note": "No manifest cryptographic module mapped (source/config inspection only).",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 2
+        }
+      }
+    ]
   },
   "findings": [
     {

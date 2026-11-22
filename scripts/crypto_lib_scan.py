@@ -1343,7 +1343,7 @@ class CryptoScanner:
                     ),
                     remediation=rule.get("remediation", "Upgrade to a FIPS 140-3 validated release."),
                     nist_controls=["SC-13"],
-                    fips_status=fips_status,
+                    fips_status="HISTORICAL",
                 )
 
         # 6. Maintained version baseline met (SI-7); evaluate SC-13 FIPS 140-3 status explicitly.
@@ -1534,7 +1534,7 @@ def _to_schema_findings(findings: List[CryptoFinding]) -> List[Dict[str, Any]]:
                 "remediation": f.remediation,
                 "extensions": {
                     "fips": {
-                        "fips_status": f.fips_status if f.fips_status in ("VALIDATED_MODULE", "CAPABLE_IF_CONFIGURED", "NOT_VALIDATED", "UNKNOWN") else "CAPABLE_IF_CONFIGURED",
+                        "fips_status": "HISTORICAL",
                         "cert_standard": "FIPS 140-2",
                         "cert_status": "Historical",
                     }
@@ -1690,7 +1690,7 @@ class CryptoReporter:
         else:
             catalog_descriptors = [get_catalog_descriptor(cat_file)]
         envelope: Dict[str, Any] = {
-            "schema_version": "1.0.0",
+            "schema_version": "1.1.0",
             "engine": {
                 "name": "CryptoScan",
                 "version": ENGINE_VERSION,

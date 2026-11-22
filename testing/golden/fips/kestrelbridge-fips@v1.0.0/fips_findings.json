@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "engine": {
     "name": "FIPSDiscovery",
     "catalogs": [
@@ -87,7 +87,61 @@
       "manifests": 4,
       "deploy_iac": 5,
       "os_config": 4
-    }
+    },
+    "languages": [
+      {
+        "language": "python",
+        "files_inspected": 6,
+        "approved_mode_evidence": [],
+        "cmvp_status_note": "pycryptodome 3.9.9 (NOT_VALIDATED)",
+        "counts": {
+          "FAIL": 8,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 1
+        }
+      },
+      {
+        "language": "go",
+        "files_inspected": 1,
+        "approved_mode_evidence": [],
+        "cmvp_status_note": "golang.org/x/crypto 0.17.0 (NOT_VALIDATED)",
+        "counts": {
+          "FAIL": 8,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 0
+        }
+      },
+      {
+        "language": "java",
+        "files_inspected": 1,
+        "approved_mode_evidence": [],
+        "cmvp_status_note": "bc-fips 1.0.2.5 -> #3673 (FIPS 140-2 HISTORICAL)",
+        "counts": {
+          "FAIL": 5,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 0
+        }
+      },
+      {
+        "language": "node",
+        "files_inspected": 1,
+        "approved_mode_evidence": [],
+        "cmvp_status_note": "No manifest cryptographic module mapped (source/config inspection only).",
+        "counts": {
+          "FAIL": 3,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 0
+        }
+      }
+    ]
   },
   "findings": [
     {
@@ -1097,7 +1151,7 @@
       },
       "extensions": {
         "fips": {
-          "fips_status": "CAPABLE_IF_CONFIGURED",
+          "fips_status": "HISTORICAL",
           "module_name": "BC-FJA (Bouncy Castle FIPS Java API)",
           "cmvp_cert": "3673",
           "cert_standard": "FIPS 140-2",

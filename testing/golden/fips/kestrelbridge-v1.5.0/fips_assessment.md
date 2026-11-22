@@ -31,6 +31,15 @@
 | **`CANNOT_DETERMINE_STATICALLY`** | **1** | Capable module detected, but runtime linkage/OE/approved mode cannot be proven statically |
 | **`PASS` (Conformance Indicators)** | **17** | Approved algorithm/parameter or explicit approved-mode configuration indicator |
 
+### Languages Assessed
+
+| Language | Files Inspected | Approved-Mode Evidence | CMVP Status Note | `FAIL` | `WARN` | `NEEDS_REVIEW` | `CANNOT_DETERMINE_STATICALLY` | `PASS` |
+| :--- | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| `python` | `7` | *None* | cryptography 42.0.5 -> #4282 (FIPS 140-3 Active) | `0` | `0` | `1` | `1` | `9` |
+| `go` | `1` | *None* | golang.org/x/crypto 0.17.0 (NOT_VALIDATED) | `3` | `0` | `1` | `0` | `2` |
+| `java` | `1` | *None* | bc-fips 2.0.0 -> #4743 (FIPS 140-3 Active) | `2` | `0` | `0` | `0` | `3` |
+| `node` | `1` | *None* | No manifest cryptographic module mapped (source/config inspection only). | `0` | `0` | `0` | `0` | `2` |
+
 ---
 
 ## 3. CMVP Module Mapping Summary

@@ -12,6 +12,15 @@
   Conformance Indicators (PASS)  : 42
   CBOM Cryptographic Assets      : 37
 --------------------------------------------------------------------------
+  Languages Assessed:
+    python   files=3  FAIL=2  WARN=0  REVIEW=1  CANT_DET=0  PASS=7  mode=Dockerfile:system-openssl-linked, etc/crypto-policies/config:FIPS (+4)
+    go       files=1  FAIL=2  WARN=0  REVIEW=0  CANT_DET=0  PASS=4  mode=Containerfile:2, Dockerfile:4 (+1)
+    java     files=2  FAIL=2  WARN=0  REVIEW=0  CANT_DET=0  PASS=8  mode=etc/java/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider, src/CryptoService.java:3 (+3)
+    node     files=2  FAIL=3  WARN=0  REVIEW=0  CANT_DET=0  PASS=5  mode=Dockerfile:5, src/crypto.ts:2 (+1)
+    native   files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=4  mode=etc/default/grub:fips=1, etc/crypto-policies/config:FIPS (+3)
+    rust     files=1  FAIL=1  WARN=0  REVIEW=0  CANT_DET=0  PASS=4  mode=Cargo.toml:aws-lc-rs[fips], Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal (+1)
+    dotnet   files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=4  mode=deploy/web.config:3
+--------------------------------------------------------------------------
   [FAIL]                         fips-tls:deprecated-version @ deploy/k8s.yaml:12
       Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.0
   [FAIL]                         fips-tls:unapproved-ciphersuite @ deploy/nginx/nginx.conf:4

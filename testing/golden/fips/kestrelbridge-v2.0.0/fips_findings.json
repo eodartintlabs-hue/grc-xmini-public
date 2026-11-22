@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "engine": {
     "name": "FIPSDiscovery",
     "catalogs": [
@@ -87,7 +87,74 @@
       "manifests": 4,
       "deploy_iac": 5,
       "os_config": 4
-    }
+    },
+    "languages": [
+      {
+        "language": "python",
+        "files_inspected": 7,
+        "approved_mode_evidence": [
+          "gateway/Dockerfile:system-openssl-linked",
+          "appliance/rootfs/etc/crypto-policies/config:FIPS",
+          "appliance/rootfs/etc/pki/tls/openssl.cnf:fips_activated",
+          "gateway/Dockerfile:FROM registry.access.redhat.com/ubi9/python-312"
+        ],
+        "cmvp_status_note": "cryptography 42.0.5 -> #4282 (FIPS 140-3 Active)",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 11
+        }
+      },
+      {
+        "language": "go",
+        "files_inspected": 1,
+        "approved_mode_evidence": [
+          "partner-client/cmd/kbclient/main.go:1"
+        ],
+        "cmvp_status_note": "Go stdlib FIPS mode indicator detected; verify compiled Go Cryptographic Module version and OE at runtime.",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 5
+        }
+      },
+      {
+        "language": "java",
+        "files_inspected": 1,
+        "approved_mode_evidence": [
+          "signer/conf/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
+          "signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:13"
+        ],
+        "cmvp_status_note": "bc-fips 2.0.0 -> #4743 (FIPS 140-3 Active)",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 6
+        }
+      },
+      {
+        "language": "node",
+        "files_inspected": 1,
+        "approved_mode_evidence": [
+          "portal/Dockerfile:5",
+          "portal/server.js:5"
+        ],
+        "cmvp_status_note": "No manifest cryptographic module mapped (source/config inspection only).",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 4
+        }
+      }
+    ]
   },
   "findings": [
     {

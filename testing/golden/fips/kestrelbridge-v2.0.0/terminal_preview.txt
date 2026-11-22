@@ -12,4 +12,10 @@
   Conformance Indicators (PASS)  : 31
   CBOM Cryptographic Assets      : 22
 --------------------------------------------------------------------------
+  Languages Assessed:
+    python   files=7  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=11  mode=gateway/Dockerfile:system-openssl-linked, appliance/rootfs/etc/crypto-policies/config:FIPS (+2)
+    go       files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=5  mode=partner-client/cmd/kbclient/main.go:1
+    java     files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=6  mode=signer/conf/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider, signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:13
+    node     files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=4  mode=portal/Dockerfile:5, portal/server.js:5
+--------------------------------------------------------------------------
 ==========================================================================
