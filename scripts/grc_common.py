@@ -309,7 +309,8 @@ def safe_rmtree(
         SCRIPT_DIR,
         REPO_ROOT / "scripts",
         REPO_ROOT / "rules",
-        REPO_ROOT / "templates",
+        REPO_ROOT / "demos",
+        REPO_ROOT / "demos" / "templates",
         REPO_ROOT / "testing",
     }
 

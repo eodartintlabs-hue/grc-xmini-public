@@ -37,8 +37,8 @@ class TestTransformScansEngine(unittest.TestCase):
 
     def setUp(self) -> None:
         self.today = datetime.date(2026, 10, 29)
-        self.open_template = os.path.join(REPO_ROOT, "templates", "OPEN FedRAMP-POAM-Template.xlsx")
-        self.closed_template = os.path.join(REPO_ROOT, "templates", "CLOSED LEGACY FedRAMP-POAM-Template.xlsx")
+        self.open_template = os.path.join(REPO_ROOT, "demos", "templates", "OPEN FedRAMP-POAM-Template.xlsx")
+        self.closed_template = os.path.join(REPO_ROOT, "demos", "templates", "CLOSED LEGACY FedRAMP-POAM-Template.xlsx")
 
     # -----------------------------------------------------------------------
     # 1. XML Sanitization & Column Letter Offset Generation
@@ -511,7 +511,7 @@ class TestTransformScansEngine(unittest.TestCase):
     # -----------------------------------------------------------------------
 
     def test_sample_scans_reconcile_expected_counts_and_id_conventions(self) -> None:
-        sample_dir = os.path.join(REPO_ROOT, "testing", "sample-scans")
+        sample_dir = os.path.join(REPO_ROOT, "demos", "sample-scans")
         prev_poam_path = os.path.join(sample_dir, "previous_open_poam.xlsx")
         tenable_path = os.path.join(sample_dir, "tenable_monthly_scan.csv")
         inspector_path = os.path.join(sample_dir, "aws_inspector_scan.csv")
@@ -688,7 +688,7 @@ class TestTransformScansEngine(unittest.TestCase):
 
     def test_interactive_multi_scan_selection_prompting(self) -> None:
         """Simulate user selecting multiple scans interactively with y/N prompts."""
-        sample_dir = os.path.join(REPO_ROOT, "testing", "sample-scans")
+        sample_dir = os.path.join(REPO_ROOT, "demos", "sample-scans")
         t_path = os.path.join(sample_dir, "tenable_monthly_scan.csv")
         i_path = os.path.join(sample_dir, "aws_inspector_scan.csv")
 
@@ -781,7 +781,7 @@ class TestTransformScansEngine(unittest.TestCase):
 
     def test_cli_multi_scan_flag_and_max_limit(self) -> None:
         """Verify passing multiple --scan flags and erroring when exceeding MAX_SCAN_FILES."""
-        sample_dir = os.path.join(REPO_ROOT, "testing", "sample-scans")
+        sample_dir = os.path.join(REPO_ROOT, "demos", "sample-scans")
         t_path = os.path.join(sample_dir, "tenable_monthly_scan.csv")
         i_path = os.path.join(sample_dir, "aws_inspector_scan.csv")
 
@@ -1093,8 +1093,8 @@ class TestTransformScansEngine(unittest.TestCase):
 
             # Also verify CLI end-to-end execution writes ONLY FedRAMP-POAM.xlsx + poam_transform_summary.md
             cli_out_dir = os.path.join(tmpdir, "pickup_run")
-            sample_scan = os.path.join(REPO_ROOT, "testing", "sample-scans", "tenable_monthly_scan.csv")
-            sample_prev = os.path.join(REPO_ROOT, "testing", "sample-scans", "previous_open_poam.xlsx")
+            sample_scan = os.path.join(REPO_ROOT, "demos", "sample-scans", "tenable_monthly_scan.csv")
+            sample_prev = os.path.join(REPO_ROOT, "demos", "sample-scans", "previous_open_poam.xlsx")
             argv = [
                 "grc transform",
                 "--scan", sample_scan,

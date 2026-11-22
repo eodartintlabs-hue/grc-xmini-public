@@ -1,4 +1,4 @@
-# System Architecture & Technology Stack (`amplifying-info/ARCHITECTURE.md`)
+# System Architecture & Technology Stack (`docs/ARCHITECTURE.md`)
 
 <p align="center">
   <a href="../README.md"><b>📖 README</b></a> &nbsp;·&nbsp;
@@ -11,9 +11,9 @@
   <a href="../hygiene/RELEASE_NOTES.md"><b>🚀 Release Notes</b></a> &nbsp;·&nbsp;
   <a href="../hygiene/PATCH_LOG.md"><b>🩹 v1 Patch Log</b></a> &nbsp;·&nbsp;
   <a href="../hygiene/ROADMAP.md"><b>🗺️ Roadmap</b></a> &nbsp;·&nbsp;
-  <a href="../docs/transform_scans-guide.md"><b>📊 Scan-to-POA&M Guide</b></a> &nbsp;·&nbsp;
-  <a href="../docs/grc_bundle-guide.md"><b>📑 Bundle Walkthrough</b></a> &nbsp;·&nbsp;
-  <a href="../docs/grc-xtest-guide.md"><b>🎯 GRC-xTEST Guide</b></a>
+  <a href="transform_scans-guide.md"><b>📊 Scan-to-POA&M Guide</b></a> &nbsp;·&nbsp;
+  <a href="grc_bundle-guide.md"><b>📑 Bundle Walkthrough</b></a> &nbsp;·&nbsp;
+  <a href="grc-xtest-guide.md"><b>🎯 GRC-xTEST Guide</b></a>
 </p>
 
 > **Classification**: Internal DevSecOps & Security Compliance Architecture Specification  
@@ -44,7 +44,7 @@
 **GRCx** (*The GRC eXperience*) is organized into **4 Core Security & Compliance Domains** at the top, coordinated through a **Unified Application Dispatcher (`./grc`)**, executed inside an **Air-Gapped Container Bus**, synthesized into **Phase 4 SCR/SCN Compliance Deliverables**, and anchored on an **Apple Silicon Hardware Foundation**:
 
 <p align="center">
-  <img src="../docs/assets/tech-stack.svg" alt="GRCx Technology Stack" width="100%" />
+  <img src="assets/tech-stack.svg" alt="GRCx Technology Stack" width="100%" />
 </p>
 
 ---

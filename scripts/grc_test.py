@@ -44,7 +44,7 @@ from grc_fixtures import (  # noqa: E402
 
 DEFAULT_DROPOFF_DIR = os.path.join(REPO_ROOT, "artifacts", "drop-off")
 DEFAULT_PICKUP_DIR = os.path.join(REPO_ROOT, "artifacts", "pick-up")
-SAMPLE_SCANS_DIR = os.path.join(REPO_ROOT, "testing", "sample-scans")
+SAMPLE_SCANS_DIR = os.path.join(REPO_ROOT, "demos", "sample-scans")
 
 
 # ==============================================================================

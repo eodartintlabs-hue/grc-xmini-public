@@ -12,10 +12,10 @@
   <a href="README.md"><b>📖 README</b></a> &nbsp;·&nbsp;
   <a href="INSTALL.md"><b>⚙️ Install Guide</b></a> &nbsp;·&nbsp;
   <a href="COMMANDS.md"><b>⌨️ CLI Commands</b></a> &nbsp;·&nbsp;
-  <a href="amplifying-info/ARCHITECTURE.md"><b>🏛️ Architecture & Tech Stack</b></a> &nbsp;·&nbsp;
-  <a href="amplifying-info/DATAFLOW.md"><b>🔄 Data Flow</b></a> &nbsp;·&nbsp;
+  <a href="docs/ARCHITECTURE.md"><b>🏛️ Architecture & Tech Stack</b></a> &nbsp;·&nbsp;
+  <a href="docs/DATAFLOW.md"><b>🔄 Data Flow</b></a> &nbsp;·&nbsp;
   <a href="SECURITY.md"><b>🛡️ Security Policy</b></a> &nbsp;·&nbsp;
-  <a href="amplifying-info/GOVERNANCE.md"><b>⚖️ Governance & Mandates</b></a> &nbsp;·&nbsp;
+  <a href="docs/GOVERNANCE.md"><b>⚖️ Governance & Mandates</b></a> &nbsp;·&nbsp;
   <a href="testing/TESTING.md"><b>🧪 Verification Plan</b></a> &nbsp;·&nbsp;
   <a href="testing/live-demo.md"><b>🎬 Live Demo</b></a> &nbsp;·&nbsp;
   <a href="hygiene/RELEASE_NOTES.md"><b>🚀 Release Notes</b></a> &nbsp;·&nbsp;
@@ -81,7 +81,7 @@
 1. **Standalone Scan-to-FedRAMP POA&M Transformation (`./grc transform` / [`scripts/transform_scans.py`](scripts/transform_scans.py))**: Built for direct, standalone daily use by GRC analysts (requiring zero Docker containers or `.bundle` files). Analysts drop **Tenable**, **AWS Inspector**, **Qualys VMDR**, or **Wiz** scan exports (`.csv` or `.xlsx`) and their previous **OPEN FedRAMP POA&M** (`.xlsx`) into **`artifacts/drop-off/`**, pick their file by number or filename, automatically move remediated items into the **CLOSED FedRAMP POA&M** tab, auto-draft missing remediation plans with official vendor/NVD URLs, and receive an itemized **SLA Breach & Finding Age** report. *(See **[`docs/transform_scans-guide.md`](docs/transform_scans-guide.md)**).*
 2. **5-Phase Out-of-Band Release, Cryptographic & Infrastructure Auditing (`./grc bundle`, `./grc ami`, `./grc fips`, `./grc scan`)**: Audits **Git software release bundles (`.bundle`)**, local workspaces, and **Amazon Machine Images (`AMI`)** across the air-gapped container suite (`grc-scanner:local`) and host-native stdlib engines (`crypto_lib_scan.py`, `fips_discovery.py`, `sbom_analyzer.py`) to generate **Security Change Request / Security Change Notification (SCR/SCN)** and **FIPS 140-3 / CBOM** evidence packages without gating developer CI/CD velocity.
 
-> 🏛️ **Explore the Visual Technology Stack**: View our Layered System Architecture diagram and detailed technology stack breakdown in **[`amplifying-info/ARCHITECTURE.md`](amplifying-info/ARCHITECTURE.md)**.
+> 🏛️ **Explore the Visual Technology Stack**: View our Layered System Architecture diagram and detailed technology stack breakdown in **[`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)**.
 
 ---
 
@@ -298,10 +298,10 @@ To keep onboarding fast and accessible for new users, step-by-step installation 
 
 In high-assurance compliance automation, a scanner that outputs zero findings is untrusted until proven capable of failing. This pipeline is paired with the companion **[`GRC-xTEST`](https://github.com/eodartintlabs-hue/grc-xtest)** repository containing 12 pre-compiled synthetic release bundles (`aoc-02` through `aoc-combo-4x`) and flawed scan fixtures engineered to trigger every control in the pipeline:
 
-* 🏛️ **[System Architecture & Technology Stack (`amplifying-info/ARCHITECTURE.md`)](amplifying-info/ARCHITECTURE.md)** — Architectural showcase containing the **Layered Technology Stack Presentation Graphic (`docs/assets/tech-stack.svg`)** and detailed breakdowns of every subsystem, purpose, deliverables, and cost.
-* 🔄 **[Pipeline Data Flow & Telemetry Lineage (`amplifying-info/DATAFLOW.md`)](amplifying-info/DATAFLOW.md)** — Visual data-flow architecture (`docs/assets/data-flow.svg`), trust boundary isolation zones, SBOM-to-CVE fan-out, and master artifact I/O lineage matrix.
+* 🏛️ **[System Architecture & Technology Stack (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)** — Architectural showcase containing the **Layered Technology Stack Presentation Graphic (`docs/assets/tech-stack.svg`)** and detailed breakdowns of every subsystem, purpose, deliverables, and cost.
+* 🔄 **[Pipeline Data Flow & Telemetry Lineage (`docs/DATAFLOW.md`)](docs/DATAFLOW.md)** — Visual data-flow architecture (`docs/assets/data-flow.svg`), trust boundary isolation zones, SBOM-to-CVE fan-out, and master artifact I/O lineage matrix.
 * 🛡️ **[Security Policy & Architecture Assurance (`SECURITY.md`)](SECURITY.md)** — Detailed analysis of runtime air-gap enforcement (`--network none`), scanner telemetry suppression, symlink escape prevention, and our 7-point threat model.
-* ⚖️ **[Federal & DoD Regulatory Governance Matrix (`amplifying-info/GOVERNANCE.md`)](amplifying-info/GOVERNANCE.md)** — Comprehensive statutory traceability matrix linking pipeline workflows and test dummies to NIST SP 800-53 R5, SSDF (800-218), C-SCRM (800-161), FIPS 140-3, DoDI 8510.01 (RMF), CC SRG (IL4–IL6), DISA STIGs, and EO 14028.
+* ⚖️ **[Federal & DoD Regulatory Governance Matrix (`docs/GOVERNANCE.md`)](docs/GOVERNANCE.md)** — Comprehensive statutory traceability matrix linking pipeline workflows and test dummies to NIST SP 800-53 R5, SSDF (800-218), C-SCRM (800-161), FIPS 140-3, DoDI 8510.01 (RMF), CC SRG (IL4–IL6), DISA STIGs, and EO 14028.
 * 📑 **[End-to-End Bundle Review Walkthrough (`docs/grc_bundle-guide.md`)](docs/grc_bundle-guide.md)** — Complete step-by-step audit walkthrough with terminal sessions for all 5 phases, manifest inspections, and negative-testing abort handling.
 * 📘 **[Negative Testing & Scanner Verification Help Guide (`docs/grc-xtest-guide.md`)](docs/grc-xtest-guide.md)** — Master cheat sheet with copy-pasteable commands for every AOC, batch test runner loop, `jq` inspection one-liners, and troubleshooting FAQ.
 * 📋 **[End-to-End Verification Test Plan (`testing/TESTING.md`)](testing/TESTING.md)** — Formal test strategy, pre-flight checklist, tamper-rejection gate tests, and deliverable acceptance criteria.
@@ -347,24 +347,24 @@ GRC-xMINI/
 │   └── pick-up/                              # Timestamped output packages (SCR/SCN, FIPS/CBOM, and FedRAMP-POAM.xlsx)
 ├── assets/logo/                              # GRCx light-mode (grcx-logo-light.png) and dark-mode (grcx-logo-dark.png) lockups
 ├── scans/                                    # Legacy scan intake directory retained for backward compatibility
-├── evidence/                                 # Legacy / dedicated production compliance vault
-├── templates/                                # Official FedRAMP POA&M Excel templates (.xlsx)
-│   ├── OPEN FedRAMP-POAM-Template.xlsx       # Multi-worksheet FedRAMP v3.1 Open POA&M template
-│   └── CLOSED LEGACY FedRAMP-POAM-Template.xlsx
+├── demos/                                    # FedRAMP templates, demo-evidence & sample-scans
+│   ├── templates/                            # Official FedRAMP POA&M Excel templates (.xlsx)
+│   ├── sample-scans/                         # Sample Tenable & AWS Inspector CSVs and previous OPEN POA&M (.xlsx)
+│   └── demo-evidence/                        # Synthetic test bundle & POA&M transformation demo outputs
 │
-├── amplifying-info/                          # Deep-dive architecture, data flow & regulatory governance
+├── docs/                                     # Architecture, data flow, governance & user guides
 │   ├── ARCHITECTURE.md                       # Visual Technology Stack (Layered Stack, Subsystems, Deliverables & Costs)
 │   ├── DATAFLOW.md                           # End-to-end data flow, trust boundaries, and artifact lineage matrix
 │   └── GOVERNANCE.md                         # Federal & DoD compliance matrix (NIST 800-53/218/161, DoDI 8510.01, STIGs)
 │
-├── testing/                                  # Verification test plans, unit tests, live runbooks & synthetic demo outputs
+├── testing/                                  # Verification test plans, unit tests, parity goldens & live runbooks
 │   ├── TESTING.md                            # End-to-end audit verification test plan
 │   ├── live-demo.md                          # Step-by-step live demo runbook (AOC-09, AOC-10, AOC-04)
 │   ├── test_transform_scans.py               # Unit test suite for transform_scans.py compliance & OpenXML invariants
 │   ├── test_code_review_regressions.py       # Unit regression suite for P0/P1 security & Phase 0 crypto invariants
-│   ├── test_fips_phases_2_5.py               # Unit & corpus precision/recall suite for FIPS 140-3 Phases 2–5 & Schema v1.0.0
-│   ├── sample-scans/                         # Sample Tenable & AWS Inspector CSVs and previous OPEN POA&M (.xlsx)
-│   └── demo-evidence/                        # Synthetic test bundle & POA&M transformation demo outputs
+│   ├── test_fips_phases_2_5.py               # Unit & corpus precision/recall suite for FIPS 140-3 Phases 2–5
+│   ├── test_fips_profiles.py                 # Unit tests for language profiles, declarative packs, K3 & isolation
+│   └── test_fips_profile_parity.py           # Golden parity & reporter POA&M/dedup regression suite
 │
 ├── hygiene/                                  # Release engineering, versioning, patch tracking, roadmap & design reviews
 │   ├── RELEASE_NOTES.md                      # Narrative release notes and summary table (Yokosuka -> Iwakuni)

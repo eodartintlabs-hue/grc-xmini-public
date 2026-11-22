@@ -2,10 +2,10 @@
 
 <p align="center">
   <a href="../README.md"><b>📖 README</b></a> &nbsp;·&nbsp;
-  <a href="../amplifying-info/ARCHITECTURE.md"><b>🏛️ Architecture & Tech Stack</b></a> &nbsp;·&nbsp;
-  <a href="../amplifying-info/DATAFLOW.md"><b>🔄 Data Flow</b></a> &nbsp;·&nbsp;
+  <a href="../docs/ARCHITECTURE.md"><b>🏛️ Architecture & Tech Stack</b></a> &nbsp;·&nbsp;
+  <a href="../docs/DATAFLOW.md"><b>🔄 Data Flow</b></a> &nbsp;·&nbsp;
   <a href="../SECURITY.md"><b>🛡️ Security Policy</b></a> &nbsp;·&nbsp;
-  <a href="../amplifying-info/GOVERNANCE.md"><b>⚖️ Governance & Mandates</b></a> &nbsp;·&nbsp;
+  <a href="../docs/GOVERNANCE.md"><b>⚖️ Governance & Mandates</b></a> &nbsp;·&nbsp;
   <a href="TESTING.md"><b>🧪 Verification Plan</b></a> &nbsp;·&nbsp;
   <a href="live-demo.md"><b>🎬 Live Demo</b></a> &nbsp;·&nbsp;
   <a href="../hygiene/RELEASE_NOTES.md"><b>🚀 Release Notes</b></a> &nbsp;·&nbsp;
@@ -66,20 +66,20 @@ cat ./ephemeral_workspace/bundle_provenance.json
 ### Phases 3 & 4: Air-Gapped Scan, Crypto Audit & SCR/SCN Report Synthesis
 ```bash
 # Run all 9 compliance engines (including crypto_lib_scan.py & sbom_analyzer.py) + Phase 4 report synthesis:
-./grc scan --all -w ./ephemeral_workspace -e testing/demo-evidence/aoc-09-eol-libraries
+./grc scan --all -w ./ephemeral_workspace -e demos/demo-evidence/aoc-09-eol-libraries
 
 # (Optional) Or invoke just the Crypto compliance engine independently:
-# ./grc scan --engine crypto -w ./ephemeral_workspace -e testing/demo-evidence/aoc-09-eol-libraries
+# ./grc scan --engine crypto -w ./ephemeral_workspace -e demos/demo-evidence/aoc-09-eol-libraries
 ```
 
 ### Inspect AOC-09 Deliverables
 ```bash
 # 1. View the detected EOL crypto libraries
-cat testing/demo-evidence/aoc-09-eol-libraries/crypto_findings.json | jq '.findings[] | {library: .library_name, version: .detected_version, status: .compliance_status, remediation: .remediation}'
+cat demos/demo-evidence/aoc-09-eol-libraries/crypto_findings.json | jq '.findings[] | {library: .library_name, version: .detected_version, status: .compliance_status, remediation: .remediation}'
 
 # 2. View the FedRAMP High POA&M Table & NIST 800-53 Controls Matrix
-cat testing/demo-evidence/aoc-09-eol-libraries/poam_data.md
-cat testing/demo-evidence/aoc-09-eol-libraries/controls.md
+cat demos/demo-evidence/aoc-09-eol-libraries/poam_data.md
+cat demos/demo-evidence/aoc-09-eol-libraries/controls.md
 ```
 
 ### Phase 5: Ephemeral Workspace Teardown
@@ -109,17 +109,17 @@ cat testing/demo-evidence/aoc-09-eol-libraries/controls.md
 
 ### Phases 3 & 4: Air-Gapped Scan & SCR/SCN Report Synthesis
 ```bash
-./grc scan -w ./ephemeral_workspace -e testing/demo-evidence/aoc-10-critical-cves
+./grc scan -w ./ephemeral_workspace -e demos/demo-evidence/aoc-10-critical-cves
 ```
 
 ### Inspect AOC-10 Deliverables
 ```bash
 # 1. View the Critical CVEs matched against the CycloneDX SBOM
-cat testing/demo-evidence/aoc-10-critical-cves/grype_findings.json | jq -r '.matches[] | select(.vulnerability.severity == "Critical") | "\(.vulnerability.id) | \(.artifact.name):\(.artifact.version)"'
+cat demos/demo-evidence/aoc-10-critical-cves/grype_findings.json | jq -r '.matches[] | select(.vulnerability.severity == "Critical") | "\(.vulnerability.id) | \(.artifact.name):\(.artifact.version)"'
 
 # 2. View the FedRAMP High POA&M (30-Day SLA for Critical/High CVEs) & Controls Matrix
-cat testing/demo-evidence/aoc-10-critical-cves/poam_data.md
-cat testing/demo-evidence/aoc-10-critical-cves/controls.md
+cat demos/demo-evidence/aoc-10-critical-cves/poam_data.md
+cat demos/demo-evidence/aoc-10-critical-cves/controls.md
 ```
 
 ### Phase 5: Ephemeral Workspace Teardown
@@ -149,19 +149,19 @@ cat testing/demo-evidence/aoc-10-critical-cves/controls.md
 
 ### Phases 3 & 4: Air-Gapped Scan & SCR/SCN Report Synthesis
 ```bash
-./grc scan -w ./ephemeral_workspace -e testing/demo-evidence/aoc-04-command-injection
+./grc scan -w ./ephemeral_workspace -e demos/demo-evidence/aoc-04-command-injection
 ```
 
 ### Inspect AOC-04 Deliverables
 ```bash
 # 1. View the command injection findings caught by Semgrep AST rules
-cat testing/demo-evidence/aoc-04-command-injection/semgrep_findings.json | jq -r '.results[] | "\(.extra.severity) | \(.path):\(.start.line) | \(.extra.message)"'
+cat demos/demo-evidence/aoc-04-command-injection/semgrep_findings.json | jq -r '.results[] | "\(.extra.severity) | \(.path):\(.start.line) | \(.extra.message)"'
 
 # 2. View the FedRAMP POA&M, NIST 800-53 Controls Matrix, 37-Rule Log, and Cryptographic Seal
-cat testing/demo-evidence/aoc-04-command-injection/poam_data.md
-cat testing/demo-evidence/aoc-04-command-injection/controls.md
-cat testing/demo-evidence/aoc-04-command-injection/ruleset_validation.md
-cat testing/demo-evidence/aoc-04-command-injection/sha256sum
+cat demos/demo-evidence/aoc-04-command-injection/poam_data.md
+cat demos/demo-evidence/aoc-04-command-injection/controls.md
+cat demos/demo-evidence/aoc-04-command-injection/ruleset_validation.md
+cat demos/demo-evidence/aoc-04-command-injection/sha256sum
 ```
 
 ### Phase 5: Final Ephemeral Workspace Teardown

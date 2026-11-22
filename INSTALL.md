@@ -4,10 +4,10 @@
   <a href="README.md"><b>📖 README</b></a> &nbsp;·&nbsp;
   <a href="INSTALL.md"><b>⚙️ Install Guide</b></a> &nbsp;·&nbsp;
   <a href="COMMANDS.md"><b>⌨️ CLI Commands</b></a> &nbsp;·&nbsp;
-  <a href="amplifying-info/ARCHITECTURE.md"><b>🏛️ Architecture & Tech Stack</b></a> &nbsp;·&nbsp;
-  <a href="amplifying-info/DATAFLOW.md"><b>🔄 Data Flow</b></a> &nbsp;·&nbsp;
+  <a href="docs/ARCHITECTURE.md"><b>🏛️ Architecture & Tech Stack</b></a> &nbsp;·&nbsp;
+  <a href="docs/DATAFLOW.md"><b>🔄 Data Flow</b></a> &nbsp;·&nbsp;
   <a href="SECURITY.md"><b>🛡️ Security Policy</b></a> &nbsp;·&nbsp;
-  <a href="amplifying-info/GOVERNANCE.md"><b>⚖️ Governance & Mandates</b></a> &nbsp;·&nbsp;
+  <a href="docs/GOVERNANCE.md"><b>⚖️ Governance & Mandates</b></a> &nbsp;·&nbsp;
   <a href="testing/TESTING.md"><b>🧪 Verification Plan</b></a> &nbsp;·&nbsp;
   <a href="testing/live-demo.md"><b>🎬 Live Demo</b></a> &nbsp;·&nbsp;
   <a href="hygiene/RELEASE_NOTES.md"><b>🚀 Release Notes</b></a> &nbsp;·&nbsp;
@@ -163,10 +163,10 @@ Once your scan is complete, open the repository in **Cursor** to inspect the hum
   Click **File $\rightarrow$ Open Folder...**, select `GRC-x`, and click **Open**.
 
 ### 2. Locate Your Audit Deliverables in the Cursor Sidebar
-In Cursor's left-hand **Explorer** sidebar (`Cmd+Shift+E` on macOS / `Ctrl+Shift+E` on Windows & Linux), expand the **`evidence/`** folder (or **`testing/demo-evidence/`** for pre-generated sample outputs) and click into your bundle's folder (e.g., `evidence/aoc-combo-4x/`):
+In Cursor's left-hand **Explorer** sidebar (`Cmd+Shift+E` on macOS / `Ctrl+Shift+E` on Windows & Linux), expand **`artifacts/pick-up/`** (or **`demos/demo-evidence/`** for pre-generated sample outputs) and click into your bundle's folder (e.g., `demos/demo-evidence/aoc-combo-4x/`):
 
 ```text
-evidence/<bundle-name>/
+artifacts/pick-up/<timestamp>_<bundle>/
 ├── poam_data.md              # 📋 Executive Risk Summary & FedRAMP POA&M Table (30/60/90-day SLAs)
 ├── controls.md               # 🛡️ NIST SP 800-53 Rev. 5 Control Pass/Fail Traceability Matrix
 ├── ruleset_validation.md     # 📏 Itemized Audit Log of all 37 Custom Semgrep AST Rules

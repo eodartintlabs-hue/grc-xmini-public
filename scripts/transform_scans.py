@@ -66,9 +66,9 @@ DEFAULT_PICKUP_DIR = os.path.join(REPO_ROOT, "artifacts", "pick-up")
 DEFAULT_SCANS_DIR = DEFAULT_DROPOFF_DIR
 LEGACY_SCANS_DIR = os.path.join(REPO_ROOT, "scans")
 LEGACY_EVIDENCE_DIR = os.path.join(REPO_ROOT, "evidence")
-SAMPLE_SCANS_DIR = os.path.join(REPO_ROOT, "testing", "sample-scans")
-DEFAULT_OPEN_TEMPLATE = os.path.join(REPO_ROOT, "templates", "OPEN FedRAMP-POAM-Template.xlsx")
-DEFAULT_CLOSED_TEMPLATE = os.path.join(REPO_ROOT, "templates", "CLOSED LEGACY FedRAMP-POAM-Template.xlsx")
+SAMPLE_SCANS_DIR = os.path.join(REPO_ROOT, "demos", "sample-scans")
+DEFAULT_OPEN_TEMPLATE = os.path.join(REPO_ROOT, "demos", "templates", "OPEN FedRAMP-POAM-Template.xlsx")
+DEFAULT_CLOSED_TEMPLATE = os.path.join(REPO_ROOT, "demos", "templates", "CLOSED LEGACY FedRAMP-POAM-Template.xlsx")
 DEFAULT_KEV_CATALOG = os.path.join(REPO_ROOT, "rules", "cisa_kev_catalog.json")
 
 SCAN_EXTENSIONS = (".csv", ".xlsx", ".xlsm")

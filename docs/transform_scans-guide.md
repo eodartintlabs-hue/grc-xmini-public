@@ -4,10 +4,10 @@
   <a href="../README.md"><b>📖 README</b></a> &nbsp;·&nbsp;
   <a href="../INSTALL.md"><b>⚙️ Install Guide</b></a> &nbsp;·&nbsp;
   <a href="../COMMANDS.md"><b>⌨️ CLI Commands</b></a> &nbsp;·&nbsp;
-  <a href="../amplifying-info/ARCHITECTURE.md"><b>🏛️ Architecture & Tech Stack</b></a> &nbsp;·&nbsp;
-  <a href="../amplifying-info/DATAFLOW.md"><b>🔄 Data Flow</b></a> &nbsp;·&nbsp;
+  <a href="ARCHITECTURE.md"><b>🏛️ Architecture & Tech Stack</b></a> &nbsp;·&nbsp;
+  <a href="DATAFLOW.md"><b>🔄 Data Flow</b></a> &nbsp;·&nbsp;
   <a href="../SECURITY.md"><b>🛡️ Security Policy</b></a> &nbsp;·&nbsp;
-  <a href="../amplifying-info/GOVERNANCE.md"><b>⚖️ Governance & Mandates</b></a> &nbsp;·&nbsp;
+  <a href="GOVERNANCE.md"><b>⚖️ Governance & Mandates</b></a> &nbsp;·&nbsp;
   <a href="../testing/TESTING.md"><b>🧪 Verification Plan</b></a> &nbsp;·&nbsp;
   <a href="../testing/live-demo.md"><b>🎬 Live Demo</b></a> &nbsp;·&nbsp;
   <a href="../hygiene/RELEASE_NOTES.md"><b>🚀 Release Notes</b></a> &nbsp;·&nbsp;
@@ -235,9 +235,9 @@ Ingest up to 5 scans simultaneously into the exact same POA&M tracker:
 ## 5. What Happens Under the Hood: The 5 Automated GRC Functions
 
 ### 5.1 27-Column FedRAMP Mapping (1 Row per Vulnerability + Asset)
-`transform_scans.py` loads the official FedRAMP Excel templates bundled in [`templates/`](../templates/):
-* **[`templates/OPEN FedRAMP-POAM-Template.xlsx`](../templates/OPEN%20FedRAMP-POAM-Template.xlsx)** (*Sheet: `Open POA&M Items`, Columns `B` through `AB`, data starting at `Row 5`*)
-* **[`templates/CLOSED LEGACY FedRAMP-POAM-Template.xlsx`](../templates/CLOSED%20LEGACY%20FedRAMP-POAM-Template.xlsx)** (*Sheet: `Closed POA&M Items`, Columns `A` through `AA`, data starting at `Row 3`*)
+`transform_scans.py` loads the official FedRAMP Excel templates bundled in [`demos/templates/`](../demos/templates/):
+* **[`demos/templates/OPEN FedRAMP-POAM-Template.xlsx`](../demos/templates/OPEN%20FedRAMP-POAM-Template.xlsx)** (*Sheet: `Open POA&M Items`, Columns `B` through `AB`, data starting at `Row 5`*)
+* **[`demos/templates/CLOSED LEGACY FedRAMP-POAM-Template.xlsx`](../demos/templates/CLOSED%20LEGACY%20FedRAMP-POAM-Template.xlsx)** (*Sheet: `Closed POA&M Items`, Columns `A` through `AA`, data starting at `Row 3`*)
 
 Each unique `(Vulnerability Source ID + Asset Identifier)` pair is normalized into a distinct POA&M row. Informational/None scanner rows are excluded from POA&M creation. `Scheduled Completion Date` (`Column M`) is computed using both embedded Excel formulas and cached serial numbers:
 * **`Critical` / `High`**: `Original Detection Date + 30 days`

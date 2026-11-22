@@ -1,4 +1,4 @@
-# Federal & DoD Regulatory Governance Matrix (`amplifying-info/GOVERNANCE.md`)
+# Federal & DoD Regulatory Governance Matrix (`docs/GOVERNANCE.md`)
 
 <p align="center">
   <a href="../README.md"><b>📖 README</b></a> &nbsp;·&nbsp;
@@ -11,9 +11,9 @@
   <a href="../hygiene/RELEASE_NOTES.md"><b>🚀 Release Notes</b></a> &nbsp;·&nbsp;
   <a href="../hygiene/PATCH_LOG.md"><b>🩹 v1 Patch Log</b></a> &nbsp;·&nbsp;
   <a href="../hygiene/ROADMAP.md"><b>🗺️ Roadmap</b></a> &nbsp;·&nbsp;
-  <a href="../docs/transform_scans-guide.md"><b>📊 Scan-to-POA&M Guide</b></a> &nbsp;·&nbsp;
-  <a href="../docs/grc_bundle-guide.md"><b>📑 Bundle Walkthrough</b></a> &nbsp;·&nbsp;
-  <a href="../docs/grc-xtest-guide.md"><b>🎯 GRC-xTEST Guide</b></a>
+  <a href="transform_scans-guide.md"><b>📊 Scan-to-POA&M Guide</b></a> &nbsp;·&nbsp;
+  <a href="grc_bundle-guide.md"><b>📑 Bundle Walkthrough</b></a> &nbsp;·&nbsp;
+  <a href="grc-xtest-guide.md"><b>🎯 GRC-xTEST Guide</b></a>
 </p>
 
 > **Classification**: Internal DevSecOps & Security Compliance Governance Specification  
@@ -86,7 +86,7 @@ The table below maps the automated workflows conducted across `GRC-x` and `GRC-T
 
 ### 3.1 NIST SP 800-53 Rev. 5: Security and Privacy Controls
 
-The pipeline directly implements and audits controls across **18 NIST SP 800-53 Rev. 5 control families**, highlighted in [`controls.md`](../testing/demo-evidence/aoc-07-iac-misconfig/controls.md):
+The pipeline directly implements and audits controls across **18 NIST SP 800-53 Rev. 5 control families**, highlighted in [`controls.md`](../demos/demo-evidence/aoc-07-iac-misconfig/controls.md):
 
 ```text
 NIST SP 800-53 Rev. 5 Control Family Implementation:
@@ -254,7 +254,7 @@ The companion repository **[`GRC-xTEST`](https://github.com/eodartintlabs-hue/gr
 | **`aoc-140-org-guardrails.bundle`** | AOC-140 (Organization Guardrails) | `AC-3`, `AU-3` | Semgrep flags credential, authorization header, and secret leakage to logs or `stdout`. |
 | **`aoc-combo-4x.bundle`** | Multi-AOC Composite Suite (AOC-02, 04, 07, 09) | `IA-2`, `SI-4`, `CM-6`, `SC-13` | Integrated 4-in-1 bundle verifying 19 total findings (`13 CAT I`, `6 CAT II`) across Semgrep, Checkov, and `crypto_lib_scan.py`. |
 
-> 🧪 **Assessor Verification Walkthrough**: See [`docs/grc-xtest-guide.md`](../docs/grc-xtest-guide.md) for the batch verification test runner and instructions for executing the complete negative testing suite.
+> 🧪 **Assessor Verification Walkthrough**: See [`docs/grc-xtest-guide.md`](grc-xtest-guide.md) for the batch verification test runner and instructions for executing the complete negative testing suite.
 
 ---
 
