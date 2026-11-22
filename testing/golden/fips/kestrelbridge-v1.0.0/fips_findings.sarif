@@ -1,0 +1,1342 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "GRC-xMINI FIPSDiscovery",
+          "informationUri": "https://csrc.nist.gov/projects/cryptographic-module-validation-program",
+          "rules": [
+            {
+              "id": "fips-tls:verification-disabled",
+              "shortDescription": {
+                "text": "TLS X.509 certificate verification disabled"
+              },
+              "help": {
+                "text": "Enable strict X.509 certificate chain and hostname verification against a trusted CA bundle."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-8",
+                  "SC-8(1)",
+                  "SC-23",
+                  "SI-17"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:crypto-policy-non-fips",
+              "shortDescription": {
+                "text": "System cryptographic policy set to non-FIPS profile (DEFAULT)"
+              },
+              "help": {
+                "text": "Set system-wide crypto policy to 'FIPS' (or 'FIPS:OSPP') using 'update-crypto-policies --set FIPS'."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:kernel-fips-disabled",
+              "shortDescription": {
+                "text": "Kernel FIPS mode explicitly disabled (fips=0)"
+              },
+              "help": {
+                "text": "Configure kernel command line with fips=1 (e.g., fips-mode-setup --enable) and rebuild initramfs."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:openssl-fips-not-activated",
+              "shortDescription": {
+                "text": "OpenSSL FIPS provider not activated in configuration"
+              },
+              "help": {
+                "text": "Include fipsmodule.cnf, enable 'fips = fips_sect' under [provider_sect], set '[fips_sect] activate = 1', and enforce 'default_properties = fips=yes'."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            },
+            {
+              "id": "fips-tls:deprecated-version",
+              "shortDescription": {
+                "text": "Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.0"
+              },
+              "help": {
+                "text": "Enforce TLS 1.2 (with FIPS-approved cipher suites) or TLS 1.3 exclusively."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-8",
+                  "SC-8(1)",
+                  "SC-13",
+                  "SI-17"
+                ]
+              }
+            },
+            {
+              "id": "fips-tls:unapproved-ciphersuite",
+              "shortDescription": {
+                "text": "Non-approved TLS cipher suite configured"
+              },
+              "help": {
+                "text": "Restrict TLS 1.2/1.3 cipher suites to NIST SP 800-52 Rev. 2 §3.3.1 approved ECDHE/AES-GCM or AES-CCM suites."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-8",
+                  "SC-8(1)",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-param:rsa-short-key",
+              "shortDescription": {
+                "text": "Insufficient RSA modulus size (< 2048 bits) (1024 bits)"
+              },
+              "help": {
+                "text": "Generate RSA keys with modulus >= 2048 bits (3072 or 4096 bits recommended)."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-12",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-mode:aes-ecb",
+              "shortDescription": {
+                "text": "Insecure block cipher mode: AES-ECB"
+              },
+              "help": {
+                "text": "Replace ECB mode with authenticated AES-GCM (SP 800-38D) or AES-CBC with random IV and HMAC."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:md5",
+              "shortDescription": {
+                "text": "Non-approved hash algorithm: MD5"
+              },
+              "help": {
+                "text": "Use SHA-256, SHA-384, SHA-512, or SHA-3 from a validated module; if strictly non-security (e.g., ETag/cache key), isolate and pass usedforsecurity=False where supported."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:sha1",
+              "shortDescription": {
+                "text": "Disallowed hash algorithm for digital signatures / general security hashing: SHA-1"
+              },
+              "help": {
+                "text": "Migrate digital signatures and integrity hashing to SHA-256, SHA-384, SHA-512, or SHA-3-256+."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cmvp:unvalidated:pycryptodome",
+              "shortDescription": {
+                "text": "No NIST CMVP validation certificate for dependency: pycryptodome (3.9.9)"
+              },
+              "help": {
+                "text": "For FIPS 140-3 / SC-13 regulated workloads, migrate to 'cryptography' (pyca/cryptography) dynamically linked against a CMVP-validated OpenSSL FIPS provider."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:go-fips-disabled",
+              "shortDescription": {
+                "text": "Go FIPS 140 module explicitly disabled (fips140=off)"
+              },
+              "help": {
+                "text": "Set GODEBUG=fips140=only (or fips140=on) for Go >= 1.24."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:node-fips-disabled",
+              "shortDescription": {
+                "text": "Node.js FIPS mode explicitly disabled"
+              },
+              "help": {
+                "text": "Start Node.js with --force-fips against a validated OpenSSL 3 FIPS provider."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:rc4",
+              "shortDescription": {
+                "text": "Non-approved stream cipher: RC4 / ARCFOUR"
+              },
+              "help": {
+                "text": "Replace RC4 with AES-GCM or AES-CTR+HMAC."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:java-security-non-fips-provider",
+              "shortDescription": {
+                "text": "Java security.provider.1 configured to non-FIPS provider (sun.security.provider.Sun)"
+              },
+              "help": {
+                "text": "Configure a CMVP-validated JCA/JCE provider (e.g., BouncyCastleFipsProvider 2.0.x or SunPKCS11-NSS-FIPS) as security.provider.1 in approved-only mode."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            },
+            {
+              "id": "fips-cmvp:bc-fips-v1-historical",
+              "shortDescription": {
+                "text": "Historical FIPS 140-2 module certificate only: bc-fips (1.0.2.5)"
+              },
+              "help": {
+                "text": "Upgrade bc-fips to >= 2.0.0 (FIPS 140-3 cert #4743) and confirm JVM/application approved-only mode enforcement."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "IA-7"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:3des",
+              "shortDescription": {
+                "text": "Disallowed symmetric cipher: 3DES / Triple-DES (TDEA)"
+              },
+              "help": {
+                "text": "Migrate all symmetric encryption to AES (128, 192, or 256-bit) in GCM, CCM, or CBC+HMAC mode."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:chacha20",
+              "shortDescription": {
+                "text": "Non-FIPS stream cipher: ChaCha20 / ChaCha20-Poly1305"
+              },
+              "help": {
+                "text": "For FIPS 140-3 / SC-13 workloads, use AES-128-GCM or AES-256-GCM (FIPS 197 + SP 800-38D)."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cmvp:unvalidated:golang-x-crypto",
+              "shortDescription": {
+                "text": "No NIST CMVP validation certificate for dependency: golang.org/x/crypto (0.17.0)"
+              },
+              "help": {
+                "text": "Ensure FIPS-regulated primitives use Go standard library 'crypto/*' with GODEBUG=fips140=only (Go 1.24+) or BoringCrypto rather than unvalidated golang.org/x/crypto packages."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "fips-tls:verification-disabled",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Disabling TLS certificate or hostname verification exposes encrypted channels to active man-in-the-middle interception. (ctx.check_hostname = False)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gateway/kestrelbridge/transport.py"
+                },
+                "region": {
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-589086d9af50f652"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-23",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:verification-disabled",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Disabling TLS certificate or hostname verification exposes encrypted channels to active man-in-the-middle interception. (ctx.verify_mode = ssl.CERT_NONE)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gateway/kestrelbridge/transport.py"
+                },
+                "region": {
+                  "startLine": 9
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-105e6f9df6a9ccca"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-23",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:verification-disabled",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Disabling TLS certificate or hostname verification exposes encrypted channels to active man-in-the-middle interception. (tls.Config.InsecureSkipVerify)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "partner-client/cmd/kbclient/main.go"
+                },
+                "region": {
+                  "startLine": 30
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-ea69f4f79be9956c"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-23",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:crypto-policy-non-fips",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] System-wide crypto-policies configuration in 'appliance/rootfs/etc/crypto-policies/config' is set to 'DEFAULT' instead of 'FIPS'."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "appliance/rootfs/etc/crypto-policies/config"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-c30ce5aa1d8cd659"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:kernel-fips-disabled",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Bootloader/kernel configuration in 'appliance/rootfs/etc/default/grub' explicitly sets fips=0."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "appliance/rootfs/etc/default/grub"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-0eaf573abd1dea95"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:openssl-fips-not-activated",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] OpenSSL configuration in 'appliance/rootfs/etc/pki/tls/openssl.cnf' does not activate [fips_sect] (activate = 1) or set default_properties = fips=yes."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "appliance/rootfs/etc/pki/tls/openssl.cnf"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-efd7a6d5e29cf1a2"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:deprecated-version",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "deploy/k8s/gateway.yaml"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-a4ff09eb7246c44e"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-13",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:deprecated-version",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "deploy/nginx/nginx.conf"
+                },
+                "region": {
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-c1128b85a09e8b96"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-13",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:unapproved-ciphersuite",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] TLS configuration permits weak, anonymous, export, RC4, 3DES, MD5, or non-FIPS cipher suites."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "deploy/nginx/nginx.conf"
+                },
+                "region": {
+                  "startLine": 9
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-029716f6923baef0"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-13"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:deprecated-version",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "deploy/terraform/main.tf"
+                },
+                "region": {
+                  "startLine": 11
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-7e7b42a82104837d"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-13",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-param:rsa-short-key",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] RSA key lengths below 2048 bits provide less than 112 bits of security strength and are disallowed."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gateway/kestrelbridge/envelope.py"
+                },
+                "region": {
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-d0df942b31b748d6"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-12",
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-mode:aes-ecb",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Electronic Codebook (ECB) mode leaks plaintext block patterns and lacks semantic security for multi-block data."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gateway/kestrelbridge/envelope.py"
+                },
+                "region": {
+                  "startLine": 26
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-197e76b1373d5ad8"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gateway/kestrelbridge/manifest.py"
+                },
+                "region": {
+                  "startLine": 9
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-cdd2afa36b5e2516"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:sha1",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] SHA-1 is disallowed for digital signature generation and collision-resistant security functions (note: HMAC-SHA-1 remains approved with key length >= 112 bits)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gateway/kestrelbridge/manifest.py"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-d0565d9bf08a9723"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:deprecated-version",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gateway/kestrelbridge/transport.py"
+                },
+                "region": {
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-bf68d27de75b1516"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-13",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cmvp:unvalidated:pycryptodome",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Detected version '3.9.9' is below baseline minimum '3.19.1'."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gateway/requirements.txt"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-5130b48f3857fccd"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "NOT_VALIDATED",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-09",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:go-fips-disabled",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Configuration in 'partner-client/cmd/kbclient/main.go' disables the Go FIPS 140 module."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "partner-client/cmd/kbclient/main.go"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-f5fe9da71a165cc3"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "partner-client/cmd/kbclient/main.go"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-10cc8c6752c098f4"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "partner-client/cmd/kbclient/main.go"
+                },
+                "region": {
+                  "startLine": 17
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-26129bf24b9ec20c"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:deprecated-version",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "partner-client/cmd/kbclient/main.go"
+                },
+                "region": {
+                  "startLine": 30
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-d42d446879b13342"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-13",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:node-fips-disabled",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] crypto.setFips(false/0) disables OpenSSL FIPS mode in 'portal/server.js'."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "portal/server.js"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-8df9fa9f199a5cbd"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "portal/server.js"
+                },
+                "region": {
+                  "startLine": 11
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-0bc510215f53e717"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:rc4",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] RC4 has severe statistical biases, is prohibited in TLS (RFC 7465 / SP 800-52 Rev. 2), and is not FIPS-approved."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "portal/server.js"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-e9abab658a8ed893"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:java-security-non-fips-provider",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Java security configuration in 'signer/conf/java.security' registers unvalidated provider 'sun.security.provider.Sun' at highest priority without a validated FIPS provider."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "signer/conf/java.security"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-007798a0b826b9e7"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cmvp:bc-fips-v1-historical",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] 'bc-fips' (1.0.2.5) maps only to FIPS 140-2 cert #3673 (BC-FJA (Bouncy Castle FIPS Java API)), which moved to Historical status on 2026-09-21. BC-FJA 1.0.2.x holds only FIPS 140-2 certificate #3673, which moved to Historical status on 2026-09-21; upgrade to BC-FJA 2.0.x (FIPS 140-3 cert #4743)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "signer/pom.xml"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-dccc198724c141cf"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "FAIL_HISTORICAL_CERT",
+            "controls": [
+              "SC-13",
+              "IA-7"
+            ],
+            "aoc": "AOC-09",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java"
+                },
+                "region": {
+                  "startLine": 12
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-7d0b87fbbc47adbc"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:3des",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Three-key TDEA (3DES) encryption is disallowed after 2023-12-31 per NIST SP 800-131A Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java"
+                },
+                "region": {
+                  "startLine": 23
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-1afc8de4d56ed3d8"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:deprecated-version",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java"
+                },
+                "region": {
+                  "startLine": 27
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-4bbd4655fd755a59"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-13",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:chacha20",
+          "level": "warning",
+          "message": {
+            "text": "[FAIL] ChaCha20 and ChaCha20-Poly1305 are modern ciphers, but are not NIST-approved algorithms under FIPS 140-3 / NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "partner-client/cmd/kbclient/main.go"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-903a85dfd12e1390"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:chacha20",
+          "level": "warning",
+          "message": {
+            "text": "[FAIL] ChaCha20 and ChaCha20-Poly1305 are modern ciphers, but are not NIST-approved algorithms under FIPS 140-3 / NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "partner-client/cmd/kbclient/main.go"
+                },
+                "region": {
+                  "startLine": 22
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-dfc9dbc8d51f66fc"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cmvp:unvalidated:golang-x-crypto",
+          "level": "warning",
+          "message": {
+            "text": "[FAIL] Version '0.17.0' meets maintenance minimums, but 'golang.org/x/crypto' is not a NIST CMVP FIPS 140-3 validated cryptographic module. Packages under golang.org/x/crypto lie outside the Go Cryptographic Module boundary (GODEBUG=fips140=on / BoringCrypto) and are not FIPS 140-3 validated."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "partner-client/go.mod"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-ea3e3bc51e343257"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "NOT_VALIDATED",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-09",
+            "confidence": "HIGH"
+          }
+        }
+      ]
+    }
+  ]
+}

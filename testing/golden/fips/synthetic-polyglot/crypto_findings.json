@@ -1,0 +1,376 @@
+{
+  "schema_version": "1.0.0",
+  "engine": {
+    "name": "CryptoScan",
+    "catalogs": [
+      {
+        "path": "rules/crypto_catalog.json",
+        "version": "1.1.0",
+        "sha256": "587b6e9bbd38c7f354e374c3b161a36eeaec2a586b5f4fddc0b75816a89a7e51",
+        "last_updated": "2026-11-15"
+      }
+    ]
+  },
+  "target": {
+    "identifier": "synthetic-polyglot-parity",
+    "provenance_file": "bundle_provenance.json",
+    "commit": "0000000000000000000000000000000000000000",
+    "checked_out_ref": "v1.0.0"
+  },
+  "scope": {
+    "assessed_controls": [
+      "SI-7",
+      "SC-12",
+      "SC-13"
+    ],
+    "assessed_aocs": [
+      "AOC-09",
+      "AOC-12"
+    ],
+    "ecosystems": [
+      "cargo",
+      "go",
+      "maven",
+      "npm",
+      "pypi",
+      "system"
+    ],
+    "limitations": [
+      "Assesses dependency manifests and shared-object lifecycle/CMVP validation status only; run './grc fips' to evaluate source algorithms, TLS settings, and approved-mode configuration.",
+      "Dependency manifests and shared-object filenames cannot prove runtime Operational Environment (OE) or dynamic FIPS provider activation without configuration/host inspection."
+    ]
+  },
+  "findings": [
+    {
+      "finding_id": "cryptoscan-e628ad26fc62cbe9",
+      "rule_id": "crypto:openssl",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SI-7",
+        "SC-12",
+        "SC-13"
+      ],
+      "determination": "WARN",
+      "determination_detail": "WARN_OUTDATED",
+      "severity": "HIGH",
+      "subject": {
+        "kind": "package",
+        "name": "libcrypto.so.3",
+        "ecosystem": "system",
+        "version": "3"
+      },
+      "location": {
+        "kind": "file",
+        "path": "lib/libcrypto.so.3"
+      },
+      "detection": {
+        "method": "binary",
+        "confidence": "MEDIUM"
+      },
+      "title": "Unsupported or outdated cryptographic library: libcrypto.so.3 (3)",
+      "message": "Detected version '3' is below baseline minimum '3.0.14'.",
+      "remediation": "Upgrade OpenSSL to >= 3.0.14 LTS (or 3.2+) and configure/activate a CMVP-validated FIPS 140-3 provider for SC-13 workloads.",
+      "extensions": {
+        "fips": {
+          "fips_status": "CAPABLE_IF_CONFIGURED"
+        }
+      }
+    },
+    {
+      "finding_id": "cryptoscan-ab2b0248239a7bbe",
+      "rule_id": "crypto:crypto-js",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SI-7",
+        "SC-13"
+      ],
+      "determination": "WARN",
+      "determination_detail": "WARN_UNRECOMMENDED",
+      "severity": "MEDIUM",
+      "subject": {
+        "kind": "package",
+        "name": "crypto-js",
+        "ecosystem": "npm",
+        "version": "4.2.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "package.json"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Unsupported or outdated cryptographic library: crypto-js (4.2.0)",
+      "message": "Active development of crypto-js has been discontinued; pure JS crypto lacks constant-time side-channel resistance and has no FIPS 140-3 validation.",
+      "remediation": "Migrate to Node.js built-in 'node:crypto' (compiled against a FIPS-validated OpenSSL provider) or Web Crypto API (SubtleCrypto).",
+      "extensions": {
+        "fips": {
+          "fips_status": "NOT_VALIDATED"
+        }
+      }
+    },
+    {
+      "finding_id": "cryptoscan-00435a9f03940d89",
+      "rule_id": "crypto:golang-x-crypto",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SI-7"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "package",
+        "name": "golang.org/x/crypto",
+        "ecosystem": "go",
+        "version": "0.28.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "go.mod"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Supported cryptographic library lifecycle: golang.org/x/crypto (0.28.0)",
+      "message": "Detected version '0.28.0' meets active maintenance baseline minimums."
+    },
+    {
+      "finding_id": "cryptoscan-c565299c93647326",
+      "rule_id": "crypto:golang-x-crypto:fips",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "determination_detail": "NOT_VALIDATED",
+      "severity": "MEDIUM",
+      "subject": {
+        "kind": "package",
+        "name": "golang.org/x/crypto",
+        "ecosystem": "go",
+        "version": "0.28.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "go.mod"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Unvalidated cryptographic module (no FIPS 140-3 cert): golang.org/x/crypto (0.28.0)",
+      "message": "Version '0.28.0' meets maintenance minimums, but 'golang.org/x/crypto' is not a NIST CMVP FIPS 140-3 validated cryptographic module. Packages under golang.org/x/crypto lie outside the Go Cryptographic Module boundary (GODEBUG=fips140=on / BoringCrypto) and are not FIPS 140-3 validated.",
+      "remediation": "Ensure FIPS-regulated primitives use Go standard library 'crypto/*' with GODEBUG=fips140=only (Go 1.24+) or BoringCrypto rather than unvalidated golang.org/x/crypto packages.",
+      "extensions": {
+        "fips": {
+          "fips_status": "NOT_VALIDATED"
+        }
+      }
+    },
+    {
+      "finding_id": "cryptoscan-9d47d78c9a727534",
+      "rule_id": "crypto:rust-aws-lc",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SI-7"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "package",
+        "name": "aws-lc-rs",
+        "ecosystem": "cargo",
+        "version": "1.7.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "Cargo.toml"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Supported cryptographic library lifecycle: aws-lc-rs (1.7.0)",
+      "message": "Detected version '1.7.0' meets active maintenance baseline minimums."
+    },
+    {
+      "finding_id": "cryptoscan-3f1cf043ec4b87a0",
+      "rule_id": "crypto:rust-aws-lc:fips",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "CANNOT_DETERMINE_STATICALLY",
+      "determination_detail": "CAPABLE_IF_CONFIGURED",
+      "severity": "INFO",
+      "subject": {
+        "kind": "package",
+        "name": "aws-lc-rs",
+        "ecosystem": "cargo",
+        "version": "1.7.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "Cargo.toml"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "MEDIUM"
+      },
+      "title": "FIPS validation status unverified from manifest: aws-lc-rs (1.7.0)",
+      "message": "Version '1.7.0' meets maintenance baseline, but FIPS 140-3 module linkage and approved-mode activation cannot be determined from dependency manifests alone. aws-lc-rs links the CMVP-validated AWS-LC FIPS module (cert #4759) only when compiled with the 'fips' feature (aws-lc-fips-sys).",
+      "remediation": "Enable the 'fips' Cargo feature on aws-lc-rs / rustls and verify tested Operational Environment alignment.",
+      "extensions": {
+        "fips": {
+          "fips_status": "CAPABLE_IF_CONFIGURED"
+        }
+      }
+    },
+    {
+      "finding_id": "cryptoscan-3f7148ddfe8dd95e",
+      "rule_id": "crypto:bouncycastle-fips",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SI-7"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "package",
+        "name": "bc-fips",
+        "ecosystem": "maven",
+        "version": "2.0.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "pom.xml"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Supported cryptographic library lifecycle: bc-fips (2.0.0)",
+      "message": "Detected version '2.0.0' meets active maintenance baseline minimums."
+    },
+    {
+      "finding_id": "cryptoscan-5e0dc116ecb48a24",
+      "rule_id": "crypto:bouncycastle-fips:fips",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "CANNOT_DETERMINE_STATICALLY",
+      "determination_detail": "CAPABLE_IF_CONFIGURED",
+      "severity": "INFO",
+      "subject": {
+        "kind": "package",
+        "name": "bc-fips",
+        "ecosystem": "maven",
+        "version": "2.0.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "pom.xml"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "MEDIUM"
+      },
+      "title": "FIPS validation status unverified from manifest: bc-fips (2.0.0)",
+      "message": "Version '2.0.0' meets maintenance baseline, but FIPS 140-3 module linkage and approved-mode activation cannot be determined from dependency manifests alone. Bouncy Castle FIPS (bc-fips) holds CMVP FIPS 140-3 validation on 2.0.x (cert #4743; 1.0.2.x cert #3673 moved to Historical status on 2026-09-21) when JVM provider configuration and CryptoServicesRegistrar.setApprovedOnlyMode(true) enforce approved mode.",
+      "remediation": "Confirm JVM security.provider priority and CryptoServicesRegistrar.setApprovedOnlyMode(true) enforce FIPS 140-3 approved-only mode (cert #4743); run './grc fips' to inspect provider configuration.",
+      "extensions": {
+        "fips": {
+          "fips_status": "CAPABLE_IF_CONFIGURED"
+        }
+      }
+    },
+    {
+      "finding_id": "cryptoscan-11842f4b460832ac",
+      "rule_id": "crypto:cryptography",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SI-7"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "package",
+        "name": "cryptography",
+        "ecosystem": "pypi",
+        "version": "42.0.5"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "requirements.txt"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Supported cryptographic library lifecycle: cryptography (42.0.5)",
+      "message": "Detected version '42.0.5' meets active maintenance baseline minimums."
+    },
+    {
+      "finding_id": "cryptoscan-435578004e7242e9",
+      "rule_id": "crypto:cryptography:fips",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "CANNOT_DETERMINE_STATICALLY",
+      "determination_detail": "CAPABLE_IF_CONFIGURED",
+      "severity": "INFO",
+      "subject": {
+        "kind": "package",
+        "name": "cryptography",
+        "ecosystem": "pypi",
+        "version": "42.0.5"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "requirements.txt"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "MEDIUM"
+      },
+      "title": "FIPS validation status unverified from manifest: cryptography (42.0.5)",
+      "message": "Version '42.0.5' meets maintenance baseline, but FIPS 140-3 module linkage and approved-mode activation cannot be determined from dependency manifests alone. Standard PyPI manylinux/macOS/Windows wheels statically bundle a non-validated OpenSSL build. FIPS 140-3 use requires building or dynamically linking against the host platform's CMVP-validated OpenSSL FIPS provider with FIPS mode enabled.",
+      "remediation": "Verify dynamic linkage against a CMVP-validated OpenSSL 3 FIPS provider rather than default static PyPI wheels; run './grc fips' to evaluate container/OS linkage.",
+      "extensions": {
+        "fips": {
+          "fips_status": "CAPABLE_IF_CONFIGURED"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+==========================================================================
+  GRC-xMINI · FIPS 140-3 Static Cryptographic Conformance Assessment
+==========================================================================
+  Target Workspace : <WS> (89b9e13e8d1d4a23d4c8ba0bf1f0de450f2d0f82c3ca63a4361e3e7d7afa5370)
+  Execution Mode   : DRY-RUN PREVIEW (no deliverables written)
+  Evidence Output  : (stdout / preview)
+  Files Inspected  : 21 (python=7, polyglot_source=3, manifests=4, deploy_iac=5, os_config=2; workspace_total=22)
+--------------------------------------------------------------------------
+  FAIL Findings                  : 6
+  WARN Findings                  : 0
+  Indeterminate / Needs Review   : 3
+  Conformance Indicators (PASS)  : 17
+  CBOM Cryptographic Assets      : 24
+--------------------------------------------------------------------------
+  [FAIL]                         fips-cfg:kernel-fips-missing @ appliance/rootfs/etc/default/grub:6
+      Kernel command line omits fips=1 boot parameter
+  [FAIL]                         fips-cfg:java-security-non-fips-provider @ signer/conf/java.security:1
+      Java security.provider.1 configured to non-FIPS provider (sun.security.provider.Sun)
+  [FAIL]                         fips-cmvp:bc-fips-v2 @ signer/pom.xml
+      Capable module present while approved FIPS mode is disabled: bc-fips (2.0.0)
+  [FAIL]                         fips-alg:chacha20 @ partner-client/cmd/kbclient/main.go:12
+      Non-FIPS stream cipher: ChaCha20 / ChaCha20-Poly1305
+  [FAIL]                         fips-alg:chacha20 @ partner-client/cmd/kbclient/main.go:24
+      Non-FIPS stream cipher: ChaCha20 / ChaCha20-Poly1305
+  [FAIL]                         fips-cmvp:unvalidated:golang-x-crypto @ partner-client/go.mod
+      No NIST CMVP validation certificate for dependency: golang.org/x/crypto (0.17.0)
+  [NEEDS_REVIEW]                 fips-alg:md5:context @ gateway/kestrelbridge/cache.py:10
+      Non-approved hash in non-security context requires review: MD5
+  [NEEDS_REVIEW]                 fips-param:ecc-p224-review @ partner-client/cmd/kbclient/main.go:33
+      Legacy 112-bit elliptic curve requires horizon review: p-224
+  [CANNOT_DETERMINE_STATICALLY]  fips-cmvp:cryptography-pyca @ gateway/requirements.txt
+      Capable cryptographic dependency lacks static approved-mode evidence: cryptography (42.0.5)
+==========================================================================

@@ -1,0 +1,949 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "GRC-xMINI FIPSDiscovery"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "name": "cdb780354384c3b9a58dcf6f923b438c848e058aad9ef34bbf355a0f09d63b8c"
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:1:tls1.0:deploy/k8s/gateway.yaml:6",
+      "name": "tls1.0",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "tls1.0"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/k8s/gateway.yaml",
+            "line": 6
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "yaml"
+        },
+        {
+          "name": "grc:api",
+          "value": "K8s TLS minVersion"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "config"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:2:tls1.0:deploy/nginx/nginx.conf:8",
+      "name": "tls1.0",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "tls1.0"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/nginx/nginx.conf",
+            "line": 8
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "nginx"
+        },
+        {
+          "name": "grc:api",
+          "value": "ssl_protocols"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "config"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:3:tls-unapproved-ciphersuite:deploy/nginx/nginx.conf:9",
+      "name": "tls-unapproved-ciphersuite",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "tls-unapproved-ciphersuite"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/nginx/nginx.conf",
+            "line": 9
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "nginx"
+        },
+        {
+          "name": "grc:api",
+          "value": "ssl_ciphers"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "config"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:4:tls1.0:deploy/terraform/main.tf:11",
+      "name": "tls1.0",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "tls1.0"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "deploy/terraform/main.tf",
+            "line": 11
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "hcl"
+        },
+        {
+          "name": "grc:api",
+          "value": "IaC TLS Policy"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "config"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:5:sha256:gateway/kestrelbridge/audit.py:10",
+      "name": "sha256",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "unknown"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "gateway/kestrelbridge/audit.py",
+            "line": 10
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "python"
+        },
+        {
+          "name": "grc:api",
+          "value": "hashlib.sha256"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "ast"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:6:rsa:gateway/kestrelbridge/envelope.py:20",
+      "name": "rsa",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "parameterSetIdentifier": "1024"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "gateway/kestrelbridge/envelope.py",
+            "line": 20
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "python"
+        },
+        {
+          "name": "grc:api",
+          "value": "cryptography.hazmat.primitives.asymmetric.rsa.generate_private_key"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "ast"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:7:aes:gateway/kestrelbridge/envelope.py:26",
+      "name": "aes",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "encryption",
+          "mode": "ecb"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "gateway/kestrelbridge/envelope.py",
+            "line": 26
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "python"
+        },
+        {
+          "name": "grc:api",
+          "value": "cryptography.hazmat.primitives.ciphers.Cipher"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "ast"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:8:md5:gateway/kestrelbridge/manifest.py:9",
+      "name": "md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "unknown"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "gateway/kestrelbridge/manifest.py",
+            "line": 9
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "python"
+        },
+        {
+          "name": "grc:api",
+          "value": "hashlib.md5"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "ast"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:9:sha1:gateway/kestrelbridge/manifest.py:15",
+      "name": "sha1",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "unknown"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "gateway/kestrelbridge/manifest.py",
+            "line": 15
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "python"
+        },
+        {
+          "name": "grc:api",
+          "value": "hashlib.sha1"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "ast"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:10:tls1.1:gateway/kestrelbridge/transport.py:7",
+      "name": "tls1.1",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "tls1.1"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "gateway/kestrelbridge/transport.py",
+            "line": 7
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "python"
+        },
+        {
+          "name": "grc:api",
+          "value": "ssl.PROTOCOL_TLSv1_1"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "ast"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:11:tls-hostname-verification-disabled:gateway/kestrelbridge/transport.py:8",
+      "name": "tls-hostname-verification-disabled",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "tls-hostname-verification-disabled"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "gateway/kestrelbridge/transport.py",
+            "line": 8
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "python"
+        },
+        {
+          "name": "grc:api",
+          "value": "ctx.check_hostname = False"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "ast"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:12:tls-cert-verification-disabled:gateway/kestrelbridge/transport.py:9",
+      "name": "tls-cert-verification-disabled",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "tls-cert-verification-disabled"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "gateway/kestrelbridge/transport.py",
+            "line": 9
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "python"
+        },
+        {
+          "name": "grc:api",
+          "value": "ctx.verify_mode = ssl.CERT_NONE"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "ast"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:13:md5:partner-client/cmd/kbclient/main.go:5",
+      "name": "md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hashing"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "partner-client/cmd/kbclient/main.go",
+            "line": 5
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "go"
+        },
+        {
+          "name": "grc:api",
+          "value": "crypto/md5"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:14:chacha20:partner-client/cmd/kbclient/main.go:10",
+      "name": "chacha20",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "encryption"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "partner-client/cmd/kbclient/main.go",
+            "line": 10
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "go"
+        },
+        {
+          "name": "grc:api",
+          "value": "golang.org/x/crypto/chacha20poly1305"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:15:md5:partner-client/cmd/kbclient/main.go:17",
+      "name": "md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hashing"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "partner-client/cmd/kbclient/main.go",
+            "line": 17
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "go"
+        },
+        {
+          "name": "grc:api",
+          "value": "crypto/md5"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:16:chacha20:partner-client/cmd/kbclient/main.go:22",
+      "name": "chacha20",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "encryption"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "partner-client/cmd/kbclient/main.go",
+            "line": 22
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "go"
+        },
+        {
+          "name": "grc:api",
+          "value": "golang.org/x/crypto/chacha20poly1305"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:17:tls-cert-verification-disabled:partner-client/cmd/kbclient/main.go:30",
+      "name": "tls-cert-verification-disabled",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "tls-cert-verification-disabled"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "partner-client/cmd/kbclient/main.go",
+            "line": 30
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "go"
+        },
+        {
+          "name": "grc:api",
+          "value": "tls.Config.InsecureSkipVerify"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:18:tls1.0:partner-client/cmd/kbclient/main.go:30",
+      "name": "tls1.0",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "tls1.0"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "partner-client/cmd/kbclient/main.go",
+            "line": 30
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "go"
+        },
+        {
+          "name": "grc:api",
+          "value": "tls.VersionTLS10"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:19:md5:portal/server.js:11",
+      "name": "md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hashing"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "portal/server.js",
+            "line": 11
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "javascript"
+        },
+        {
+          "name": "grc:api",
+          "value": "crypto.createHash"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:20:rc4:portal/server.js:15",
+      "name": "rc4",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "encryption"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "portal/server.js",
+            "line": 15
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "javascript"
+        },
+        {
+          "name": "grc:api",
+          "value": "crypto.createCipheriv"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:21:md5:signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:12",
+      "name": "md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hashing"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java",
+            "line": 12
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "java"
+        },
+        {
+          "name": "grc:api",
+          "value": "MessageDigest.getInstance"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:22:3des:signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:23",
+      "name": "3des",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "encryption",
+          "mode": "ecb"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java",
+            "line": 23
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "java"
+        },
+        {
+          "name": "grc:api",
+          "value": "Cipher.getInstance(\"DESede/ECB/PKCS5Padding\")"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:23:tls1.1:signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:27",
+      "name": "tls1.1",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "tls1.1"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java",
+            "line": 27
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "java"
+        },
+        {
+          "name": "grc:api",
+          "value": "SSLContext.getInstance(\"TLSv1.1\")"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "crypto-module:python:pycryptodome@3.9.9",
+      "name": "pycryptodome",
+      "properties": [
+        {
+          "name": "grc:ecosystem",
+          "value": "python"
+        },
+        {
+          "name": "grc:manifest",
+          "value": "gateway/requirements.txt"
+        },
+        {
+          "name": "grc:fips_determination",
+          "value": "FAIL"
+        }
+      ],
+      "version": "3.9.9"
+    },
+    {
+      "type": "library",
+      "bom-ref": "crypto-module:go:golang.org/x/crypto@0.17.0",
+      "name": "golang.org/x/crypto",
+      "properties": [
+        {
+          "name": "grc:ecosystem",
+          "value": "go"
+        },
+        {
+          "name": "grc:manifest",
+          "value": "partner-client/go.mod"
+        },
+        {
+          "name": "grc:fips_determination",
+          "value": "FAIL"
+        }
+      ],
+      "version": "0.17.0"
+    },
+    {
+      "type": "library",
+      "bom-ref": "crypto-module:java:bc-fips@1.0.2.5",
+      "name": "bc-fips",
+      "properties": [
+        {
+          "name": "grc:ecosystem",
+          "value": "java"
+        },
+        {
+          "name": "grc:manifest",
+          "value": "signer/pom.xml"
+        },
+        {
+          "name": "grc:fips_determination",
+          "value": "FAIL"
+        },
+        {
+          "name": "grc:cmvp_cert",
+          "value": "#3673 (FIPS 140-2 - Historical)"
+        }
+      ],
+      "version": "1.0.2.5"
+    }
+  ]
+}

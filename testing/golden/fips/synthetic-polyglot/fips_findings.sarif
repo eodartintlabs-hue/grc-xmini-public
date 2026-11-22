@@ -1,0 +1,680 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "GRC-xMINI FIPSDiscovery",
+          "informationUri": "https://csrc.nist.gov/projects/cryptographic-module-validation-program",
+          "rules": [
+            {
+              "id": "fips-tls:deprecated-version",
+              "shortDescription": {
+                "text": "Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.0"
+              },
+              "help": {
+                "text": "Enforce TLS 1.2 (with FIPS-approved cipher suites) or TLS 1.3 exclusively."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-8",
+                  "SC-8(1)",
+                  "SC-13",
+                  "SI-17"
+                ]
+              }
+            },
+            {
+              "id": "fips-tls:unapproved-ciphersuite",
+              "shortDescription": {
+                "text": "Non-approved TLS cipher suite configured"
+              },
+              "help": {
+                "text": "Restrict TLS 1.2/1.3 cipher suites to NIST SP 800-52 Rev. 2 §3.3.1 approved ECDHE/AES-GCM or AES-CCM suites."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-8",
+                  "SC-8(1)",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:crypto-policy-non-fips",
+              "shortDescription": {
+                "text": "System cryptographic policy set to non-FIPS profile (DEFAULT)"
+              },
+              "help": {
+                "text": "Set system-wide crypto policy to 'FIPS' (or 'FIPS:OSPP') using 'update-crypto-policies --set FIPS'."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:md5",
+              "shortDescription": {
+                "text": "Non-approved hash algorithm: MD5"
+              },
+              "help": {
+                "text": "Use SHA-256, SHA-384, SHA-512, or SHA-3 from a validated module; if strictly non-security (e.g., ETag/cache key), isolate and pass usedforsecurity=False where supported."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-mode:aes-ecb",
+              "shortDescription": {
+                "text": "Insecure block cipher mode: AES-ECB"
+              },
+              "help": {
+                "text": "Replace ECB mode with authenticated AES-GCM (SP 800-38D) or AES-CBC with random IV and HMAC."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:rc4",
+              "shortDescription": {
+                "text": "Non-approved stream cipher: RC4 / ARCFOUR"
+              },
+              "help": {
+                "text": "Replace RC4 with AES-GCM or AES-CTR+HMAC."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cmvp:unvalidated:golang-x-crypto",
+              "shortDescription": {
+                "text": "No NIST CMVP validation certificate for dependency: golang.org/x/crypto (0.28.0)"
+              },
+              "help": {
+                "text": "Ensure FIPS-regulated primitives use Go standard library 'crypto/*' with GODEBUG=fips140=only (Go 1.24+) or BoringCrypto rather than unvalidated golang.org/x/crypto packages."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cmvp:unvalidated:crypto-js",
+              "shortDescription": {
+                "text": "No NIST CMVP validation certificate for dependency: crypto-js (4.2.0)"
+              },
+              "help": {
+                "text": "Migrate to Node.js built-in 'node:crypto' (compiled against a FIPS-validated OpenSSL provider) or Web Crypto API (SubtleCrypto)."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:md5:context",
+              "shortDescription": {
+                "text": "Non-approved hash in non-security context requires review: MD5"
+              },
+              "help": {
+                "text": "Use SHA-256, SHA-384, SHA-512, or SHA-3 from a validated module; if strictly non-security (e.g., ETag/cache key), isolate and pass usedforsecurity=False where supported."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "fips-tls:deprecated-version",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "deploy/k8s.yaml"
+                },
+                "region": {
+                  "startLine": 12
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-582f023e02832588"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-13",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:unapproved-ciphersuite",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] TLS configuration permits weak, anonymous, export, RC4, 3DES, MD5, or non-FIPS cipher suites."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "deploy/nginx/nginx.conf"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-42e53f7355d12863"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-13"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:crypto-policy-non-fips",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] System-wide crypto-policies configuration in 'infra/image.pkr.hcl' is set to 'DEFAULT' instead of 'FIPS'."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "infra/image.pkr.hcl"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-3bbfe62e2b85fb03"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:deprecated-version",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "infra/main.tf"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-5e5eccec414fe76b"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-13",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:crypto-policy-non-fips",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] System-wide crypto-policies configuration in 'scripts/deploy.sh' is set to 'DEFAULT' instead of 'FIPS'."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "scripts/deploy.sh"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-8fb064f385748835"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/CryptoService.java"
+                },
+                "region": {
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-354ae335c85e0328"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/KotlinCrypto.kt"
+                },
+                "region": {
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-d01fbad4c1a637f8"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app.py"
+                },
+                "region": {
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-65f4e8658e0c8e24"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-mode:aes-ecb",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Electronic Codebook (ECB) mode leaks plaintext block patterns and lacks semantic security for multi-block data."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app.py"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-22e6d235f4b07b49"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:rc4",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] RC4 has severe statistical biases, is prohibited in TLS (RFC 7465 / SP 800-52 Rev. 2), and is not FIPS-approved."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/crypto.ts"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-0195fcbea54af02a"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:rc4",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] RC4 has severe statistical biases, is prohibited in TLS (RFC 7465 / SP 800-52 Rev. 2), and is not FIPS-approved."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/index.js"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-7248bc0c49b8969c"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/lib.rs"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-2ba6daa5a020f2be"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:deprecated-version",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/service.go"
+                },
+                "region": {
+                  "startLine": 11
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-256ed272847e9596"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-13",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cmvp:unvalidated:golang-x-crypto",
+          "level": "warning",
+          "message": {
+            "text": "[FAIL] Version '0.28.0' meets maintenance minimums, but 'golang.org/x/crypto' is not a NIST CMVP FIPS 140-3 validated cryptographic module. Packages under golang.org/x/crypto lie outside the Go Cryptographic Module boundary (GODEBUG=fips140=on / BoringCrypto) and are not FIPS 140-3 validated."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-d2950e7044731809"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "NOT_VALIDATED",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-09",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cmvp:unvalidated:crypto-js",
+          "level": "warning",
+          "message": {
+            "text": "[FAIL] Active development of crypto-js has been discontinued; pure JS crypto lacks constant-time side-channel resistance and has no FIPS 140-3 validation."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "package.json"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-47783e222df08398"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "NOT_VALIDATED",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-09",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5:context",
+          "level": "note",
+          "message": {
+            "text": "[NEEDS_REVIEW] hashlib.md5 invokes MD5 with non-security indicators; confirm digest is never used for integrity, authentication, or signatures."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app.py"
+                },
+                "region": {
+                  "startLine": 13
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-cf4773928284aab4"
+          },
+          "properties": {
+            "determination": "NEEDS_REVIEW",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        }
+      ]
+    }
+  ]
+}

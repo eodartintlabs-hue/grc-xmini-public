@@ -1,0 +1,1373 @@
+{
+  "schema_version": "1.0.0",
+  "engine": {
+    "name": "FIPSDiscovery",
+    "catalogs": [
+      {
+        "path": "rules/fips_algorithm_policy.json",
+        "version": "1.0.0",
+        "sha256": "e8ae4880af3f1f0e2f55f565fadd87788cb0096d1756fffd6a62b44498d84823",
+        "last_updated": "2026-11-15"
+      },
+      {
+        "path": "rules/cmvp_catalog.json",
+        "version": "1.1.0",
+        "sha256": "ad725921075a91abe2902d901aa8dd6947be5c3b273e8dd685e2975bb7ca2f2d",
+        "last_updated": "2026-11-21"
+      },
+      {
+        "path": "rules/crypto_catalog.json",
+        "version": "1.1.0",
+        "sha256": "587b6e9bbd38c7f354e374c3b161a36eeaec2a586b5f4fddc0b75816a89a7e51",
+        "last_updated": "2026-11-15"
+      }
+    ]
+  },
+  "target": {
+    "identifier": "cdb780354384c3b9a58dcf6f923b438c848e058aad9ef34bbf355a0f09d63b8c",
+    "provenance_file": "bundle_provenance.json",
+    "commit": "03b0865e80217c9e86fab131902399a04ceeeaf1",
+    "checked_out_ref": "v1.0.0"
+  },
+  "scope": {
+    "assessed_controls": [
+      "SC-13",
+      "SC-12",
+      "SC-8",
+      "SC-8(1)",
+      "SC-28",
+      "SC-28(1)",
+      "IA-7",
+      "SC-23",
+      "SI-7",
+      "SI-17",
+      "CM-6"
+    ],
+    "assessed_aocs": [
+      "AOC-03",
+      "AOC-05",
+      "AOC-09",
+      "AOC-12"
+    ],
+    "ecosystems": [
+      "go",
+      "java",
+      "maven",
+      "npm",
+      "pypi",
+      "python"
+    ],
+    "limitations": [
+      "Static source, manifest, and configuration inspection demonstrates configuration intent only; runtime verification on the deployed host/container is required to confirm FIPS provider self-tests and Operational Environment (OE) alignment.",
+      "Python files are analyzed via the Python 'ast' module; Go, Java/Kotlin, JS/TS, C/C++, Rust, and C# files are analyzed with comment-stripping lexical detectors that do not resolve cross-file constants or dynamic reflection."
+    ],
+    "files_inspected": {
+      "total": 22,
+      "workspace_files_total": 28,
+      "python": 6,
+      "polyglot_source": 3,
+      "manifests": 4,
+      "deploy_iac": 5,
+      "os_config": 4
+    }
+  },
+  "findings": [
+    {
+      "finding_id": "fipsdisc-589086d9af50f652",
+      "rule_id": "fips-tls:verification-disabled",
+      "aoc": {
+        "id": "AOC-05",
+        "title": "Unencrypted Traffic / Deprecated TLS"
+      },
+      "controls": [
+        "SC-8",
+        "SC-8(1)",
+        "SC-23",
+        "SI-17"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "protocol",
+        "name": "tls-hostname-verification-disabled"
+      },
+      "location": {
+        "kind": "file",
+        "path": "gateway/kestrelbridge/transport.py",
+        "line_start": 8
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "TLS X.509 certificate verification disabled",
+      "message": "Disabling TLS certificate or hostname verification exposes encrypted channels to active man-in-the-middle interception. (ctx.check_hostname = False)",
+      "severity": "CRITICAL",
+      "remediation": "Enable strict X.509 certificate chain and hostname verification against a trusted CA bundle.",
+      "evidence": {
+        "snippet": "ctx.check_hostname = False",
+        "references": [
+          "NIST SP 800-52 Rev. 2 §3.5, §4.3"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-105e6f9df6a9ccca",
+      "rule_id": "fips-tls:verification-disabled",
+      "aoc": {
+        "id": "AOC-05",
+        "title": "Unencrypted Traffic / Deprecated TLS"
+      },
+      "controls": [
+        "SC-8",
+        "SC-8(1)",
+        "SC-23",
+        "SI-17"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "protocol",
+        "name": "tls-cert-verification-disabled"
+      },
+      "location": {
+        "kind": "file",
+        "path": "gateway/kestrelbridge/transport.py",
+        "line_start": 9
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "TLS X.509 certificate verification disabled",
+      "message": "Disabling TLS certificate or hostname verification exposes encrypted channels to active man-in-the-middle interception. (ctx.verify_mode = ssl.CERT_NONE)",
+      "severity": "CRITICAL",
+      "remediation": "Enable strict X.509 certificate chain and hostname verification against a trusted CA bundle.",
+      "evidence": {
+        "snippet": "ctx.verify_mode = ssl.CERT_NONE",
+        "references": [
+          "NIST SP 800-52 Rev. 2 §3.5, §4.3"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-ea69f4f79be9956c",
+      "rule_id": "fips-tls:verification-disabled",
+      "aoc": {
+        "id": "AOC-05",
+        "title": "Unencrypted Traffic / Deprecated TLS"
+      },
+      "controls": [
+        "SC-8",
+        "SC-8(1)",
+        "SC-23",
+        "SI-17"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "protocol",
+        "name": "tls-cert-verification-disabled"
+      },
+      "location": {
+        "kind": "file",
+        "path": "partner-client/cmd/kbclient/main.go",
+        "line_start": 30
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "TLS X.509 certificate verification disabled",
+      "message": "Disabling TLS certificate or hostname verification exposes encrypted channels to active man-in-the-middle interception. (tls.Config.InsecureSkipVerify)",
+      "severity": "CRITICAL",
+      "remediation": "Enable strict X.509 certificate chain and hostname verification against a trusted CA bundle.",
+      "evidence": {
+        "snippet": "return &tls.Config{MinVersion: tls.VersionTLS10, InsecureSkipVerify: true}",
+        "references": [
+          "NIST SP 800-52 Rev. 2 §3.5, §4.3"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-c30ce5aa1d8cd659",
+      "rule_id": "fips-cfg:crypto-policy-non-fips",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "config_setting",
+        "name": "crypto-policies:config"
+      },
+      "location": {
+        "kind": "file",
+        "path": "appliance/rootfs/etc/crypto-policies/config",
+        "line_start": 2
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "System cryptographic policy set to non-FIPS profile (DEFAULT)",
+      "message": "System-wide crypto-policies configuration in 'appliance/rootfs/etc/crypto-policies/config' is set to 'DEFAULT' instead of 'FIPS'.",
+      "determination_detail": "APPROVED_MODE_DISABLED",
+      "severity": "HIGH",
+      "remediation": "Set system-wide crypto policy to 'FIPS' (or 'FIPS:OSPP') using 'update-crypto-policies --set FIPS'.",
+      "evidence": {
+        "snippet": "DEFAULT",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13",
+          "NIST SP 800-52 Rev. 2"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "appliance/rootfs/etc/crypto-policies/config:DEFAULT"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-0eaf573abd1dea95",
+      "rule_id": "fips-cfg:kernel-fips-disabled",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "config_setting",
+        "name": "grub:fips"
+      },
+      "location": {
+        "kind": "file",
+        "path": "appliance/rootfs/etc/default/grub",
+        "line_start": 6
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Kernel FIPS mode explicitly disabled (fips=0)",
+      "message": "Bootloader/kernel configuration in 'appliance/rootfs/etc/default/grub' explicitly sets fips=0.",
+      "determination_detail": "APPROVED_MODE_DISABLED",
+      "severity": "HIGH",
+      "remediation": "Configure kernel command line with fips=1 (e.g., fips-mode-setup --enable) and rebuild initramfs.",
+      "evidence": {
+        "snippet": "GRUB_CMDLINE_LINUX=\"crashkernel=auto rhgb quiet fips=0\"",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13",
+          "NIST FIPS 140-3"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "appliance/rootfs/etc/default/grub:fips=0"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-efd7a6d5e29cf1a2",
+      "rule_id": "fips-cfg:openssl-fips-not-activated",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "config_setting",
+        "name": "openssl.cnf:fips_sect"
+      },
+      "location": {
+        "kind": "file",
+        "path": "appliance/rootfs/etc/pki/tls/openssl.cnf",
+        "line_start": 3
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "OpenSSL FIPS provider not activated in configuration",
+      "message": "OpenSSL configuration in 'appliance/rootfs/etc/pki/tls/openssl.cnf' does not activate [fips_sect] (activate = 1) or set default_properties = fips=yes.",
+      "determination_detail": "APPROVED_MODE_DISABLED",
+      "severity": "HIGH",
+      "remediation": "Include fipsmodule.cnf, enable 'fips = fips_sect' under [provider_sect], set '[fips_sect] activate = 1', and enforce 'default_properties = fips=yes'.",
+      "evidence": {
+        "snippet": "[openssl_init]",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13",
+          "NIST FIPS 140-3"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "appliance/rootfs/etc/pki/tls/openssl.cnf:missing_fips_activation"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-a4ff09eb7246c44e",
+      "rule_id": "fips-tls:deprecated-version",
+      "aoc": {
+        "id": "AOC-05",
+        "title": "Unencrypted Traffic / Deprecated TLS"
+      },
+      "controls": [
+        "SC-8",
+        "SC-8(1)",
+        "SC-13",
+        "SI-17"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "protocol",
+        "name": "tls1.0"
+      },
+      "location": {
+        "kind": "file",
+        "path": "deploy/k8s/gateway.yaml",
+        "line_start": 6
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.0",
+      "message": "SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2.",
+      "severity": "HIGH",
+      "remediation": "Enforce TLS 1.2 (with FIPS-approved cipher suites) or TLS 1.3 exclusively.",
+      "evidence": {
+        "snippet": "minVersion: VersionTLS10",
+        "references": [
+          "NIST SP 800-52 Rev. 2 §3.1",
+          "NIST SP 800-131A Rev. 2"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-c1128b85a09e8b96",
+      "rule_id": "fips-tls:deprecated-version",
+      "aoc": {
+        "id": "AOC-05",
+        "title": "Unencrypted Traffic / Deprecated TLS"
+      },
+      "controls": [
+        "SC-8",
+        "SC-8(1)",
+        "SC-13",
+        "SI-17"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "protocol",
+        "name": "tls1.0"
+      },
+      "location": {
+        "kind": "file",
+        "path": "deploy/nginx/nginx.conf",
+        "line_start": 8
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.0",
+      "message": "SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2.",
+      "severity": "HIGH",
+      "remediation": "Enforce TLS 1.2 (with FIPS-approved cipher suites) or TLS 1.3 exclusively.",
+      "evidence": {
+        "snippet": "ssl_protocols TLSv1 TLSv1.1 TLSv1.2;",
+        "references": [
+          "NIST SP 800-52 Rev. 2 §3.1",
+          "NIST SP 800-131A Rev. 2"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-029716f6923baef0",
+      "rule_id": "fips-tls:unapproved-ciphersuite",
+      "aoc": {
+        "id": "AOC-05",
+        "title": "Unencrypted Traffic / Deprecated TLS"
+      },
+      "controls": [
+        "SC-8",
+        "SC-8(1)",
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "protocol",
+        "name": "tls-unapproved-ciphersuite"
+      },
+      "location": {
+        "kind": "file",
+        "path": "deploy/nginx/nginx.conf",
+        "line_start": 9
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Non-approved TLS cipher suite configured",
+      "message": "TLS configuration permits weak, anonymous, export, RC4, 3DES, MD5, or non-FIPS cipher suites.",
+      "severity": "HIGH",
+      "remediation": "Restrict TLS 1.2/1.3 cipher suites to NIST SP 800-52 Rev. 2 §3.3.1 approved ECDHE/AES-GCM or AES-CCM suites.",
+      "evidence": {
+        "snippet": "ssl_ciphers HIGH:RC4:3DES:!aNULL;",
+        "references": [
+          "NIST SP 800-52 Rev. 2 §3.3.1"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-7e7b42a82104837d",
+      "rule_id": "fips-tls:deprecated-version",
+      "aoc": {
+        "id": "AOC-05",
+        "title": "Unencrypted Traffic / Deprecated TLS"
+      },
+      "controls": [
+        "SC-8",
+        "SC-8(1)",
+        "SC-13",
+        "SI-17"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "protocol",
+        "name": "tls1.0"
+      },
+      "location": {
+        "kind": "file",
+        "path": "deploy/terraform/main.tf",
+        "line_start": 11
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.0",
+      "message": "SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2.",
+      "severity": "HIGH",
+      "remediation": "Enforce TLS 1.2 (with FIPS-approved cipher suites) or TLS 1.3 exclusively.",
+      "evidence": {
+        "snippet": "ssl_policy        = \"ELBSecurityPolicy-TLS-1-0-2015-04\"",
+        "references": [
+          "NIST SP 800-52 Rev. 2 §3.1",
+          "NIST SP 800-131A Rev. 2"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-d0df942b31b748d6",
+      "rule_id": "fips-param:rsa-short-key",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-12",
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "algorithm",
+        "name": "rsa",
+        "parameters": {
+          "key_bits": 1024,
+          "purpose": "signature"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "gateway/kestrelbridge/envelope.py",
+        "line_start": 20
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "Insufficient RSA modulus size (< 2048 bits) (1024 bits)",
+      "message": "RSA key lengths below 2048 bits provide less than 112 bits of security strength and are disallowed.",
+      "severity": "HIGH",
+      "remediation": "Generate RSA keys with modulus >= 2048 bits (3072 or 4096 bits recommended).",
+      "evidence": {
+        "snippet": "return rsa.generate_private_key(public_exponent=65537, key_size=1024)",
+        "references": [
+          "FIPS 186-5 §5.1",
+          "NIST SP 800-131A Rev. 2 §3",
+          "NIST SP 800-56B Rev. 2"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-197e76b1373d5ad8",
+      "rule_id": "fips-mode:aes-ecb",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "algorithm",
+        "name": "aes",
+        "parameters": {
+          "mode": "ECB",
+          "purpose": "encryption"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "gateway/kestrelbridge/envelope.py",
+        "line_start": 26
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "Insecure block cipher mode: AES-ECB",
+      "message": "Electronic Codebook (ECB) mode leaks plaintext block patterns and lacks semantic security for multi-block data.",
+      "severity": "HIGH",
+      "remediation": "Replace ECB mode with authenticated AES-GCM (SP 800-38D) or AES-CBC with random IV and HMAC.",
+      "evidence": {
+        "snippet": "encryptor = Cipher(algorithms.AES(dek), modes.ECB()).encryptor()",
+        "references": [
+          "NIST SP 800-38A Appendix A",
+          "NIST SP 800-38D"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-cdd2afa36b5e2516",
+      "rule_id": "fips-alg:md5",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "algorithm",
+        "name": "md5",
+        "parameters": {
+          "purpose": "unknown"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "gateway/kestrelbridge/manifest.py",
+        "line_start": 9
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "Non-approved hash algorithm: MD5",
+      "message": "MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C.",
+      "severity": "HIGH",
+      "remediation": "Use SHA-256, SHA-384, SHA-512, or SHA-3 from a validated module; if strictly non-security (e.g., ETag/cache key), isolate and pass usedforsecurity=False where supported.",
+      "evidence": {
+        "snippet": "\"integrity_md5\": hashlib.md5(ciphertext).hexdigest(),",
+        "references": [
+          "NIST SP 800-131A Rev. 2 §9",
+          "NIST SP 800-140C",
+          "FIPS 180-4"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-d0565d9bf08a9723",
+      "rule_id": "fips-alg:sha1",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "algorithm",
+        "name": "sha1",
+        "parameters": {
+          "purpose": "unknown"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "gateway/kestrelbridge/manifest.py",
+        "line_start": 15
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "Disallowed hash algorithm for digital signatures / general security hashing: SHA-1",
+      "message": "SHA-1 is disallowed for digital signature generation and collision-resistant security functions (note: HMAC-SHA-1 remains approved with key length >= 112 bits).",
+      "severity": "HIGH",
+      "remediation": "Migrate digital signatures and integrity hashing to SHA-256, SHA-384, SHA-512, or SHA-3-256+.",
+      "evidence": {
+        "snippet": "return hashlib.sha1(partner_cert_der).hexdigest()",
+        "references": [
+          "NIST SP 800-131A Rev. 2 §9-10",
+          "FIPS 186-5",
+          "NIST SP 800-140C"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-bf68d27de75b1516",
+      "rule_id": "fips-tls:deprecated-version",
+      "aoc": {
+        "id": "AOC-05",
+        "title": "Unencrypted Traffic / Deprecated TLS"
+      },
+      "controls": [
+        "SC-8",
+        "SC-8(1)",
+        "SC-13",
+        "SI-17"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "protocol",
+        "name": "tls1.1"
+      },
+      "location": {
+        "kind": "file",
+        "path": "gateway/kestrelbridge/transport.py",
+        "line_start": 7
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.1",
+      "message": "SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2.",
+      "severity": "HIGH",
+      "remediation": "Enforce TLS 1.2 (with FIPS-approved cipher suites) or TLS 1.3 exclusively.",
+      "evidence": {
+        "snippet": "ctx = ssl.SSLContext(ssl.PROTOCOL_TLSv1_1)",
+        "references": [
+          "NIST SP 800-52 Rev. 2 §3.1",
+          "NIST SP 800-131A Rev. 2"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-5130b48f3857fccd",
+      "rule_id": "fips-cmvp:unvalidated:pycryptodome",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "module",
+        "name": "pycryptodome",
+        "ecosystem": "python",
+        "version": "3.9.9"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "gateway/requirements.txt"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "No NIST CMVP validation certificate for dependency: pycryptodome (3.9.9)",
+      "message": "Detected version '3.9.9' is below baseline minimum '3.19.1'.",
+      "determination_detail": "NOT_VALIDATED",
+      "severity": "HIGH",
+      "remediation": "For FIPS 140-3 / SC-13 regulated workloads, migrate to 'cryptography' (pyca/cryptography) dynamically linked against a CMVP-validated OpenSSL FIPS provider.",
+      "evidence": {
+        "references": [
+          "NIST FIPS 140-3",
+          "NIST SP 800-53 Rev. 5 SC-13"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "fips_status": "NOT_VALIDATED"
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-f5fe9da71a165cc3",
+      "rule_id": "fips-cfg:go-fips-disabled",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "config_setting",
+        "name": "go:fips140"
+      },
+      "location": {
+        "kind": "file",
+        "path": "partner-client/cmd/kbclient/main.go",
+        "line_start": 1
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Go FIPS 140 module explicitly disabled (fips140=off)",
+      "message": "Configuration in 'partner-client/cmd/kbclient/main.go' disables the Go FIPS 140 module.",
+      "determination_detail": "APPROVED_MODE_DISABLED",
+      "severity": "HIGH",
+      "remediation": "Set GODEBUG=fips140=only (or fips140=on) for Go >= 1.24.",
+      "evidence": {
+        "snippet": "//go:debug fips140=off",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "partner-client/cmd/kbclient/main.go:1"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-10cc8c6752c098f4",
+      "rule_id": "fips-alg:md5",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "algorithm",
+        "name": "md5",
+        "parameters": {
+          "purpose": "hashing"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "partner-client/cmd/kbclient/main.go",
+        "line_start": 5
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Non-approved hash algorithm: MD5",
+      "message": "MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C.",
+      "severity": "HIGH",
+      "remediation": "Use SHA-256, SHA-384, SHA-512, or SHA-3 from a validated module; if strictly non-security (e.g., ETag/cache key), isolate and pass usedforsecurity=False where supported.",
+      "evidence": {
+        "snippet": "\"crypto/md5\"",
+        "references": [
+          "NIST SP 800-131A Rev. 2 §9",
+          "NIST SP 800-140C",
+          "FIPS 180-4"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-26129bf24b9ec20c",
+      "rule_id": "fips-alg:md5",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "algorithm",
+        "name": "md5",
+        "parameters": {
+          "purpose": "hashing"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "partner-client/cmd/kbclient/main.go",
+        "line_start": 17
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Non-approved hash algorithm: MD5",
+      "message": "MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C.",
+      "severity": "HIGH",
+      "remediation": "Use SHA-256, SHA-384, SHA-512, or SHA-3 from a validated module; if strictly non-security (e.g., ETag/cache key), isolate and pass usedforsecurity=False where supported.",
+      "evidence": {
+        "snippet": "sum := md5.Sum(ciphertext)",
+        "references": [
+          "NIST SP 800-131A Rev. 2 §9",
+          "NIST SP 800-140C",
+          "FIPS 180-4"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-d42d446879b13342",
+      "rule_id": "fips-tls:deprecated-version",
+      "aoc": {
+        "id": "AOC-05",
+        "title": "Unencrypted Traffic / Deprecated TLS"
+      },
+      "controls": [
+        "SC-8",
+        "SC-8(1)",
+        "SC-13",
+        "SI-17"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "protocol",
+        "name": "tls1.0"
+      },
+      "location": {
+        "kind": "file",
+        "path": "partner-client/cmd/kbclient/main.go",
+        "line_start": 30
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.0",
+      "message": "SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2.",
+      "severity": "HIGH",
+      "remediation": "Enforce TLS 1.2 (with FIPS-approved cipher suites) or TLS 1.3 exclusively.",
+      "evidence": {
+        "snippet": "return &tls.Config{MinVersion: tls.VersionTLS10, InsecureSkipVerify: true}",
+        "references": [
+          "NIST SP 800-52 Rev. 2 §3.1",
+          "NIST SP 800-131A Rev. 2"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-8df9fa9f199a5cbd",
+      "rule_id": "fips-cfg:node-fips-disabled",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "config_setting",
+        "name": "node:fips"
+      },
+      "location": {
+        "kind": "file",
+        "path": "portal/server.js",
+        "line_start": 6
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Node.js FIPS mode explicitly disabled",
+      "message": "crypto.setFips(false/0) disables OpenSSL FIPS mode in 'portal/server.js'.",
+      "determination_detail": "APPROVED_MODE_DISABLED",
+      "severity": "HIGH",
+      "remediation": "Start Node.js with --force-fips against a validated OpenSSL 3 FIPS provider.",
+      "evidence": {
+        "snippet": "crypto.setFips(0);",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-0bc510215f53e717",
+      "rule_id": "fips-alg:md5",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "algorithm",
+        "name": "md5",
+        "parameters": {
+          "purpose": "hashing"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "portal/server.js",
+        "line_start": 11
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Non-approved hash algorithm: MD5",
+      "message": "MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C.",
+      "severity": "HIGH",
+      "remediation": "Use SHA-256, SHA-384, SHA-512, or SHA-3 from a validated module; if strictly non-security (e.g., ETag/cache key), isolate and pass usedforsecurity=False where supported.",
+      "evidence": {
+        "snippet": "return crypto.createHash('md5').update(transferId + Date.now()).digest('hex');",
+        "references": [
+          "NIST SP 800-131A Rev. 2 §9",
+          "NIST SP 800-140C",
+          "FIPS 180-4"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-e9abab658a8ed893",
+      "rule_id": "fips-alg:rc4",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "algorithm",
+        "name": "rc4",
+        "parameters": {
+          "purpose": "encryption"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "portal/server.js",
+        "line_start": 15
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Non-approved stream cipher: RC4 / ARCFOUR",
+      "message": "RC4 has severe statistical biases, is prohibited in TLS (RFC 7465 / SP 800-52 Rev. 2), and is not FIPS-approved.",
+      "severity": "HIGH",
+      "remediation": "Replace RC4 with AES-GCM or AES-CTR+HMAC.",
+      "evidence": {
+        "snippet": "const cipher = crypto.createCipheriv('rc4', key, '');",
+        "references": [
+          "NIST SP 800-140C",
+          "NIST SP 800-52 Rev. 2 §3.3"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-007798a0b826b9e7",
+      "rule_id": "fips-cfg:java-security-non-fips-provider",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "config_setting",
+        "name": "java.security:security.provider.1"
+      },
+      "location": {
+        "kind": "file",
+        "path": "signer/conf/java.security",
+        "line_start": 1
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Java security.provider.1 configured to non-FIPS provider (sun.security.provider.Sun)",
+      "message": "Java security configuration in 'signer/conf/java.security' registers unvalidated provider 'sun.security.provider.Sun' at highest priority without a validated FIPS provider.",
+      "determination_detail": "APPROVED_MODE_DISABLED",
+      "severity": "HIGH",
+      "remediation": "Configure a CMVP-validated JCA/JCE provider (e.g., BouncyCastleFipsProvider 2.0.x or SunPKCS11-NSS-FIPS) as security.provider.1 in approved-only mode.",
+      "evidence": {
+        "snippet": "security.provider.1=sun.security.provider.Sun",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13",
+          "NIST FIPS 140-3"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "signer/conf/java.security:security.provider.1=sun.security.provider.Sun"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-dccc198724c141cf",
+      "rule_id": "fips-cmvp:bc-fips-v1-historical",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SC-13",
+        "IA-7"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "module",
+        "name": "bc-fips",
+        "ecosystem": "java",
+        "version": "1.0.2.5"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "signer/pom.xml"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Historical FIPS 140-2 module certificate only: bc-fips (1.0.2.5)",
+      "message": "'bc-fips' (1.0.2.5) maps only to FIPS 140-2 cert #3673 (BC-FJA (Bouncy Castle FIPS Java API)), which moved to Historical status on 2026-09-21. BC-FJA 1.0.2.x holds only FIPS 140-2 certificate #3673, which moved to Historical status on 2026-09-21; upgrade to BC-FJA 2.0.x (FIPS 140-3 cert #4743).",
+      "determination_detail": "FAIL_HISTORICAL_CERT",
+      "severity": "HIGH",
+      "remediation": "Upgrade bc-fips to >= 2.0.0 (FIPS 140-3 cert #4743) and confirm JVM/application approved-only mode enforcement.",
+      "evidence": {
+        "references": [
+          "NIST FIPS 140-3",
+          "NIST SP 800-53 Rev. 5 SC-13"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "fips_status": "CAPABLE_IF_CONFIGURED",
+          "module_name": "BC-FJA (Bouncy Castle FIPS Java API)",
+          "cmvp_cert": "3673",
+          "cert_standard": "FIPS 140-2",
+          "cert_status": "Historical",
+          "operational_environment": "Java SE 8 / 11 on Linux",
+          "approved_mode_evidence": [
+            "signer/conf/java.security:security.provider.1=sun.security.provider.Sun"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-7d0b87fbbc47adbc",
+      "rule_id": "fips-alg:md5",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "algorithm",
+        "name": "md5",
+        "parameters": {
+          "purpose": "hashing"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java",
+        "line_start": 12
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Non-approved hash algorithm: MD5",
+      "message": "MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C.",
+      "severity": "HIGH",
+      "remediation": "Use SHA-256, SHA-384, SHA-512, or SHA-3 from a validated module; if strictly non-security (e.g., ETag/cache key), isolate and pass usedforsecurity=False where supported.",
+      "evidence": {
+        "snippet": "return MessageDigest.getInstance(\"MD5\").digest(manifest);",
+        "references": [
+          "NIST SP 800-131A Rev. 2 §9",
+          "NIST SP 800-140C",
+          "FIPS 180-4"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-1afc8de4d56ed3d8",
+      "rule_id": "fips-alg:3des",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "algorithm",
+        "name": "3des",
+        "parameters": {
+          "mode": "ECB",
+          "purpose": "encryption"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java",
+        "line_start": 23
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Disallowed symmetric cipher: 3DES / Triple-DES (TDEA)",
+      "message": "Three-key TDEA (3DES) encryption is disallowed after 2023-12-31 per NIST SP 800-131A Rev. 2.",
+      "severity": "HIGH",
+      "remediation": "Migrate all symmetric encryption to AES (128, 192, or 256-bit) in GCM, CCM, or CBC+HMAC mode.",
+      "evidence": {
+        "snippet": "return Cipher.getInstance(\"DESede/ECB/PKCS5Padding\");",
+        "references": [
+          "NIST SP 800-131A Rev. 2 §2",
+          "NIST SP 800-67 Rev. 2 (Withdrawn)",
+          "NIST SP 800-140C"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-4bbd4655fd755a59",
+      "rule_id": "fips-tls:deprecated-version",
+      "aoc": {
+        "id": "AOC-05",
+        "title": "Unencrypted Traffic / Deprecated TLS"
+      },
+      "controls": [
+        "SC-8",
+        "SC-8(1)",
+        "SC-13",
+        "SI-17"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "protocol",
+        "name": "tls1.1"
+      },
+      "location": {
+        "kind": "file",
+        "path": "signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java",
+        "line_start": 27
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.1",
+      "message": "SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2.",
+      "severity": "HIGH",
+      "remediation": "Enforce TLS 1.2 (with FIPS-approved cipher suites) or TLS 1.3 exclusively.",
+      "evidence": {
+        "snippet": "return SSLContext.getInstance(\"TLSv1.1\");",
+        "references": [
+          "NIST SP 800-52 Rev. 2 §3.1",
+          "NIST SP 800-131A Rev. 2"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-903a85dfd12e1390",
+      "rule_id": "fips-alg:chacha20",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "algorithm",
+        "name": "chacha20",
+        "parameters": {
+          "purpose": "encryption"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "partner-client/cmd/kbclient/main.go",
+        "line_start": 10
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Non-FIPS stream cipher: ChaCha20 / ChaCha20-Poly1305",
+      "message": "ChaCha20 and ChaCha20-Poly1305 are modern ciphers, but are not NIST-approved algorithms under FIPS 140-3 / NIST SP 800-140C.",
+      "severity": "MEDIUM",
+      "remediation": "For FIPS 140-3 / SC-13 workloads, use AES-128-GCM or AES-256-GCM (FIPS 197 + SP 800-38D).",
+      "evidence": {
+        "snippet": "\"golang.org/x/crypto/chacha20poly1305\"",
+        "references": [
+          "NIST SP 800-140C",
+          "NIST SP 800-52 Rev. 2 §3.3.1"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-dfc9dbc8d51f66fc",
+      "rule_id": "fips-alg:chacha20",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "algorithm",
+        "name": "chacha20",
+        "parameters": {
+          "purpose": "encryption"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "partner-client/cmd/kbclient/main.go",
+        "line_start": 22
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Non-FIPS stream cipher: ChaCha20 / ChaCha20-Poly1305",
+      "message": "ChaCha20 and ChaCha20-Poly1305 are modern ciphers, but are not NIST-approved algorithms under FIPS 140-3 / NIST SP 800-140C.",
+      "severity": "MEDIUM",
+      "remediation": "For FIPS 140-3 / SC-13 workloads, use AES-128-GCM or AES-256-GCM (FIPS 197 + SP 800-38D).",
+      "evidence": {
+        "snippet": "aead, err := chacha20poly1305.New(key)",
+        "references": [
+          "NIST SP 800-140C",
+          "NIST SP 800-52 Rev. 2 §3.3.1"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-ea3e3bc51e343257",
+      "rule_id": "fips-cmvp:unvalidated:golang-x-crypto",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "subject": {
+        "kind": "module",
+        "name": "golang.org/x/crypto",
+        "ecosystem": "go",
+        "version": "0.17.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "partner-client/go.mod"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "No NIST CMVP validation certificate for dependency: golang.org/x/crypto (0.17.0)",
+      "message": "Version '0.17.0' meets maintenance minimums, but 'golang.org/x/crypto' is not a NIST CMVP FIPS 140-3 validated cryptographic module. Packages under golang.org/x/crypto lie outside the Go Cryptographic Module boundary (GODEBUG=fips140=on / BoringCrypto) and are not FIPS 140-3 validated.",
+      "determination_detail": "NOT_VALIDATED",
+      "severity": "MEDIUM",
+      "remediation": "Ensure FIPS-regulated primitives use Go standard library 'crypto/*' with GODEBUG=fips140=only (Go 1.24+) or BoringCrypto rather than unvalidated golang.org/x/crypto packages.",
+      "evidence": {
+        "references": [
+          "NIST FIPS 140-3",
+          "NIST SP 800-53 Rev. 5 SC-13"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "fips_status": "NOT_VALIDATED"
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-f4ff61cb6be3b049",
+      "rule_id": "fips-alg:sha256",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "sha256",
+        "parameters": {
+          "purpose": "unknown"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "gateway/kestrelbridge/audit.py",
+        "line_start": 10
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "Approved hash function: SHA256",
+      "message": "hashlib.sha256 uses NIST-approved hash function SHA256.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "\"sha256_ciphertext\": hashlib.sha256(ciphertext).hexdigest(),",
+        "references": [
+          "NIST SP 800-140C",
+          "FIPS 180-4 / FIPS 202"
+        ]
+      }
+    }
+  ]
+}

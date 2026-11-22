@@ -1,0 +1,15 @@
+==========================================================================
+  GRC-xMINI · FIPS 140-3 Static Cryptographic Conformance Assessment
+==========================================================================
+  Target Workspace : <WS> (aeb31708c64050a57f204bf5927c0747a5a047514bf216c9cd06938eb37ed525)
+  Execution Mode   : DRY-RUN PREVIEW (no deliverables written)
+  Evidence Output  : (stdout / preview)
+  Files Inspected  : 23 (python=7, polyglot_source=3, manifests=4, deploy_iac=5, os_config=4; workspace_total=24)
+--------------------------------------------------------------------------
+  FAIL Findings                  : 0
+  WARN Findings                  : 0
+  Indeterminate / Needs Review   : 0
+  Conformance Indicators (PASS)  : 31
+  CBOM Cryptographic Assets      : 22
+--------------------------------------------------------------------------
+==========================================================================

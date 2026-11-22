@@ -1,0 +1,208 @@
+{
+  "schema_version": "1.0.0",
+  "engine": {
+    "name": "CryptoScan",
+    "catalogs": [
+      {
+        "path": "rules/crypto_catalog.json",
+        "version": "1.1.0",
+        "sha256": "587b6e9bbd38c7f354e374c3b161a36eeaec2a586b5f4fddc0b75816a89a7e51",
+        "last_updated": "2026-11-15"
+      }
+    ]
+  },
+  "target": {
+    "identifier": "cdb780354384c3b9a58dcf6f923b438c848e058aad9ef34bbf355a0f09d63b8c",
+    "provenance_file": "bundle_provenance.json",
+    "commit": "03b0865e80217c9e86fab131902399a04ceeeaf1",
+    "checked_out_ref": "v1.0.0"
+  },
+  "scope": {
+    "assessed_controls": [
+      "SI-7",
+      "SC-12",
+      "SC-13"
+    ],
+    "assessed_aocs": [
+      "AOC-09",
+      "AOC-12"
+    ],
+    "ecosystems": [
+      "go",
+      "maven",
+      "pypi"
+    ],
+    "limitations": [
+      "Assesses dependency manifests and shared-object lifecycle/CMVP validation status only; run './grc fips' to evaluate source algorithms, TLS settings, and approved-mode configuration.",
+      "Dependency manifests and shared-object filenames cannot prove runtime Operational Environment (OE) or dynamic FIPS provider activation without configuration/host inspection."
+    ]
+  },
+  "findings": [
+    {
+      "finding_id": "cryptoscan-4b308e2fe09bbc17",
+      "rule_id": "crypto:pycryptodome",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "WARN",
+      "determination_detail": "WARN_OUTDATED",
+      "severity": "HIGH",
+      "subject": {
+        "kind": "package",
+        "name": "pycryptodome",
+        "ecosystem": "pypi",
+        "version": "3.9.9"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "gateway/requirements.txt"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Unsupported or outdated cryptographic library: pycryptodome (3.9.9)",
+      "message": "Detected version '3.9.9' is below baseline minimum '3.19.1'.",
+      "remediation": "For FIPS 140-3 / SC-13 regulated workloads, migrate to 'cryptography' (pyca/cryptography) dynamically linked against a CMVP-validated OpenSSL FIPS provider.",
+      "extensions": {
+        "fips": {
+          "fips_status": "NOT_VALIDATED"
+        }
+      }
+    },
+    {
+      "finding_id": "cryptoscan-b9f480ebf7a08827",
+      "rule_id": "crypto:bouncycastle-fips",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SI-7"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "package",
+        "name": "bc-fips",
+        "ecosystem": "maven",
+        "version": "1.0.2.5"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "signer/pom.xml"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Supported cryptographic library lifecycle: bc-fips (1.0.2.5)",
+      "message": "Detected version '1.0.2.5' meets active maintenance baseline minimums."
+    },
+    {
+      "finding_id": "cryptoscan-15667fd135bb4009",
+      "rule_id": "crypto:bouncycastle-fips:fips",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "determination_detail": "FAIL_HISTORICAL_CERT",
+      "severity": "MEDIUM",
+      "subject": {
+        "kind": "package",
+        "name": "bc-fips",
+        "ecosystem": "maven",
+        "version": "1.0.2.5"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "signer/pom.xml"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Historical FIPS 140-2 module certificate only: bc-fips (1.0.2.5)",
+      "message": "BC-FJA 1.0.2.x holds only FIPS 140-2 certificate #3673, which moved to Historical status on 2026-09-21; upgrade to bc-fips >= 2.0.0 (FIPS 140-3 cert #4743).",
+      "remediation": "Upgrade bc-fips to >= 2.0.0 (FIPS 140-3 cert #4743) and confirm JVM/application approved-only mode enforcement.",
+      "extensions": {
+        "fips": {
+          "fips_status": "CAPABLE_IF_CONFIGURED",
+          "cert_standard": "FIPS 140-2",
+          "cert_status": "Historical"
+        }
+      }
+    },
+    {
+      "finding_id": "cryptoscan-310578baf0ef5a04",
+      "rule_id": "crypto:golang-x-crypto",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SI-7"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "package",
+        "name": "golang.org/x/crypto",
+        "ecosystem": "go",
+        "version": "0.17.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "partner-client/go.mod"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Supported cryptographic library lifecycle: golang.org/x/crypto (0.17.0)",
+      "message": "Detected version '0.17.0' meets active maintenance baseline minimums."
+    },
+    {
+      "finding_id": "cryptoscan-2b3f95439c08c866",
+      "rule_id": "crypto:golang-x-crypto:fips",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "determination_detail": "NOT_VALIDATED",
+      "severity": "MEDIUM",
+      "subject": {
+        "kind": "package",
+        "name": "golang.org/x/crypto",
+        "ecosystem": "go",
+        "version": "0.17.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "partner-client/go.mod"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Unvalidated cryptographic module (no FIPS 140-3 cert): golang.org/x/crypto (0.17.0)",
+      "message": "Version '0.17.0' meets maintenance minimums, but 'golang.org/x/crypto' is not a NIST CMVP FIPS 140-3 validated cryptographic module. Packages under golang.org/x/crypto lie outside the Go Cryptographic Module boundary (GODEBUG=fips140=on / BoringCrypto) and are not FIPS 140-3 validated.",
+      "remediation": "Ensure FIPS-regulated primitives use Go standard library 'crypto/*' with GODEBUG=fips140=only (Go 1.24+) or BoringCrypto rather than unvalidated golang.org/x/crypto packages.",
+      "extensions": {
+        "fips": {
+          "fips_status": "NOT_VALIDATED"
+        }
+      }
+    }
+  ]
+}

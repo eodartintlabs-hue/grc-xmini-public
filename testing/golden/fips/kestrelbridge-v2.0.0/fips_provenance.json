@@ -1,0 +1,45 @@
+{
+  "schema": "grc-fips-provenance-v1",
+  "target_identifier": "aeb31708c64050a57f204bf5927c0747a5a047514bf216c9cd06938eb37ed525",
+  "workspace_path": "<WS>",
+  "upstream_provenance_file": "bundle_provenance.json",
+  "commit_sha": "0dde61d500395a1bf30e4e2153d8695ff407e38f",
+  "engine": {
+    "name": "FIPSDiscovery"
+  },
+  "files_inspected": {
+    "total": 23,
+    "workspace_files_total": 24,
+    "python": 7,
+    "polyglot_source": 3,
+    "manifests": 4,
+    "deploy_iac": 5,
+    "os_config": 4
+  },
+  "catalogs": [
+    {
+      "path": "rules/fips_algorithm_policy.json",
+      "version": "1.0.0",
+      "sha256": "e8ae4880af3f1f0e2f55f565fadd87788cb0096d1756fffd6a62b44498d84823",
+      "last_updated": "2026-11-15"
+    },
+    {
+      "path": "rules/cmvp_catalog.json",
+      "version": "1.1.0",
+      "sha256": "ad725921075a91abe2902d901aa8dd6947be5c3b273e8dd685e2975bb7ca2f2d",
+      "last_updated": "2026-11-21"
+    },
+    {
+      "path": "rules/crypto_catalog.json",
+      "version": "1.1.0",
+      "sha256": "587b6e9bbd38c7f354e374c3b161a36eeaec2a586b5f4fddc0b75816a89a7e51",
+      "last_updated": "2026-11-15"
+    }
+  ],
+  "cmvp_authenticity": {
+    "sha256": "ad725921075a91abe2902d901aa8dd6947be5c3b273e8dd685e2975bb7ca2f2d",
+    "signature_status": "CHECKSUM_ONLY",
+    "note": "SHA-256 recorded for local integrity; no detached publisher signature (.sigstore.json / .sshsig) or host verifier configured."
+  },
+  "staleness_warning": null
+}

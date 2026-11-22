@@ -12,6 +12,8 @@ importing the test runner or `unittest`.
 """
 
 import hashlib
+import json
+import os
 import shutil
 import subprocess
 import tempfile
@@ -375,4 +377,330 @@ def populate_fips_negative_fixture(workspace: Path) -> None:
         "  }\n}\n",
         encoding="utf-8",
     )
+
+
+def create_fips_polyglot_parity_fixture(workspace: Path) -> None:
+    """
+    Populates a deterministic synthetic polyglot workspace exercising every branch
+    and edge case of `WorkspaceCryptoScanner._dispatch_file`, `_read_text`,
+    manifest parsers, and config/deploy/OS scanners for Phase 0 golden parity.
+    """
+    workspace.mkdir(parents=True, exist_ok=True)
+    for rel_dir in (
+        "src",
+        "scripts",
+        "infra",
+        "deploy/nginx",
+        "etc/java",
+        "etc/default",
+        "etc/crypto-policies",
+        "etc/ssl",
+        "lib",
+    ):
+        (workspace / rel_dir).mkdir(parents=True, exist_ok=True)
+
+    # Deterministic bundle provenance so target.identifier and CBOM component.name
+    # remain invariant across arbitrary temporary directory names.
+    (workspace / "bundle_provenance.json").write_text(
+        json.dumps(
+            {
+                "bundle_identifier": "synthetic-polyglot-parity",
+                "commit_sha": "0000000000000000000000000000000000000000",
+                "checked_out_ref": "v1.0.0",
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    # ------------------------------------------------------------------
+    # 1. All 7 source languages
+    # ------------------------------------------------------------------
+    # Python (.py): approved crypto + usedforsecurity=False + weak crypto + broken SyntaxError file
+    (workspace / "src" / "app.py").write_text(
+        "import hashlib\n"
+        "import hmac\n"
+        "import secrets\n"
+        "from cryptography.hazmat.primitives.asymmetric import ec, rsa\n"
+        "from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes\n"
+        "from cryptography.hazmat.primitives.ciphers.aead import AESGCM\n\n"
+        "def run_polyglot_py(key: bytes, payload: bytes) -> bytes:\n"
+        "    nonce = secrets.token_bytes(12)\n"
+        "    ct = AESGCM(key).encrypt(nonce, payload, None)\n"
+        "    digest = hashlib.sha256(ct).digest()\n"
+        "    mac = hmac.new(key, digest, hashlib.sha256).digest()\n"
+        "    cache_tag = hashlib.md5(payload, usedforsecurity=False).hexdigest()\n"
+        "    weak_md5 = hashlib.md5(payload).hexdigest()\n"
+        "    weak_ecb = Cipher(algorithms.AES(key), modes.ECB())\n"
+        "    _rsa = rsa.generate_private_key(public_exponent=65537, key_size=2048)\n"
+        "    _ec = ec.generate_private_key(ec.SECP256R1())\n"
+        "    _ = (cache_tag, weak_md5, weak_ecb, _rsa, _ec)\n"
+        "    return mac\n",
+        encoding="utf-8",
+    )
+    (workspace / "src" / "broken_syntax.py").write_text(
+        "def broken_syntax_func(\n"
+        "    # intentional unclosed parameter list to test SyntaxError clean skip\n",
+        encoding="utf-8",
+    )
+
+    # Go (.go): //go:debug fips140=only before comment stripping + commented-out md5 + active sha256 & TLS 1.0
+    (workspace / "src" / "service.go").write_text(
+        "//go:debug fips140=only\n"
+        "package main\n"
+        "/* crypto/md5 */\n"
+        "// md5.Sum([]byte(\"commented-out-must-not-fire\"))\n"
+        'import (\n  "crypto/sha256"\n  "crypto/tls"\n)\n'
+        "func runGo() {\n"
+        '  _ = sha256.Sum256([]byte("approved"))\n'
+        "  _ = &tls.Config{MinVersion: tls.VersionTLS10}\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    # Java (.java) and Kotlin (.kt)
+    (workspace / "src" / "CryptoService.java").write_text(
+        "import java.security.MessageDigest;\n"
+        "import javax.crypto.Cipher;\n"
+        "import org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider;\n"
+        "public class CryptoService {\n"
+        "  public void execute() throws Exception {\n"
+        "    BouncyCastleFipsProvider provider = new BouncyCastleFipsProvider();\n"
+        '    MessageDigest.getInstance("MD5");\n'
+        '    Cipher.getInstance("AES/GCM/NoPadding");\n'
+        "  }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (workspace / "src" / "KotlinCrypto.kt").write_text(
+        "import java.security.MessageDigest\n"
+        "import javax.crypto.Cipher\n"
+        "import org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n"
+        "class KotlinCrypto {\n"
+        "  fun run() {\n"
+        "    val p = BouncyCastleFipsProvider()\n"
+        '    MessageDigest.getInstance("MD5")\n'
+        '    Cipher.getInstance("AES/GCM/NoPadding")\n'
+        "  }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    # JavaScript (.js) and TypeScript (.ts)
+    (workspace / "src" / "index.js").write_text(
+        "const crypto = require('crypto');\n"
+        "crypto.setFips(true);\n"
+        "const digest = crypto.createHash('sha256').update('payload').digest('hex');\n"
+        "const legacy = crypto.createCipheriv('rc4', Buffer.alloc(16), '');\n",
+        encoding="utf-8",
+    )
+    (workspace / "src" / "crypto.ts").write_text(
+        "import * as crypto from 'crypto';\n"
+        "crypto.setFips(true);\n"
+        "export const h: string = crypto.createHash('sha256').update('ts').digest('hex');\n"
+        "export const c = crypto.createCipheriv('rc4', Buffer.alloc(16), '');\n",
+        encoding="utf-8",
+    )
+
+    # C/C++ (.c), Rust (.rs), C# (.cs)
+    (workspace / "src" / "native.c").write_text(
+        "#include <openssl/evp.h>\n"
+        "#include <openssl/provider.h>\n"
+        "void run_native(void) {\n"
+        '  OSSL_PROVIDER_load(NULL, "fips");\n'
+        "  const EVP_MD *md = EVP_sha256();\n"
+        "  const EVP_CIPHER *cip = EVP_aes_256_gcm();\n"
+        "  (void)md; (void)cip;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (workspace / "src" / "lib.rs").write_text(
+        "use sha2::Sha256;\n"
+        "pub fn run_rust() {\n"
+        "  let _ = sha2::Sha256::new();\n"
+        "  let _ = md5::Md5::new();\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    (workspace / "src" / "Crypto.cs").write_text(
+        "using System.Security.Cryptography;\n"
+        "public class Crypto {\n"
+        "  public void Run(byte[] key) {\n"
+        "    using var h = SHA256.Create();\n"
+        "    using var gcm = new AesGcm(key);\n"
+        "    using var rsa = RSA.Create(2048);\n"
+        "  }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    # ------------------------------------------------------------------
+    # 2. Config, Deploy, IaC, and OS surfaces
+    # ------------------------------------------------------------------
+    # Shell script (trailing elif in _dispatch_file)
+    (workspace / "scripts" / "deploy.sh").write_text(
+        "#!/bin/sh\n"
+        "update-crypto-policies --set LEGACY\n",
+        encoding="utf-8",
+    )
+
+    # Dockerfile with multi-line backslash-continued RUN command
+    (workspace / "Dockerfile").write_text(
+        "FROM registry.access.redhat.com/ubi9/ubi-minimal\n"
+        "RUN dnf install -y \\\n"
+        "    python3-cryptography\n"
+        "ENV GODEBUG=fips140=only\n"
+        'CMD ["node", "--force-fips", "src/index.js"]\n',
+        encoding="utf-8",
+    )
+
+    # Containerfile (flc == "containerfile" branch)
+    (workspace / "Containerfile").write_text(
+        "FROM registry.access.redhat.com/ubi9/ubi-minimal\n"
+        "ENV GODEBUG=fips140=only\n",
+        encoding="utf-8",
+    )
+
+    # Terraform (.tf) and Packer (.pkr.hcl)
+    (workspace / "infra" / "main.tf").write_text(
+        'resource "aws_alb_listener" "https" {\n'
+        '  ssl_policy = "ELBSecurityPolicy-TLS-1-0-2015-04"\n'
+        "}\n",
+        encoding="utf-8",
+    )
+    (workspace / "infra" / "image.pkr.hcl").write_text(
+        "build {\n"
+        '  provisioner "shell" {\n'
+        '    inline = ["update-crypto-policies --set DEFAULT"]\n'
+        "  }\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    # Kubernetes YAML (minVersion: VersionTLS10 and GODEBUG)
+    (workspace / "deploy" / "k8s.yaml").write_text(
+        "apiVersion: v1\n"
+        "kind: Pod\n"
+        "metadata:\n"
+        "  name: polyglot-parity\n"
+        "spec:\n"
+        "  containers:\n"
+        "    - name: app\n"
+        "      env:\n"
+        "        - name: GODEBUG\n"
+        '          value: "fips140=only"\n'
+        "  tls:\n"
+        "    minVersion: VersionTLS10\n",
+        encoding="utf-8",
+    )
+
+    # nginx config (early return at _scan_nginx_conf)
+    (workspace / "deploy" / "nginx" / "nginx.conf").write_text(
+        "server {\n"
+        "    listen 443 ssl;\n"
+        "    ssl_protocols TLSv1.2 TLSv1.3;\n"
+        "    ssl_ciphers HIGH:!aNULL:!MD5:RC4;\n"
+        "}\n",
+        encoding="utf-8",
+    )
+
+    # .NET config (fall-through at _scan_dotnet_config)
+    (workspace / "deploy" / "web.config").write_text(
+        "<configuration>\n"
+        "  <runtime>\n"
+        '    <enforceFIPSPolicy enabled="true"/>\n'
+        "  </runtime>\n"
+        "</configuration>\n",
+        encoding="utf-8",
+    )
+
+    # OS / runtime security configs
+    (workspace / "etc" / "java" / "java.security").write_text(
+        "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n"
+        "security.provider.2=SUN\n",
+        encoding="utf-8",
+    )
+    (workspace / "etc" / "default" / "grub").write_text(
+        'GRUB_CMDLINE_LINUX="crashkernel=auto fips=1"\n',
+        encoding="utf-8",
+    )
+    (workspace / "etc" / "crypto-policies" / "config").write_text(
+        "FIPS\n",
+        encoding="utf-8",
+    )
+    (workspace / "etc" / "ssl" / "openssl.cnf").write_text(
+        "openssl_conf = openssl_init\n"
+        "[openssl_init]\n"
+        "providers = provider_sect\n"
+        "[provider_sect]\n"
+        "fips = fips_sect\n"
+        "[fips_sect]\n"
+        "activate = 1\n",
+        encoding="utf-8",
+    )
+
+    # ------------------------------------------------------------------
+    # 3. Manifests & edge cases
+    # ------------------------------------------------------------------
+    (workspace / "requirements.txt").write_text(
+        "cryptography==42.0.5\n",
+        encoding="utf-8",
+    )
+    (workspace / "go.mod").write_text(
+        "module example.com/polyglot-parity\n\n"
+        "go 1.24\n\n"
+        "require golang.org/x/crypto v0.28.0\n",
+        encoding="utf-8",
+    )
+    (workspace / "pom.xml").write_text(
+        "<project>\n"
+        "  <dependencies>\n"
+        "    <dependency>\n"
+        "      <groupId>org.bouncycastle</groupId>\n"
+        "      <artifactId>bc-fips</artifactId>\n"
+        "      <version>2.0.0</version>\n"
+        "    </dependency>\n"
+        "  </dependencies>\n"
+        "</project>\n",
+        encoding="utf-8",
+    )
+    (workspace / "package.json").write_text(
+        json.dumps(
+            {
+                "name": "polyglot-parity",
+                "version": "1.0.0",
+                "dependencies": {
+                    "crypto-js": "4.2.0",
+                },
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    (workspace / "Cargo.toml").write_text(
+        '[package]\n'
+        'name = "polyglot-parity"\n'
+        'version = "0.1.0"\n\n'
+        '[dependencies]\n'
+        'aws-lc-rs = { version = "1.7.0", features = ["fips"] }\n',
+        encoding="utf-8",
+    )
+
+    # Shared library file (tests is_manifest overlap counting)
+    (workspace / "lib" / "libcrypto.so.3").write_bytes(b"")
+
+    # Relative symlink inside the workspace (skipped by scan())
+    readme_target = workspace / "README_FIXTURE.txt"
+    readme_target.write_text("Synthetic polyglot parity fixture.\n", encoding="utf-8")
+    symlink_path = workspace / "src" / "link_to_readme.txt"
+    if symlink_path.is_symlink() or symlink_path.exists():
+        symlink_path.unlink()
+    os.symlink("../README_FIXTURE.txt", symlink_path)
+
+    # Oversized (>4 MB, ~4.2 MB) deterministic file testing _read_text 4 MB cap
+    oversized_block = "# oversized deterministic padding line for 4MB cap test\n" * 75000
+    (workspace / "src" / "oversized.py").write_text(oversized_block, encoding="utf-8")
+
 
