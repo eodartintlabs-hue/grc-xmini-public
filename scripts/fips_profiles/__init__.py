@@ -13,7 +13,8 @@ Zero Disk I/O at Import Time.
 
 import fnmatch
 from pathlib import Path
-from typing import Optional, Sequence, Tuple
+from types import MappingProxyType
+from typing import Dict, Mapping, Optional, Sequence, Tuple
 
 from .base import (
     CONFLICTING_MODE_FLAGS,
@@ -60,6 +61,39 @@ PROFILES: Tuple[LanguageProfile, ...] = (
     RustProfile(),
     DotNetProfile(),
 )
+
+
+def _build_signal_owner_registry(
+    profiles: Sequence[LanguageProfile],
+) -> Mapping[str, LanguageProfile]:
+    """
+    Builds a read-only mapping of profile signal kind -> owning LanguageProfile.
+
+    Enforces at registry construction time that no profile claims a signal kind
+    in `CORE_SIGNAL_KINDS` and no two profiles claim the same signal kind.
+    """
+    owners: Dict[str, LanguageProfile] = {}
+    for profile in profiles:
+        for kind in sorted(profile.signal_kinds):
+            if kind in CORE_SIGNAL_KINDS:
+                raise ValueError(
+                    f"Profile '{profile.name}' cannot claim core signal kind {kind!r}"
+                )
+            if kind in owners:
+                raise ValueError(
+                    f"Duplicate signal owner for {kind!r}: "
+                    f"'{owners[kind].name}' and '{profile.name}'"
+                )
+            owners[kind] = profile
+    return MappingProxyType(owners)
+
+
+SIGNAL_OWNER: Mapping[str, LanguageProfile] = _build_signal_owner_registry(PROFILES)
+
+
+def profile_for_signal(kind: str) -> Optional[LanguageProfile]:
+    """Returns the owning LanguageProfile for `kind`, or None if core/unowned."""
+    return SIGNAL_OWNER.get(kind)
 
 
 def profile_for_file(fname: str) -> Optional[LanguageProfile]:
@@ -128,6 +162,7 @@ __all__ = [
     "ProfilePackError",
     "PythonProfile",
     "RustProfile",
+    "SIGNAL_OWNER",
     "ScanContext",
     "SignalKind",
     "_NONSEC_HINT_RE",
@@ -143,6 +178,7 @@ __all__ = [
     "load_profile_pack",
     "load_profile_packs",
     "profile_for_file",
+    "profile_for_signal",
     "reset_profile_packs_cache",
     "run_asset_patterns",
     "set_profile_packs",

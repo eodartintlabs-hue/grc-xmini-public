@@ -14,14 +14,16 @@ Zero Disk I/O at Import Time.
 
 import re
 from pathlib import Path
-from typing import Sequence, Tuple
+from typing import Any, Dict, FrozenSet, Sequence, Tuple
 
 from .base import (
     _SECURITY_VAR_RE,
     CryptoAssetRecord,
+    EvaluationAPI,
     LanguageProfile,
     ScanContext,
     SignalKind,
+    _redact_snippet,
     _strip_c_style_comments,
     run_asset_patterns,
 )
@@ -52,6 +54,10 @@ class NodeProfile(LanguageProfile):
     extensions: Tuple[str, ...] = (".js", ".mjs", ".cjs", ".ts", ".tsx")
     ecosystem: str = "npm"
     surface: str = "polyglot_source"
+    signal_kinds: FrozenSet[str] = frozenset({
+        SignalKind.NODE_FIPS_ENABLED,
+        SignalKind.NODE_FIPS_DISABLED,
+    })
 
     def scan_file(self, ctx: ScanContext, fpath: Path, rel: str) -> None:
         text = ctx.read_text(fpath)
@@ -130,3 +136,46 @@ class NodeProfile(LanguageProfile):
                     "line": idx,
                     "snippet": line,
                 })
+
+    def evaluate_signal(self, api: EvaluationAPI, sig: Dict[str, Any]) -> None:
+        kind = sig["kind"]
+        path = sig["path"]
+        line = sig.get("line", 1)
+        snippet = _redact_snippet(sig.get("snippet", ""))
+        tag = sig.get("evidence_tag", f"{path}:{line}")
+
+        if kind == SignalKind.NODE_FIPS_ENABLED:
+            api.record_mode_flag("node_fips_enabled", tag, path=path)
+            api.add_finding(
+                rule_id="fips-cfg:node-fips-enabled",
+                aoc_str="AOC-12: Lack of FIPS Mode",
+                controls=["SC-13"],
+                determination="PASS",
+                determination_detail="CONFORMANT_INDICATOR",
+                subject={"kind": "config_setting", "name": "node:fips"},
+                location={"kind": "file", "path": path, "line_start": line},
+                detection={"method": "config", "confidence": "HIGH"},
+                title="Node.js FIPS mode flag enabled",
+                message=f"Node.js FIPS configuration detected in '{path}'.",
+                snippet=snippet,
+                fips_ext={"approved_mode_evidence": [tag]},
+            )
+        elif kind == SignalKind.NODE_FIPS_DISABLED:
+            api.add_finding(
+                rule_id="fips-cfg:node-fips-disabled",
+                aoc_str="AOC-12: Lack of FIPS Mode",
+                controls=["SC-13"],
+                determination="FAIL",
+                determination_detail="APPROVED_MODE_DISABLED",
+                severity="HIGH",
+                subject={"kind": "config_setting", "name": "node:fips"},
+                location={"kind": "file", "path": path, "line_start": line},
+                detection={"method": "lexical", "confidence": "HIGH"},
+                title="Node.js FIPS mode explicitly disabled",
+                message=f"crypto.setFips(false/0) disables OpenSSL FIPS mode in '{path}'.",
+                remediation="Start Node.js with --force-fips against a validated OpenSSL 3 FIPS provider.",
+                snippet=snippet,
+                references=["NIST SP 800-53 Rev. 5 SC-13"],
+            )
+        else:
+            raise ValueError(f"NodeProfile does not own signal kind: {kind!r}")

@@ -13,12 +13,15 @@ Zero Disk I/O at Import Time.
 
 import re
 from pathlib import Path
-from typing import Tuple
+from typing import Any, Dict, FrozenSet, Tuple
 
 from .base import (
     CryptoAssetRecord,
+    EvaluationAPI,
     LanguageProfile,
     ScanContext,
+    SignalKind,
+    _redact_snippet,
     _strip_c_style_comments,
 )
 
@@ -30,6 +33,10 @@ class DotNetProfile(LanguageProfile):
     extensions: Tuple[str, ...] = (".cs",)
     ecosystem: str = "nuget"
     surface: str = "polyglot_source"
+    signal_kinds: FrozenSet[str] = frozenset({
+        SignalKind.DOTNET_FIPS_DISABLED,
+        SignalKind.DOTNET_FIPS_ENABLED,
+    })
 
     def scan_file(self, ctx: ScanContext, fpath: Path, rel: str) -> None:
         text = ctx.read_text(fpath)
@@ -62,3 +69,46 @@ class DotNetProfile(LanguageProfile):
                 ctx.assets.append(CryptoAssetRecord("algorithm", "rsa", "csharp", rel, idx, "RSA.Create", "lexical", "HIGH", key_bits=int(m_rsa.group(1)), purpose="signature", snippet=raw))
             if re.search(r'ServerCertificateCustomValidationCallback\s*=.*=>\s*true\b', line):
                 ctx.assets.append(CryptoAssetRecord("protocol", "tls-cert-verification-disabled", "csharp", rel, idx, "ServerCertificateCustomValidationCallback", "lexical", "HIGH", snippet=raw, extra={"tls_check": "cert_verification_disabled"}))
+
+    def evaluate_signal(self, api: EvaluationAPI, sig: Dict[str, Any]) -> None:
+        kind = sig["kind"]
+        path = sig["path"]
+        line = sig.get("line", 1)
+        snippet = _redact_snippet(sig.get("snippet", ""))
+        tag = sig.get("evidence_tag", f"{path}:{line}")
+
+        if kind == SignalKind.DOTNET_FIPS_DISABLED:
+            api.add_finding(
+                rule_id="fips-cfg:dotnet-fips-disabled",
+                aoc_str="AOC-12: Lack of FIPS Mode",
+                controls=["SC-13", "CM-6"],
+                determination="FAIL",
+                determination_detail="APPROVED_MODE_DISABLED",
+                severity="HIGH",
+                subject={"kind": "config_setting", "name": "dotnet:enforceFIPSPolicy"},
+                location={"kind": "file", "path": path, "line_start": line},
+                detection={"method": "config", "confidence": "HIGH"},
+                title=".NET enforceFIPSPolicy explicitly disabled",
+                message=f"Configuration in '{path}' sets enforceFIPSPolicy enabled=\"false\".",
+                remediation="Set <enforceFIPSPolicy enabled=\"true\"/> and enable OS FIPS mode.",
+                snippet=snippet,
+                references=["NIST SP 800-53 Rev. 5 SC-13"],
+            )
+        elif kind == SignalKind.DOTNET_FIPS_ENABLED:
+            api.record_mode_flag("dotnet_fips_enabled", tag, path=path)
+            api.add_finding(
+                rule_id="fips-cfg:dotnet-fips-enabled",
+                aoc_str="AOC-12: Lack of FIPS Mode",
+                controls=["SC-13", "CM-6"],
+                determination="PASS",
+                determination_detail="CONFORMANT_INDICATOR",
+                subject={"kind": "config_setting", "name": "dotnet:enforceFIPSPolicy"},
+                location={"kind": "file", "path": path, "line_start": line},
+                detection={"method": "config", "confidence": "HIGH"},
+                title=".NET enforceFIPSPolicy enabled",
+                message=f"Configuration in '{path}' enables enforceFIPSPolicy.",
+                snippet=snippet,
+                fips_ext={"approved_mode_evidence": [tag]},
+            )
+        else:
+            raise ValueError(f"DotNetProfile does not own signal kind: {kind!r}")

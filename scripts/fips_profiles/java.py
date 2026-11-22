@@ -14,14 +14,16 @@ Zero Disk I/O at Import Time.
 
 import re
 from pathlib import Path
-from typing import Tuple
+from typing import Any, Dict, FrozenSet, Tuple
 
 from .base import (
     _SECURITY_VAR_RE,
     CryptoAssetRecord,
+    EvaluationAPI,
     LanguageProfile,
     ScanContext,
     SignalKind,
+    _redact_snippet,
     _strip_c_style_comments,
     run_asset_patterns,
 )
@@ -56,6 +58,10 @@ class JavaProfile(LanguageProfile):
     extensions: Tuple[str, ...] = (".java", ".kt")
     ecosystem: str = "maven"
     surface: str = "polyglot_source"
+    signal_kinds: FrozenSet[str] = frozenset({
+        SignalKind.JAVA_FIPS_DISABLED,
+        SignalKind.JAVA_FIPS_ENABLED,
+    })
 
     def scan_file(self, ctx: ScanContext, fpath: Path, rel: str) -> None:
         text = ctx.read_text(fpath)
@@ -117,3 +123,49 @@ class JavaProfile(LanguageProfile):
                 ctx.assets[start_idx:],
                 key=lambda a: (a.line_start or 0, _java_detector_rank(a.api)),
             )
+
+    def evaluate_signal(self, api: EvaluationAPI, sig: Dict[str, Any]) -> None:
+        kind = sig["kind"]
+        path = sig["path"]
+        line = sig.get("line", 1)
+        snippet = _redact_snippet(sig.get("snippet", ""))
+        tag = sig.get("evidence_tag", f"{path}:{line}")
+
+        if kind == SignalKind.JAVA_FIPS_DISABLED:
+            prov = sig.get("provider", "sun.security.provider.Sun")
+            api.record_mode_flag("java_fips_disabled", tag, path=path)
+            api.add_finding(
+                rule_id="fips-cfg:java-security-non-fips-provider",
+                aoc_str="AOC-12: Lack of FIPS Mode",
+                controls=["SC-13", "CM-6"],
+                determination="FAIL",
+                determination_detail="APPROVED_MODE_DISABLED",
+                severity="HIGH",
+                subject={"kind": "config_setting", "name": "java.security:security.provider.1"},
+                location={"kind": "file", "path": path, "line_start": line},
+                detection={"method": "config", "confidence": "HIGH"},
+                title=f"Java security.provider.1 configured to non-FIPS provider ({prov})",
+                message=f"Java security configuration in '{path}' registers unvalidated provider '{prov}' at highest priority without a validated FIPS provider.",
+                remediation="Configure a CMVP-validated JCA/JCE provider (e.g., BouncyCastleFipsProvider 2.0.x or SunPKCS11-NSS-FIPS) as security.provider.1 in approved-only mode.",
+                snippet=snippet,
+                references=["NIST SP 800-53 Rev. 5 SC-13", "NIST FIPS 140-3"],
+                fips_ext={"approved_mode_evidence": [tag]},
+            )
+        elif kind == SignalKind.JAVA_FIPS_ENABLED:
+            api.record_mode_flag("java_fips_enabled", tag, path=path)
+            api.add_finding(
+                rule_id="fips-cfg:java-security-fips-provider",
+                aoc_str="AOC-12: Lack of FIPS Mode",
+                controls=["SC-13", "CM-6"],
+                determination="PASS",
+                determination_detail="CONFORMANT_INDICATOR",
+                subject={"kind": "config_setting", "name": "java.security:security.provider.1"},
+                location={"kind": "file", "path": path, "line_start": line},
+                detection={"method": "config", "confidence": "HIGH"},
+                title="Java FIPS cryptographic provider configuration indicator detected",
+                message=f"FIPS provider or approved-only mode registration found in '{path}'.",
+                snippet=snippet,
+                fips_ext={"approved_mode_evidence": [tag]},
+            )
+        else:
+            raise ValueError(f"JavaProfile does not own signal kind: {kind!r}")

@@ -43,15 +43,20 @@ try:
         dispatch_deploy_file,
         dispatch_manifest_file,
         profile_for_file,
+        profile_for_signal,
     )
     from fips_profiles.base import (
+        CONFLICTING_MODE_FLAGS,
+        CORE_SIGNAL_KINDS,
         DEFAULT_PROFILES_DIR,
         _NONSEC_HINT_RE,
         _SECRET_ASSIGN_REDACT_RE,
         _SECURITY_VAR_RE,
         CryptoAssetRecord,
+        EvaluationAPI,
         LoadedProfilePack,
         ScanContext,
+        SignalKind,
         _redact_snippet,
         _strip_c_style_comments,
         load_profile_packs,
@@ -86,15 +91,20 @@ except ImportError:
         dispatch_deploy_file,
         dispatch_manifest_file,
         profile_for_file,
+        profile_for_signal,
     )
     from fips_profiles.base import (
+        CONFLICTING_MODE_FLAGS,
+        CORE_SIGNAL_KINDS,
         DEFAULT_PROFILES_DIR,
         _NONSEC_HINT_RE,
         _SECRET_ASSIGN_REDACT_RE,
         _SECURITY_VAR_RE,
         CryptoAssetRecord,
+        EvaluationAPI,
         LoadedProfilePack,
         ScanContext,
+        SignalKind,
         _redact_snippet,
         _strip_c_style_comments,
         load_profile_packs,
@@ -710,21 +720,42 @@ class FIPSAssessmentEngine:
             "path": path.replace("\\", "/").lstrip("./"),
         })
 
+    def _has_mode_flag(self, flag: str, path: str = "") -> bool:
+        if not path:
+            return flag in self.mode_flags
+        norm_path = path.replace("\\", "/").lstrip("./")
+        scoped = self._scoped_signals_for_manifest(norm_path)
+        return any(r["flag"] == flag for r in scoped)
+
     # ------------------------------------------------------------------
     # Phase 4 Approved-Mode Config Evaluation (AOC-12)
     # ------------------------------------------------------------------
     def _evaluate_config_signals(self) -> None:
         base_img_rules = self.cmvp.get("base_image_mappings", [])
         certs_db = self.cmvp.get("certificates", {})
+        api = EvaluationAPI(
+            policy=self.policy,
+            cmvp_catalog=self.cmvp,
+            record_mode_flag_fn=self._record_mode_flag,
+            add_finding_fn=self._add_finding,
+            has_mode_flag_fn=self._has_mode_flag,
+        )
 
         for sig in self.ws_scanner.config_signals:
             kind = sig["kind"]
+            if kind not in CORE_SIGNAL_KINDS:
+                owner = profile_for_signal(kind)
+                if owner is not None:
+                    owner.evaluate_signal(api, sig)
+                    continue
+                raise ValueError(f"Unowned FIPS config signal kind: {kind!r}")
+
             path = sig["path"]
             line = sig.get("line", 1)
             snippet = _redact_snippet(sig.get("snippet", ""))
             tag = sig.get("evidence_tag", f"{path}:{line}")
 
-            if kind == "kernel_fips_disabled":
+            if kind == SignalKind.KERNEL_FIPS_DISABLED:
                 self._record_mode_flag("kernel_fips_disabled", tag, path=path)
                 self._add_finding(
                     rule_id="fips-cfg:kernel-fips-disabled",
@@ -743,7 +774,7 @@ class FIPSAssessmentEngine:
                     references=["NIST SP 800-53 Rev. 5 SC-13", "NIST FIPS 140-3"],
                     fips_ext={"approved_mode_evidence": [tag]},
                 )
-            elif kind == "kernel_fips_missing":
+            elif kind == SignalKind.KERNEL_FIPS_MISSING:
                 self._record_mode_flag("kernel_fips_disabled", tag, path=path)
                 self._add_finding(
                     rule_id="fips-cfg:kernel-fips-missing",
@@ -762,7 +793,7 @@ class FIPSAssessmentEngine:
                     references=["NIST SP 800-53 Rev. 5 SC-13"],
                     fips_ext={"approved_mode_evidence": [tag]},
                 )
-            elif kind == "kernel_fips_enabled":
+            elif kind == SignalKind.KERNEL_FIPS_ENABLED:
                 self._record_mode_flag("kernel_fips_enabled", tag, path=path)
                 self._add_finding(
                     rule_id="fips-cfg:kernel-fips-enabled",
@@ -779,7 +810,7 @@ class FIPSAssessmentEngine:
                     fips_ext={"approved_mode_evidence": [tag]},
                 )
 
-            elif kind == "crypto_policy_non_fips":
+            elif kind == SignalKind.CRYPTO_POLICY_NON_FIPS:
                 pol = sig.get("policy", "DEFAULT")
                 self._record_mode_flag("crypto_policy_disabled", tag, path=path)
                 self._add_finding(
@@ -799,7 +830,7 @@ class FIPSAssessmentEngine:
                     references=["NIST SP 800-53 Rev. 5 SC-13", "NIST SP 800-52 Rev. 2"],
                     fips_ext={"approved_mode_evidence": [tag]},
                 )
-            elif kind == "crypto_policy_fips":
+            elif kind == SignalKind.CRYPTO_POLICY_FIPS:
                 self._record_mode_flag("openssl_fips_enabled", tag, path=path)
                 self._add_finding(
                     rule_id="fips-cfg:crypto-policy-fips",
@@ -816,7 +847,7 @@ class FIPSAssessmentEngine:
                     fips_ext={"approved_mode_evidence": [tag]},
                 )
 
-            elif kind == "openssl_fips_disabled":
+            elif kind == SignalKind.OPENSSL_FIPS_DISABLED:
                 self._record_mode_flag("openssl_fips_disabled", tag, path=path)
                 self._add_finding(
                     rule_id="fips-cfg:openssl-fips-not-activated",
@@ -835,7 +866,7 @@ class FIPSAssessmentEngine:
                     references=["NIST SP 800-53 Rev. 5 SC-13", "NIST FIPS 140-3"],
                     fips_ext={"approved_mode_evidence": [tag]},
                 )
-            elif kind == "openssl_fips_enabled":
+            elif kind == SignalKind.OPENSSL_FIPS_ENABLED:
                 self._record_mode_flag("openssl_fips_enabled", tag, path=path)
                 self._add_finding(
                     rule_id="fips-cfg:openssl-fips-activated",
@@ -851,7 +882,7 @@ class FIPSAssessmentEngine:
                     snippet=snippet,
                     fips_ext={"approved_mode_evidence": [tag]},
                 )
-            elif kind == "openssl_1x_fips_api":
+            elif kind == SignalKind.OPENSSL_1X_FIPS_API:
                 self._add_finding(
                     rule_id="fips-cfg:openssl-1x-historical-api",
                     aoc_str="AOC-12: Lack of FIPS Mode",
@@ -870,181 +901,7 @@ class FIPSAssessmentEngine:
                     fips_ext={"cmvp_cert": "1747", "cert_standard": "FIPS 140-2", "cert_status": "Historical"},
                 )
 
-            elif kind == "java_fips_disabled":
-                prov = sig.get("provider", "sun.security.provider.Sun")
-                self._record_mode_flag("java_fips_disabled", tag, path=path)
-                self._add_finding(
-                    rule_id="fips-cfg:java-security-non-fips-provider",
-                    aoc_str="AOC-12: Lack of FIPS Mode",
-                    controls=["SC-13", "CM-6"],
-                    determination="FAIL",
-                    determination_detail="APPROVED_MODE_DISABLED",
-                    severity="HIGH",
-                    subject={"kind": "config_setting", "name": "java.security:security.provider.1"},
-                    location={"kind": "file", "path": path, "line_start": line},
-                    detection={"method": "config", "confidence": "HIGH"},
-                    title=f"Java security.provider.1 configured to non-FIPS provider ({prov})",
-                    message=f"Java security configuration in '{path}' registers unvalidated provider '{prov}' at highest priority without a validated FIPS provider.",
-                    remediation="Configure a CMVP-validated JCA/JCE provider (e.g., BouncyCastleFipsProvider 2.0.x or SunPKCS11-NSS-FIPS) as security.provider.1 in approved-only mode.",
-                    snippet=snippet,
-                    references=["NIST SP 800-53 Rev. 5 SC-13", "NIST FIPS 140-3"],
-                    fips_ext={"approved_mode_evidence": [tag]},
-                )
-            elif kind == "java_fips_enabled":
-                self._record_mode_flag("java_fips_enabled", tag, path=path)
-                self._add_finding(
-                    rule_id="fips-cfg:java-security-fips-provider",
-                    aoc_str="AOC-12: Lack of FIPS Mode",
-                    controls=["SC-13", "CM-6"],
-                    determination="PASS",
-                    determination_detail="CONFORMANT_INDICATOR",
-                    subject={"kind": "config_setting", "name": "java.security:security.provider.1"},
-                    location={"kind": "file", "path": path, "line_start": line},
-                    detection={"method": "config", "confidence": "HIGH"},
-                    title="Java FIPS cryptographic provider configuration indicator detected",
-                    message=f"FIPS provider or approved-only mode registration found in '{path}'.",
-                    snippet=snippet,
-                    fips_ext={"approved_mode_evidence": [tag]},
-                )
-
-            elif kind == "python_fips_mode_unenforced":
-                self._add_finding(
-                    rule_id="fips-cfg:python-fips-mode-unenforced",
-                    aoc_str="AOC-12: Lack of FIPS Mode",
-                    controls=["SC-13"],
-                    determination="FAIL",
-                    determination_detail="APPROVED_MODE_DISABLED",
-                    severity="MEDIUM",
-                    subject={"kind": "code_pattern", "name": "ssl.fips_mode"},
-                    location={"kind": "file", "path": path, "line_start": line},
-                    detection={"method": "ast", "confidence": "HIGH"},
-                    title="Python ssl.FIPS_mode fallback defaults to disabled (0) without enforcement",
-                    message="Code probes ssl.FIPS_mode with a default fallback of 0 (disabled) and uses an OpenSSL 1.x attribute removed in OpenSSL 3 / modern Python.",
-                    remediation="Link Python against a CMVP-validated OpenSSL 3 FIPS provider (openssl.cnf [fips_sect] activate = 1) and fail closed when FIPS provider self-checks are absent.",
-                    snippet=snippet,
-                    references=["NIST SP 800-53 Rev. 5 SC-13"],
-                    fips_ext={"approved_mode_evidence": [f"{path}:FIPS_mode_fallback_0"]},
-                )
-
-            elif kind in ("go_fips_enabled", "go_boringcrypto_enabled"):
-                self._record_mode_flag(kind, tag, path=path)
-                self._add_finding(
-                    rule_id="fips-cfg:go-fips-enabled",
-                    aoc_str="AOC-12: Lack of FIPS Mode",
-                    controls=["SC-13"],
-                    determination="PASS",
-                    determination_detail="CONFORMANT_INDICATOR",
-                    subject={"kind": "config_setting", "name": "go:fips140"},
-                    location={"kind": "file", "path": path, "line_start": line},
-                    detection={"method": "config", "confidence": "HIGH"},
-                    title="Go FIPS 140 cryptographic module mode indicator enabled",
-                    message=f"Go FIPS mode configuration detected in '{path}'.",
-                    snippet=snippet,
-                    fips_ext={"approved_mode_evidence": [tag]},
-                )
-            elif kind == "go_fips_disabled":
-                self._add_finding(
-                    rule_id="fips-cfg:go-fips-disabled",
-                    aoc_str="AOC-12: Lack of FIPS Mode",
-                    controls=["SC-13"],
-                    determination="FAIL",
-                    determination_detail="APPROVED_MODE_DISABLED",
-                    severity="HIGH",
-                    subject={"kind": "config_setting", "name": "go:fips140"},
-                    location={"kind": "file", "path": path, "line_start": line},
-                    detection={"method": "config", "confidence": "HIGH"},
-                    title="Go FIPS 140 module explicitly disabled (fips140=off)",
-                    message=f"Configuration in '{path}' disables the Go FIPS 140 module.",
-                    remediation="Set GODEBUG=fips140=only (or fips140=on) for Go >= 1.24.",
-                    snippet=snippet,
-                    references=["NIST SP 800-53 Rev. 5 SC-13"],
-                    fips_ext={"approved_mode_evidence": [tag]},
-                )
-            elif kind == "node_fips_enabled":
-                self._record_mode_flag("node_fips_enabled", tag, path=path)
-                self._add_finding(
-                    rule_id="fips-cfg:node-fips-enabled",
-                    aoc_str="AOC-12: Lack of FIPS Mode",
-                    controls=["SC-13"],
-                    determination="PASS",
-                    determination_detail="CONFORMANT_INDICATOR",
-                    subject={"kind": "config_setting", "name": "node:fips"},
-                    location={"kind": "file", "path": path, "line_start": line},
-                    detection={"method": "config", "confidence": "HIGH"},
-                    title="Node.js FIPS mode flag enabled",
-                    message=f"Node.js FIPS configuration detected in '{path}'.",
-                    snippet=snippet,
-                    fips_ext={"approved_mode_evidence": [tag]},
-                )
-            elif kind == "node_fips_disabled":
-                self._add_finding(
-                    rule_id="fips-cfg:node-fips-disabled",
-                    aoc_str="AOC-12: Lack of FIPS Mode",
-                    controls=["SC-13"],
-                    determination="FAIL",
-                    determination_detail="APPROVED_MODE_DISABLED",
-                    severity="HIGH",
-                    subject={"kind": "config_setting", "name": "node:fips"},
-                    location={"kind": "file", "path": path, "line_start": line},
-                    detection={"method": "lexical", "confidence": "HIGH"},
-                    title="Node.js FIPS mode explicitly disabled",
-                    message=f"crypto.setFips(false/0) disables OpenSSL FIPS mode in '{path}'.",
-                    remediation="Start Node.js with --force-fips against a validated OpenSSL 3 FIPS provider.",
-                    snippet=snippet,
-                    references=["NIST SP 800-53 Rev. 5 SC-13"],
-                )
-            elif kind == "rust_fips_feature":
-                self._record_mode_flag("rust_fips_feature", tag, path=path)
-                self._add_finding(
-                    rule_id="fips-cfg:rust-fips-feature",
-                    aoc_str="AOC-12: Lack of FIPS Mode",
-                    controls=["SC-13"],
-                    determination="PASS",
-                    determination_detail="CONFORMANT_INDICATOR",
-                    subject={"kind": "config_setting", "name": "cargo:fips-feature"},
-                    location={"kind": "manifest", "path": path, "line_start": line},
-                    detection={"method": "manifest", "confidence": "HIGH"},
-                    title="Cargo 'fips' feature enabled for validated Rust cryptographic provider",
-                    message=f"Cargo manifest '{path}' enables the 'fips' feature.",
-                    snippet=snippet,
-                    fips_ext={"approved_mode_evidence": [tag]},
-                )
-            elif kind == "dotnet_fips_disabled":
-                self._add_finding(
-                    rule_id="fips-cfg:dotnet-fips-disabled",
-                    aoc_str="AOC-12: Lack of FIPS Mode",
-                    controls=["SC-13", "CM-6"],
-                    determination="FAIL",
-                    determination_detail="APPROVED_MODE_DISABLED",
-                    severity="HIGH",
-                    subject={"kind": "config_setting", "name": "dotnet:enforceFIPSPolicy"},
-                    location={"kind": "file", "path": path, "line_start": line},
-                    detection={"method": "config", "confidence": "HIGH"},
-                    title=".NET enforceFIPSPolicy explicitly disabled",
-                    message=f"Configuration in '{path}' sets enforceFIPSPolicy enabled=\"false\".",
-                    remediation="Set <enforceFIPSPolicy enabled=\"true\"/> and enable OS FIPS mode.",
-                    snippet=snippet,
-                    references=["NIST SP 800-53 Rev. 5 SC-13"],
-                )
-            elif kind == "dotnet_fips_enabled":
-                self._record_mode_flag("dotnet_fips_enabled", tag, path=path)
-                self._add_finding(
-                    rule_id="fips-cfg:dotnet-fips-enabled",
-                    aoc_str="AOC-12: Lack of FIPS Mode",
-                    controls=["SC-13", "CM-6"],
-                    determination="PASS",
-                    determination_detail="CONFORMANT_INDICATOR",
-                    subject={"kind": "config_setting", "name": "dotnet:enforceFIPSPolicy"},
-                    location={"kind": "file", "path": path, "line_start": line},
-                    detection={"method": "config", "confidence": "HIGH"},
-                    title=".NET enforceFIPSPolicy enabled",
-                    message=f"Configuration in '{path}' enables enforceFIPSPolicy.",
-                    snippet=snippet,
-                    fips_ext={"approved_mode_evidence": [tag]},
-                )
-            elif kind in ("dockerfile_python_system_openssl", "dockerfile_python_pypi_wheel"):
-                self._record_mode_flag(kind, tag, path=path)
-            elif kind == "dockerfile_base_image":
+            elif kind == SignalKind.DOCKERFILE_BASE_IMAGE:
                 img = sig.get("image", "")
                 matched_img = None
                 for bm in base_img_rules:
@@ -1076,6 +933,8 @@ class FIPSAssessmentEngine:
                             "approved_mode_evidence": [f"{path}:FROM {img}"],
                         },
                     )
+            else:
+                raise ValueError(f"Unhandled core FIPS config signal kind: {kind!r}")
 
     # ------------------------------------------------------------------
     # Phase 3 Algorithm, Parameter & TLS Policy Evaluation
@@ -1640,12 +1499,10 @@ class FIPSAssessmentEngine:
 
                 # Check if explicit disabled signal contradicts this module in scope
                 explicitly_disabled = False
-                if "openssl_fips_enabled" in req_signals and "openssl_fips_disabled" in scoped_flags:
-                    explicitly_disabled = True
-                    evid_tags.extend(scoped_evid_by_flag.get("openssl_fips_disabled", []))
-                if "java_fips_enabled" in req_signals and "java_fips_disabled" in scoped_flags:
-                    explicitly_disabled = True
-                    evid_tags.extend(scoped_evid_by_flag.get("java_fips_disabled", []))
+                for pos_flag, neg_flag in CONFLICTING_MODE_FLAGS.items():
+                    if pos_flag in req_signals and neg_flag in scoped_flags:
+                        explicitly_disabled = True
+                        evid_tags.extend(scoped_evid_by_flag.get(neg_flag, []))
 
                 if not active_140_3 and hist_140_2:
                     c0 = hist_140_2[0]

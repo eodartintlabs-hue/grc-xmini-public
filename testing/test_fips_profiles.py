@@ -33,6 +33,7 @@ Validates:
 Zero External Dependencies: 100% Python 3.9+ Standard Library.
 """
 
+import ast
 import json
 import os
 import subprocess
@@ -72,6 +73,7 @@ from fips_profiles import (  # noqa: E402
     ProfilePackError,
     PythonProfile,
     RustProfile,
+    SIGNAL_OWNER,
     ScanContext,
     SignalKind,
     _NONSEC_HINT_RE,
@@ -87,6 +89,7 @@ from fips_profiles import (  # noqa: E402
     load_profile_pack,
     load_profile_packs,
     profile_for_file,
+    profile_for_signal,
     reset_profile_packs_cache,
     run_asset_patterns,
     set_profile_packs,
@@ -2376,6 +2379,220 @@ class TestDeployAndManifestHooks(unittest.TestCase):
             dispatch_manifest_file(m_ctx, pkg, "package.json", "package.json")
             self.assertEqual(len(m_ctx.config_signals), 1)
             self.assertEqual(m_ctx.config_signals[0]["kind"], SignalKind.RUST_FIPS_FEATURE)
+
+
+# ==============================================================================
+# 12. CENTRALIZED SIGNAL OWNERSHIP & EVALUATION API TESTS (Phase B Step B3b)
+# ==============================================================================
+
+class TestSignalOwnershipAndEvaluationAPI(unittest.TestCase):
+    """Validates Phase B Step B3b signal ownership invariants, AST audit, and EvaluationAPI."""
+
+    def _resolve_ast_kind_expr(self, node: ast.AST, source_label: str) -> List[str]:
+        """Recursively resolves string literals, SignalKind.<ATTR>, and IfExp in `"kind"` AST values."""
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return [node.value]
+        if (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "SignalKind"
+        ):
+            val = getattr(SignalKind, node.attr, None)
+            self.assertIsInstance(
+                val,
+                str,
+                f"Unknown SignalKind attribute {node.attr!r} at {source_label}",
+            )
+            return [val]
+        if isinstance(node, ast.IfExp):
+            return (
+                self._resolve_ast_kind_expr(node.body, source_label)
+                + self._resolve_ast_kind_expr(node.orelse, source_label)
+            )
+        self.fail(
+            f"Unresolvable dynamic signal 'kind' AST expression ({type(node).__name__}) at {source_label}"
+        )
+        return []
+
+    def test_signal_kind_registry_exhaustive_and_disjoint(self) -> None:
+        """Asserts every SignalKind constant belongs to exactly one owner (CORE_SIGNAL_KINDS XOR SIGNAL_OWNER)."""
+        all_kinds = SignalKind.all_kinds()
+        profile_kinds = frozenset(SIGNAL_OWNER.keys())
+
+        # Disjoint & exhaustive partition of SignalKind
+        self.assertEqual(CORE_SIGNAL_KINDS & profile_kinds, frozenset())
+        self.assertEqual(CORE_SIGNAL_KINDS | profile_kinds, all_kinds)
+
+        # Every profile's declared signal_kinds maps back to that exact profile instance
+        for profile in PROFILES:
+            for kind in profile.signal_kinds:
+                self.assertIs(profile_for_signal(kind), profile)
+
+        # NativeProfile owns zero signals (its emitted OpenSSL signals belong to core)
+        native = next(p for p in PROFILES if p.name == "native")
+        self.assertEqual(native.signal_kinds, frozenset())
+        for core_kind in CORE_SIGNAL_KINDS:
+            self.assertIsNone(profile_for_signal(core_kind))
+
+        # SIGNAL_OWNER registry is immutable
+        with self.assertRaises(TypeError):
+            SIGNAL_OWNER["injected_signal"] = native  # type: ignore[index]
+
+        # Registry builder fails fast on core overlap or duplicate profile ownership
+        class _BadCoreClaim(LanguageProfile):
+            name = "bad_core"
+            signal_kinds = frozenset({SignalKind.KERNEL_FIPS_ENABLED})
+
+        with self.assertRaises(ValueError):
+            fips_profiles._build_signal_owner_registry((_BadCoreClaim(),))
+
+        class _DupA(LanguageProfile):
+            name = "dup_a"
+            signal_kinds = frozenset({SignalKind.GO_FIPS_ENABLED})
+
+        class _DupB(LanguageProfile):
+            name = "dup_b"
+            signal_kinds = frozenset({SignalKind.GO_FIPS_ENABLED})
+
+        with self.assertRaises(ValueError):
+            fips_profiles._build_signal_owner_registry((_DupA(), _DupB()))
+
+    def test_ast_all_emitted_config_signals_have_single_valid_owner(self) -> None:
+        """
+        Parses AST of scripts/fips_discovery.py and all scripts/fips_profiles/*.py,
+        extracting every `config_signals.append({...})` `"kind"` value (string literals,
+        SignalKind.<ATTR>, and ternaries) and asserting exact 1-to-1 ownership.
+        """
+        scan_files = [SCRIPTS_DIR / "fips_discovery.py"] + sorted(
+            (SCRIPTS_DIR / "fips_profiles").glob("*.py")
+        )
+        emitted_all: Set[str] = set()
+        native_emitted: Set[str] = set()
+        append_sites = 0
+
+        for py_file in scan_files:
+            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+            rel_name = str(py_file.relative_to(REPO_ROOT))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                if not (isinstance(node.func, ast.Attribute) and node.func.attr == "append"):
+                    continue
+                target = node.func.value
+                is_config_signals = (
+                    (isinstance(target, ast.Attribute) and target.attr == "config_signals")
+                    or (isinstance(target, ast.Name) and target.id == "config_signals")
+                )
+                if not is_config_signals:
+                    continue
+                append_sites += 1
+                self.assertTrue(
+                    node.args and isinstance(node.args[0], ast.Dict),
+                    f"Expected dict literal in config_signals.append at {rel_name}:{node.lineno}",
+                )
+                dict_node = node.args[0]
+                kind_expr = None
+                for k_node, v_node in zip(dict_node.keys, dict_node.values):
+                    if isinstance(k_node, ast.Constant) and k_node.value == "kind":
+                        kind_expr = v_node
+                        break
+                self.assertIsNotNone(
+                    kind_expr,
+                    f"Missing 'kind' key in config_signals.append at {rel_name}:{node.lineno}",
+                )
+                assert kind_expr is not None
+                resolved_kinds = self._resolve_ast_kind_expr(
+                    kind_expr, f"{rel_name}:{node.lineno}"
+                )
+                for kind in resolved_kinds:
+                    emitted_all.add(kind)
+                    if py_file.name == "native.py":
+                        native_emitted.add(kind)
+                    in_core = kind in CORE_SIGNAL_KINDS
+                    in_profiles = kind in SIGNAL_OWNER
+                    self.assertTrue(
+                        in_core ^ in_profiles,
+                        f"Signal kind {kind!r} at {rel_name}:{node.lineno} must have exactly one owner "
+                        f"(core={in_core}, profile={in_profiles})",
+                    )
+
+        self.assertGreater(append_sites, 0)
+        # Every declared SignalKind constant is actually emitted in the codebase
+        self.assertEqual(emitted_all, SignalKind.all_kinds())
+        # Every signal emitted in native.py belongs to CORE_SIGNAL_KINDS
+        self.assertTrue(native_emitted)
+        self.assertTrue(native_emitted.issubset(CORE_SIGNAL_KINDS))
+
+    def test_unknown_signal_kind_raises_value_error_in_engine_and_profiles(self) -> None:
+        """Asserts unowned/typo'd config signal kinds raise ValueError instead of failing silently."""
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            eng = fips_discovery.FIPSAssessmentEngine(workspace_root=ws)
+            eng.ws_scanner.config_signals.append({
+                "kind": "totally_unknown_signal_kind",
+                "path": "app.py",
+                "line": 1,
+                "snippet": "invalid",
+            })
+            with self.assertRaises(ValueError) as cm:
+                eng._evaluate_config_signals()
+            self.assertIn("totally_unknown_signal_kind", str(cm.exception))
+
+        api = EvaluationAPI(
+            policy={},
+            cmvp_catalog={},
+            record_mode_flag_fn=lambda f, t, p="": None,
+            add_finding_fn=lambda **kw: None,
+            has_mode_flag_fn=lambda f, p="": False,
+        )
+        for profile in PROFILES:
+            if not profile.signal_kinds:
+                continue
+            with self.assertRaises(ValueError):
+                profile.evaluate_signal(api, {"kind": "unowned_signal_kind", "path": "x", "line": 1})
+
+    def test_evaluation_api_readonly_catalogs_and_mode_flag_scoping(self) -> None:
+        """Asserts EvaluationAPI enforces read-only policy/cmvp_catalog views and scoped has_mode_flag."""
+        api = EvaluationAPI(
+            policy={"hash_algorithms": {"approved": ["sha256"]}},
+            cmvp_catalog={"certificates": {"5247": {"status": "Active"}}},
+            record_mode_flag_fn=lambda f, t, p="": None,
+            add_finding_fn=lambda **kw: None,
+            has_mode_flag_fn=lambda f, p="": f == "java_fips_enabled",
+        )
+        self.assertEqual(api.policy["hash_algorithms"]["approved"], ["sha256"])
+        self.assertEqual(api.cmvp_catalog["certificates"]["5247"]["status"], "Active")
+
+        with self.assertRaises(TypeError):
+            api.policy["tampered"] = True  # type: ignore[index]
+        with self.assertRaises(TypeError):
+            api.cmvp_catalog["tampered"] = True  # type: ignore[index]
+        with self.assertRaises(AttributeError):
+            api.policy = {}  # type: ignore[misc]
+        with self.assertRaises(AttributeError):
+            api.cmvp_catalog = {}  # type: ignore[misc]
+
+        # Engine _has_mode_flag supports both workspace-wide and component-scoped queries
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp)
+            eng = fips_discovery.FIPSAssessmentEngine(workspace_root=ws)
+            eng._record_mode_flag("java_fips_enabled", "svc-a/java.security:1", path="svc-a/java.security")
+            self.assertTrue(eng._has_mode_flag("java_fips_enabled"))
+            self.assertTrue(eng._has_mode_flag("java_fips_enabled", path="svc-a/pom.xml"))
+            self.assertFalse(eng._has_mode_flag("java_fips_enabled", path="svc-b/pom.xml"))
+            self.assertFalse(eng._has_mode_flag("go_fips_enabled"))
+
+    def test_conflicting_mode_flags_declarative_mapping(self) -> None:
+        """Asserts CONFLICTING_MODE_FLAGS is read-only and declares the OpenSSL and Java conflict pairs."""
+        self.assertEqual(
+            dict(CONFLICTING_MODE_FLAGS),
+            {
+                SignalKind.OPENSSL_FIPS_ENABLED: SignalKind.OPENSSL_FIPS_DISABLED,
+                SignalKind.JAVA_FIPS_ENABLED: SignalKind.JAVA_FIPS_DISABLED,
+            },
+        )
+        with self.assertRaises(TypeError):
+            CONFLICTING_MODE_FLAGS["foo"] = "bar"  # type: ignore[index]
 
 
 # ==============================================================================

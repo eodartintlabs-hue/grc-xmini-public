@@ -15,15 +15,17 @@ Zero Disk I/O at Import Time.
 import ast
 import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
 
 from .base import (
     _NONSEC_HINT_RE,
     _SECURITY_VAR_RE,
     CryptoAssetRecord,
+    EvaluationAPI,
     LanguageProfile,
     ScanContext,
     SignalKind,
+    _redact_snippet,
 )
 
 
@@ -656,6 +658,11 @@ class PythonProfile(LanguageProfile):
     extensions: Tuple[str, ...] = (".py",)
     ecosystem: str = "pypi"
     surface: str = "python"
+    signal_kinds: FrozenSet[str] = frozenset({
+        SignalKind.PYTHON_FIPS_MODE_UNENFORCED,
+        SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,
+        SignalKind.DOCKERFILE_PYTHON_PYPI_WHEEL,
+    })
 
     def scan_file(self, ctx: ScanContext, fpath: Path, rel: str) -> None:
         text = ctx.read_text(fpath)
@@ -719,3 +726,36 @@ class PythonProfile(LanguageProfile):
                 "line": pypi_wheel_line,
                 "evidence_tag": f"{rel}:pypi-wheel-install",
             })
+
+    def evaluate_signal(self, api: EvaluationAPI, sig: Dict[str, Any]) -> None:
+        kind = sig["kind"]
+        path = sig["path"]
+        line = sig.get("line", 1)
+        snippet = _redact_snippet(sig.get("snippet", ""))
+        tag = sig.get("evidence_tag", f"{path}:{line}")
+
+        if kind == SignalKind.PYTHON_FIPS_MODE_UNENFORCED:
+            api.add_finding(
+                rule_id="fips-cfg:python-fips-mode-unenforced",
+                aoc_str="AOC-12: Lack of FIPS Mode",
+                controls=["SC-13"],
+                determination="FAIL",
+                determination_detail="APPROVED_MODE_DISABLED",
+                severity="MEDIUM",
+                subject={"kind": "code_pattern", "name": "ssl.fips_mode"},
+                location={"kind": "file", "path": path, "line_start": line},
+                detection={"method": "ast", "confidence": "HIGH"},
+                title="Python ssl.FIPS_mode fallback defaults to disabled (0) without enforcement",
+                message="Code probes ssl.FIPS_mode with a default fallback of 0 (disabled) and uses an OpenSSL 1.x attribute removed in OpenSSL 3 / modern Python.",
+                remediation="Link Python against a CMVP-validated OpenSSL 3 FIPS provider (openssl.cnf [fips_sect] activate = 1) and fail closed when FIPS provider self-checks are absent.",
+                snippet=snippet,
+                references=["NIST SP 800-53 Rev. 5 SC-13"],
+                fips_ext={"approved_mode_evidence": [f"{path}:FIPS_mode_fallback_0"]},
+            )
+        elif kind in (
+            SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,
+            SignalKind.DOCKERFILE_PYTHON_PYPI_WHEEL,
+        ):
+            api.record_mode_flag(kind, tag, path=path)
+        else:
+            raise ValueError(f"PythonProfile does not own signal kind: {kind!r}")

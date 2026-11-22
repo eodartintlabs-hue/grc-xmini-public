@@ -15,7 +15,7 @@ Zero Disk I/O at Import Time.
 
 import re
 from pathlib import Path
-from typing import Dict, FrozenSet, Set, Tuple
+from typing import Any, Dict, FrozenSet, Set, Tuple
 
 try:
     import tomllib  # Python 3.11+ stdlib
@@ -24,9 +24,11 @@ except ImportError:
 
 from .base import (
     CryptoAssetRecord,
+    EvaluationAPI,
     LanguageProfile,
     ScanContext,
     SignalKind,
+    _redact_snippet,
     _strip_c_style_comments,
 )
 
@@ -90,6 +92,7 @@ class RustProfile(LanguageProfile):
     extensions: Tuple[str, ...] = (".rs",)
     ecosystem: str = "cargo"
     surface: str = "polyglot_source"
+    signal_kinds: FrozenSet[str] = frozenset({SignalKind.RUST_FIPS_FEATURE})
     manifest_names: Tuple[str, ...] = ("Cargo.toml",)
 
     def scan_file(self, ctx: ScanContext, fpath: Path, rel: str) -> None:
@@ -138,3 +141,29 @@ class RustProfile(LanguageProfile):
                     "snippet": f"{crate} features = {sorted(feats)}",
                     "evidence_tag": f"{rel}:{crate}[fips]",
                 })
+
+    def evaluate_signal(self, api: EvaluationAPI, sig: Dict[str, Any]) -> None:
+        kind = sig["kind"]
+        path = sig["path"]
+        line = sig.get("line", 1)
+        snippet = _redact_snippet(sig.get("snippet", ""))
+        tag = sig.get("evidence_tag", f"{path}:{line}")
+
+        if kind == SignalKind.RUST_FIPS_FEATURE:
+            api.record_mode_flag("rust_fips_feature", tag, path=path)
+            api.add_finding(
+                rule_id="fips-cfg:rust-fips-feature",
+                aoc_str="AOC-12: Lack of FIPS Mode",
+                controls=["SC-13"],
+                determination="PASS",
+                determination_detail="CONFORMANT_INDICATOR",
+                subject={"kind": "config_setting", "name": "cargo:fips-feature"},
+                location={"kind": "manifest", "path": path, "line_start": line},
+                detection={"method": "manifest", "confidence": "HIGH"},
+                title="Cargo 'fips' feature enabled for validated Rust cryptographic provider",
+                message=f"Cargo manifest '{path}' enables the 'fips' feature.",
+                snippet=snippet,
+                fips_ext={"approved_mode_evidence": [tag]},
+            )
+        else:
+            raise ValueError(f"RustProfile does not own signal kind: {kind!r}")
