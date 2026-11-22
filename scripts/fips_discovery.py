@@ -39,11 +39,13 @@ try:
         DependencyExtractor,
         load_crypto_catalog,
     )
+    from fips_profiles import profile_for_file
     from fips_profiles.base import (
         _NONSEC_HINT_RE,
         _SECRET_ASSIGN_REDACT_RE,
         _SECURITY_VAR_RE,
         CryptoAssetRecord,
+        ScanContext,
         _redact_snippet,
         _strip_c_style_comments,
     )
@@ -71,11 +73,13 @@ except ImportError:
         DependencyExtractor,
         load_crypto_catalog,
     )
+    from fips_profiles import profile_for_file
     from fips_profiles.base import (
         _NONSEC_HINT_RE,
         _SECRET_ASSIGN_REDACT_RE,
         _SECURITY_VAR_RE,
         CryptoAssetRecord,
+        ScanContext,
         _redact_snippet,
         _strip_c_style_comments,
     )
@@ -844,6 +848,12 @@ class WorkspaceCryptoScanner:
             "os_config": 0,
         }
         self.workspace_files_total: int = 0
+        self._scan_ctx = ScanContext(
+            self.workspace_root,
+            assets=self.assets,
+            config_signals=self.config_signals,
+            read_text_fn=self._read_text,
+        )
 
     def scan(self) -> None:
         for root, dirs, files in os.walk(self.workspace_root):
@@ -920,42 +930,17 @@ class WorkspaceCryptoScanner:
                 counted_deploy = True
             self._scan_yaml_config(fpath, rel)
 
-        # Source code analyzers
-        if flc.endswith(".py"):
+        # Source code analyzers (profile registry dispatch)
+        prof = profile_for_file(fname)
+        if prof is not None:
             if not is_manifest:
-                self.surface_counts["python"] += 1
-            self.ecosystems_seen.add("pypi")
-            self._scan_python(fpath, rel)
-        elif flc.endswith(".go"):
-            if not is_manifest:
-                self.surface_counts["polyglot_source"] += 1
-            self.ecosystems_seen.add("go")
-            self._scan_go(fpath, rel)
-        elif flc.endswith((".java", ".kt")):
-            if not is_manifest:
-                self.surface_counts["polyglot_source"] += 1
-            self.ecosystems_seen.add("maven")
-            self._scan_java(fpath, rel)
-        elif flc.endswith((".js", ".mjs", ".cjs", ".ts", ".tsx")):
-            if not is_manifest:
-                self.surface_counts["polyglot_source"] += 1
-            self.ecosystems_seen.add("npm")
-            self._scan_js_ts(fpath, rel)
-        elif flc.endswith((".c", ".cc", ".cpp", ".cxx", ".h", ".hpp")):
-            if not is_manifest:
-                self.surface_counts["polyglot_source"] += 1
-            self.ecosystems_seen.add("system")
-            self._scan_c_cpp(fpath, rel)
-        elif flc.endswith(".rs"):
-            if not is_manifest:
-                self.surface_counts["polyglot_source"] += 1
-            self.ecosystems_seen.add("cargo")
-            self._scan_rust(fpath, rel)
-        elif flc.endswith(".cs"):
-            if not is_manifest:
-                self.surface_counts["polyglot_source"] += 1
-            self.ecosystems_seen.add("nuget")
-            self._scan_csharp(fpath, rel)
+                self.surface_counts[prof.surface] += 1
+            self.ecosystems_seen.add(prof.ecosystem)
+            legacy_method = getattr(prof, "legacy_method", None)
+            if legacy_method is not None:
+                getattr(self, legacy_method)(fpath, rel)
+            else:
+                prof.scan_file(self._scan_ctx, fpath, rel)
         elif flc.endswith(".sh"):
             if not is_manifest and not counted_deploy:
                 self.surface_counts["deploy_iac"] += 1
