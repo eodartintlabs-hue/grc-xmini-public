@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "catalog_metadata": {
     "title": "NIST CMVP Validated Cryptographic Module Reference Snapshot",
-    "version": "1.0.0",
-    "retrieved_at": "2026-11-14",
-    "last_updated": "2026-11-14",
+    "version": "1.1.0",
+    "retrieved_at": "2026-11-21",
+    "last_updated": "2026-11-21",
     "staleness_threshold_days": 90,
     "fips_140_2_historical_cutoff": "2026-09-21",
     "source_url": "https://csrc.nist.gov/projects/cryptographic-module-validation-program/validated-modules",
@@ -161,6 +161,23 @@
       "approved_algorithms": ["AES", "SHA-2", "SHA-3", "HMAC", "RSA", "ECDSA", "DRBG"],
       "source_url": "https://csrc.nist.gov/projects/cryptographic-module-validation-program/certificate/4794",
       "retrieved_at": "2026-11-14"
+    },
+    "5247": {
+      "cert_number": "5247",
+      "standard": "FIPS 140-3",
+      "status": "Active",
+      "validation_date": "2026-04-27",
+      "sunset_date": "2031-04-26",
+      "module_name": "Go Cryptographic Module",
+      "vendor": "Geomys LLC",
+      "module_versions": ["v1.0.0"],
+      "tested_operational_environments": [
+        "Red Hat Enterprise Linux 9 on x86_64 and aarch64",
+        "Alpine Linux on x86_64 and aarch64 (verify full tested OE list on NIST CMVP #5247)"
+      ],
+      "approved_algorithms": ["AES", "SHA-2", "SHA-3", "HMAC", "RSA", "ECDSA", "EdDSA", "DRBG", "HKDF", "PBKDF", "TLS-KDF", "ML-KEM"],
+      "source_url": "https://csrc.nist.gov/projects/cryptographic-module-validation-program/certificate/5247",
+      "retrieved_at": "2026-11-21"
     }
   },
   "module_mappings": [
@@ -226,6 +243,15 @@
       "cert_numbers": ["4735"],
       "required_mode_signals": ["go_boringcrypto_enabled", "rust_fips_feature"],
       "condition_note": "Requires BoringCrypto FIPS build flag (GOEXPERIMENT=boringcrypto or crate 'fips' feature)."
+    },
+    {
+      "id": "go-cryptographic-module",
+      "patterns": ["^go-cryptographic-module$", "^crypto/fips140$"],
+      "ecosystems": ["go", "golang"],
+      "min_version": "1.0.0",
+      "cert_numbers": ["5247"],
+      "required_mode_signals": ["go_fips_enabled"],
+      "condition_note": "Go native Cryptographic Module v1.0.0 (FIPS 140-3 cert #5247, sunset 2031-04-26) requires Go >= 1.24, GOFIPS140=v1.0.0 (or certified), and strict GODEBUG=fips140=only (fips140=on permits non-approved algorithms)."
     },
     {
       "id": "wolfcrypt-fips",
