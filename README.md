@@ -351,57 +351,57 @@ GRC-xMINI/
 │   ├── sample-scans/                         # Sample Tenable & AWS Inspector CSVs and previous OPEN POA&M (.xlsx)
 │   └── demo-evidence/                        # Synthetic test bundle & POA&M transformation demo outputs
 │
-├── docs/                                     # Architecture, data flow, governance & user guides
+├── docs/                                     # Architecture, data flow, governance, diagrams & user guides
 │   ├── ARCHITECTURE.md                       # Visual Technology Stack (Layered Stack, Subsystems, Deliverables & Costs)
 │   ├── DATAFLOW.md                           # End-to-end data flow, trust boundaries, and artifact lineage matrix
-│   └── GOVERNANCE.md                         # Federal & DoD compliance matrix (NIST 800-53/218/161, DoDI 8510.01, STIGs)
+│   ├── GOVERNANCE.md                         # Federal & DoD compliance matrix (NIST 800-53/218/161, DoDI 8510.01, STIGs)
+│   ├── assets/
+│   │   ├── data-flow.svg                     # Dark-mode Pipeline Data Flow presentation graphic
+│   │   └── tech-stack.svg                    # Layered Technology Stack infographic
+│   ├── ami-review-workflow.md                # AMI EBS snapshot cold-mount audit specification & schema
+│   ├── fips_discovery-guide.md               # FIPS 140-3 static discovery, CBOM, SARIF & CMVP guide
+│   ├── grc_bundle-guide.md                   # Complete 5-phase review walkthrough with sample terminal outputs
+│   ├── grc-xtest-guide.md                    # Negative testing walkthrough, AOC cheat sheet, and jq guide
+│   └── transform_scans-guide.md              # Standalone GRC analyst guide for ./grc transform (transform_scans.py)
 │
 ├── testing/                                  # Verification test plans, unit tests, parity goldens & live runbooks
 │   ├── TESTING.md                            # End-to-end audit verification test plan
 │   ├── live-demo.md                          # Step-by-step live demo runbook (AOC-09, AOC-10, AOC-04)
+│   ├── fips_parity.py                        # Golden parity comparison harness for FIPS 140-3 outputs
+│   ├── golden/                               # Locked golden baseline deliverables (9 target fixtures)
 │   ├── test_transform_scans.py               # Unit test suite for transform_scans.py compliance & OpenXML invariants
 │   ├── test_code_review_regressions.py       # Unit regression suite for P0/P1 security & Phase 0 crypto invariants
 │   ├── test_fips_phases_2_5.py               # Unit & corpus precision/recall suite for FIPS 140-3 Phases 2–5
 │   ├── test_fips_profiles.py                 # Unit tests for language profiles, declarative packs, K3 & isolation
 │   └── test_fips_profile_parity.py           # Golden parity & reporter POA&M/dedup regression suite
 │
-├── hygiene/                                  # Release engineering, versioning, patch tracking, roadmap & design reviews
-│   ├── RELEASE_NOTES.md                      # Narrative release notes and summary table (Yokosuka -> Iwakuni)
+├── hygiene/                                  # Release engineering, versioning, patch tracking & roadmap
+│   ├── RELEASE_NOTES.md                      # Narrative release notes and summary table (Yokosuka -> Zama)
 │   ├── PATCH_LOG.md                          # Master patch log hub & cross-series reference table
 │   ├── PATCH_LOG_BUG.md                      # Patch ledger for bug fixes, rule/catalog tuning & hygiene patches
 │   ├── PATCH_LOG_MINOR.md                    # Patch ledger for minor capability releases (engines, subcommands)
 │   ├── PATCH_LOG_MAJOR.md                    # Patch ledger for major lifecycle milestones & GA baselines
 │   ├── ROADMAP.md                            # Planned workstation portability & v2.x Pearl Harbor / Kaneohe / Wahiawa roadmap
-│   ├── RELEASING.md                          # Semantic Versioning rules, codenames, and step-by-step release procedure
-│   ├── FIPS_140-3_HANDOFF.md                 # FIPS 140-3 architectural handoff specification
-│   └── FIPS_140-3_DESIGN_REVIEW_ANALYSIS.md  # FIPS 140-3 design review & implementation analysis
+│   └── RELEASING.md                          # Semantic Versioning rules, codenames, and step-by-step release procedure
 │
-├── security-reviews/                         # Security architecture & schema design specifications
-│   ├── FINDING_SCHEMA_DRAFT.md               # Normalized Finding Schema v1.0.0 design specification & dedup contract
-│   ├── finding_schema.json                   # Draft reference copy of Normalized Finding Schema v1.0.0
-│   └── finding_schema.example.json           # Draft reference example envelope
+├── planning/                                 # Architecture debates, implementation plans & security/design reviews
+│   ├── debate/                               # Architecture debates & cross-repo design proposals
+│   ├── implement/                            # Implementation handoffs, schema specs & remediation plans
+│   └── security-reviews/                     # Security reviews, code audits & FIPS design review analyses
 │
 ├── docker/                                   # Containerized scanning suite (100% local, $0 cloud cost)
 │   ├── Dockerfile.scanner                    # Image recipe bundling Semgrep, Checkov, Gitleaks, Syft, Grype, Trivy, libopenscap25
 │   ├── scan_orchestrator.sh                  # In-container multi-engine runner with JSON pretty-printing
 │   └── README.md                             # Container architecture, --network none isolation, and usage guide
 │
-├── docs/                                     # Operational workflow & test dummy specifications
-│   ├── assets/
-│   │   ├── data-flow.svg                     # Dark-mode Pipeline Data Flow presentation graphic
-│   │   └── tech-stack.svg                    # Layered Technology Stack infographic
-│   ├── transform_scans-guide.md              # Standalone GRC analyst guide for ./grc transform (transform_scans.py)
-│   ├── ami-review-workflow.md                # AMI EBS snapshot cold-mount audit specification & schema
-│   ├── grc_bundle-guide.md                   # Complete 5-phase review walkthrough with sample terminal outputs
-│   └── grc-xtest-guide.md                    # Negative testing walkthrough, AOC cheat sheet, and jq guide
-│
 ├── rules/                                    # Declarative compliance policies, schemas & offline catalogs
 │   ├── custom-baseline-ruleset.yaml          # 37-rule Semgrep AST baseline covering Go, Java, Python, JS, IaC
+│   ├── profiles/                             # Declarative language profile rule packs (go.json, java.json, node.json)
 │   ├── crypto_catalog.json                   # Cryptographic library EOL, deprecation, and tri-state FIPS catalog (v1.1.0)
 │   ├── fips_algorithm_policy.json            # NIST SP 800-131A / 800-140C/D / 800-52 algorithm, mode & parameter policy
 │   ├── cmvp_catalog.json                     # Offline NIST CMVP FIPS 140-3 Active vs. 140-2 Historical certificate snapshot
-│   ├── finding_schema.json                   # Canonical Normalized Finding Envelope JSON Schema (v1.0.0)
-│   ├── finding_schema.example.json           # Canonical Normalized Finding Envelope v1.0.0 example payload
+│   ├── finding_schema.json                   # Canonical Normalized Finding Envelope JSON Schema (v1.1.0)
+│   ├── finding_schema.example.json           # Canonical Normalized Finding Envelope v1.1.0 example payload
 │   ├── severity_policy.json                  # Unified severity, DISA STIG CAT, and FedRAMP ConMon SLA policy
 │   ├── stig_catalog.json                     # Component-to-DISA STIG & DoD SRG applicability rules
 │   └── cisa_kev_catalog.json                 # Offline CISA Known Exploited Vulnerabilities (BOD 22-01) catalog
@@ -412,10 +412,14 @@ GRC-xMINI/
     ├── grc_ami.py                            # AMI KMS verification, EBS cold-mount restoration, and cleanup
     ├── crypto_lib_scan.py                    # Multi-ecosystem cryptographic manifest, lockfile, and native binary auditor
     ├── fips_discovery.py                     # Static FIPS 140-3 AST/lexical/config discovery, CBOM 1.6, SARIF 2.1.0 & CMVP engine
+    ├── fips_catalogs.py                      # Engine #8 internal policy & CMVP catalog loaders
+    ├── fips_deliverables.py                  # Engine #8 internal CBOM, SARIF, Markdown & frozen AssessmentResult renderers
+    ├── fips_workspace.py                     # Engine #8 internal workspace walker & host/OS/IaC config scanners
+    ├── fips_profiles/                        # Modular per-language FIPS discovery profiles (python, go, java, node, etc.)
     ├── sbom_analyzer.py                      # CycloneDX & SPDX to DISA STIG / DoD SRG applicability mapper
     ├── grc_reporter.py                       # Phase 4 SCR/SCN synthesizer & cross-engine deduplicator
     ├── grc_test.py                           # Unified stdlib unit & 8-suite multi-engine invariant test runner
-    ├── grc_common.py                         # Shared policy/catalog loaders, Schema v1.0.0 validator, and safe_rmtree
+    ├── grc_common.py                         # Shared policy/catalog loaders, Schema v1.1.0 validator, and safe_rmtree
     ├── grc_fixtures.py                       # Shared offline mock AMI, bundle, and multi-language FIPS fixture builders
     └── generate_demo_data.py                 # Stdlib synthetic multi-scanner Excel/CSV dataset generator
 ```
