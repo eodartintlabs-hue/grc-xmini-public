@@ -1,6 +1,6 @@
 # Static FIPS 140-3 Cryptographic Conformance Assessment
 
-> **Target Identifier**: `f7460dea15ac162c77faa74d5d72d54ba919e494503e8e21a7773254749249ec`  
+> **Target Identifier**: `39acb8e3e27436455c3ffc8ed5225a66c1ea97b678be3b73fbf22de894148cc8`  
 > **Generated**: <GENERATED_AT>
 > **Engine**: `FIPSDiscovery <ENGINE_VERSION>` (Pure Python Stdlib)  
 > **Files Inspected**: `22` (Python: `6`, Polyglot Source: `3`, Manifests: `4`, Deploy/IaC: `5`, OS Config: `4`; Workspace Total: `28`)  
@@ -19,6 +19,7 @@
 * Static source, manifest, and configuration inspection demonstrates configuration intent only; runtime verification on the deployed host/container is required to confirm FIPS provider self-tests and Operational Environment (OE) alignment.
 * Python files are analyzed via the Python 'ast' module; Go, Java/Kotlin, JS/TS, C/C++, Rust, and C# files are analyzed with comment-stripping lexical detectors that do not resolve cross-file constants or dynamic reflection.
 * Go native Cryptographic Module (fips140=only) maps to Active NIST FIPS 140-3 Certificate #5247 (v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on the deployed host.
+* Upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package; --force-fips and OPENSSL_CONF reflect static intent only.
 
 ---
 

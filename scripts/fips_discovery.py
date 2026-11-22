@@ -2005,6 +2005,21 @@ class FIPSAssessmentEngine:
                 "Java SunPKCS11-NSS-FIPS configuration cannot statically verify that the underlying NSS database "
                 "is initialized in FIPS mode."
             )
+        node_signal_kinds = (
+            SignalKind.NODE_FIPS_ENABLED,
+            SignalKind.NODE_FIPS_MUTABLE_ENABLED,
+            SignalKind.NODE_FIPS_DISABLED,
+            SignalKind.NODE_OPENSSL_CONF,
+        )
+        if (
+            self.ws_scanner.profile_file_counts.get("node", 0) > 0
+            or bool(self.ws_scanner.ecosystems_seen & {"npm", "node", "nodejs", "javascript", "typescript"})
+            or any(s.get("kind") in node_signal_kinds for s in self.ws_scanner.config_signals)
+        ):
+            lims.append(
+                "Upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL "
+                "OS package; --force-fips and OPENSSL_CONF reflect static intent only."
+            )
         if self.staleness_warning:
             lims.append(self.staleness_warning)
         return lims

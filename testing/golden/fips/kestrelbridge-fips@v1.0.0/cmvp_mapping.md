@@ -1,6 +1,6 @@
 # NIST CMVP Cryptographic Module Mapping & Approved-Mode Traceability
 
-> **Target Identifier**: `f7460dea15ac162c77faa74d5d72d54ba919e494503e8e21a7773254749249ec`  
+> **Target Identifier**: `39acb8e3e27436455c3ffc8ed5225a66c1ea97b678be3b73fbf22de894148cc8`  
 > **Generated**: <GENERATED_AT>
 > **CMVP Reference Snapshot**: `v1.1.0` (Retrieved `2026-11-21`)  
 > **Primary Control**: NIST SP 800-53 Rev. 5 `SC-13` (Cryptographic Protection) & `IA-7`  

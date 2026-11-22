@@ -1,7 +1,7 @@
 ==========================================================================
   GRC-xMINI · FIPS 140-3 Static Cryptographic Conformance Assessment
 ==========================================================================
-  Target Workspace : <WS> (f7460dea15ac162c77faa74d5d72d54ba919e494503e8e21a7773254749249ec)
+  Target Workspace : <WS> (39acb8e3e27436455c3ffc8ed5225a66c1ea97b678be3b73fbf22de894148cc8)
   Execution Mode   : DRY-RUN PREVIEW (no deliverables written)
   Evidence Output  : (stdout / preview)
   Files Inspected  : 23 (python=7, polyglot_source=3, manifests=4, deploy_iac=5, os_config=4; workspace_total=24)
@@ -16,6 +16,6 @@
     python   files=7  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=11  mode=gateway/Dockerfile:system-openssl-linked, appliance/rootfs/etc/crypto-policies/config:FIPS (+2)
     go       files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=5  mode=partner-client/cmd/kbclient/main.go:1
     java     files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=6  mode=signer/conf/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider, signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:13
-    node     files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=4  mode=portal/Dockerfile:5, portal/server.js:5
+    node     files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=4  mode=portal/Dockerfile:5, portal/package.json:7
 --------------------------------------------------------------------------
 ==========================================================================

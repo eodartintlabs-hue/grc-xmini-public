@@ -83,7 +83,8 @@
     "limitations": [
       "Static source, manifest, and configuration inspection demonstrates configuration intent only; runtime verification on the deployed host/container is required to confirm FIPS provider self-tests and Operational Environment (OE) alignment.",
       "Python files are analyzed via the Python 'ast' module; Go, Java/Kotlin, JS/TS, C/C++, Rust, and C# files are analyzed with comment-stripping lexical detectors that do not resolve cross-file constants or dynamic reflection.",
-      "Go native Cryptographic Module (fips140=only) maps to Active NIST FIPS 140-3 Certificate #5247 (v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on the deployed host."
+      "Go native Cryptographic Module (fips140=only) maps to Active NIST FIPS 140-3 Certificate #5247 (v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on the deployed host.",
+      "Upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package; --force-fips and OPENSSL_CONF reflect static intent only."
     ],
     "files_inspected": {
       "total": 29,
@@ -149,17 +150,15 @@
         "language": "node",
         "files_inspected": 2,
         "approved_mode_evidence": [
-          "Dockerfile:5",
-          "src/crypto.ts:2",
-          "src/index.js:2"
+          "Dockerfile:5"
         ],
         "cmvp_status_note": "crypto-js 4.2.0 (NOT_VALIDATED)",
         "counts": {
           "FAIL": 3,
           "WARN": 0,
-          "NEEDS_REVIEW": 0,
+          "NEEDS_REVIEW": 2,
           "CANNOT_DETERMINE_STATICALLY": 0,
-          "PASS": 5
+          "PASS": 3
         }
       },
       {
@@ -1093,6 +1092,94 @@
       }
     },
     {
+      "finding_id": "fipsdisc-41e36925ec62e2db",
+      "rule_id": "fips-cfg:node-fips-mutable-enabled",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "NEEDS_REVIEW",
+      "subject": {
+        "kind": "config_setting",
+        "name": "node:fips"
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/crypto.ts",
+        "line_start": 2
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Node.js mutable FIPS mode enabled (--enable-fips or crypto.setFips(true))",
+      "message": "Mutable Node.js FIPS activation detected in 'src/crypto.ts'. Both --enable-fips and runtime crypto.setFips(true/1) allow application or dependency code to disable FIPS mode at runtime via crypto.setFips(false), and upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package.",
+      "determination_detail": "NEEDS_CONTEXT_REVIEW",
+      "severity": "INFO",
+      "remediation": "Start Node.js with --force-fips (via CLI entrypoint or NODE_OPTIONS=--force-fips) against a shared-OpenSSL OS package with an active OpenSSL 3 FIPS provider, and avoid relying on mutable --enable-fips or runtime crypto.setFips(true).",
+      "evidence": {
+        "snippet": "crypto.setFips(true);",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13",
+          "NIST FIPS 140-3"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "src/crypto.ts:2"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-823f736781937bf5",
+      "rule_id": "fips-cfg:node-fips-mutable-enabled",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "NEEDS_REVIEW",
+      "subject": {
+        "kind": "config_setting",
+        "name": "node:fips"
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/index.js",
+        "line_start": 2
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Node.js mutable FIPS mode enabled (--enable-fips or crypto.setFips(true))",
+      "message": "Mutable Node.js FIPS activation detected in 'src/index.js'. Both --enable-fips and runtime crypto.setFips(true/1) allow application or dependency code to disable FIPS mode at runtime via crypto.setFips(false), and upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package.",
+      "determination_detail": "NEEDS_CONTEXT_REVIEW",
+      "severity": "INFO",
+      "remediation": "Start Node.js with --force-fips (via CLI entrypoint or NODE_OPTIONS=--force-fips) against a shared-OpenSSL OS package with an active OpenSSL 3 FIPS provider, and avoid relying on mutable --enable-fips or runtime crypto.setFips(true).",
+      "evidence": {
+        "snippet": "crypto.setFips(true);",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13",
+          "NIST FIPS 140-3"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "src/index.js:2"
+          ]
+        }
+      }
+    },
+    {
       "finding_id": "fipsdisc-b445e2859480754d",
       "rule_id": "fips-cmvp:bc-fips-v2",
       "aoc": {
@@ -1424,8 +1511,8 @@
         "method": "config",
         "confidence": "HIGH"
       },
-      "title": "Node.js FIPS mode flag enabled",
-      "message": "Node.js FIPS configuration detected in 'Dockerfile'.",
+      "title": "Node.js immutable FIPS mode flag enabled (--force-fips)",
+      "message": "Node.js --force-fips enforcement configured in 'Dockerfile'. Runtime caveat: upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package (e.g., RHEL/UBI 9 Node RPM) with an active OpenSSL FIPS provider; verify dynamic linkage and FIPS self-tests at runtime.",
       "determination_detail": "CONFORMANT_INDICATOR",
       "evidence": {
         "snippet": "CMD [\"node\", \"--force-fips\", \"src/index.js\"]"
@@ -2166,44 +2253,6 @@
       }
     },
     {
-      "finding_id": "fipsdisc-bafbade956992d96",
-      "rule_id": "fips-cfg:node-fips-enabled",
-      "aoc": {
-        "id": "AOC-12",
-        "title": "Lack of FIPS Mode"
-      },
-      "controls": [
-        "SC-13"
-      ],
-      "determination": "PASS",
-      "subject": {
-        "kind": "config_setting",
-        "name": "node:fips"
-      },
-      "location": {
-        "kind": "file",
-        "path": "src/crypto.ts",
-        "line_start": 2
-      },
-      "detection": {
-        "method": "config",
-        "confidence": "HIGH"
-      },
-      "title": "Node.js FIPS mode flag enabled",
-      "message": "Node.js FIPS configuration detected in 'src/crypto.ts'.",
-      "determination_detail": "CONFORMANT_INDICATOR",
-      "evidence": {
-        "snippet": "crypto.setFips(true);"
-      },
-      "extensions": {
-        "fips": {
-          "approved_mode_evidence": [
-            "src/crypto.ts:2"
-          ]
-        }
-      }
-    },
-    {
       "finding_id": "fipsdisc-9b73f8db5bf908c9",
       "rule_id": "fips-alg:sha256",
       "aoc": {
@@ -2239,44 +2288,6 @@
           "NIST SP 800-140C",
           "FIPS 180-4 / FIPS 202"
         ]
-      }
-    },
-    {
-      "finding_id": "fipsdisc-7152bff37a22fd31",
-      "rule_id": "fips-cfg:node-fips-enabled",
-      "aoc": {
-        "id": "AOC-12",
-        "title": "Lack of FIPS Mode"
-      },
-      "controls": [
-        "SC-13"
-      ],
-      "determination": "PASS",
-      "subject": {
-        "kind": "config_setting",
-        "name": "node:fips"
-      },
-      "location": {
-        "kind": "file",
-        "path": "src/index.js",
-        "line_start": 2
-      },
-      "detection": {
-        "method": "config",
-        "confidence": "HIGH"
-      },
-      "title": "Node.js FIPS mode flag enabled",
-      "message": "Node.js FIPS configuration detected in 'src/index.js'.",
-      "determination_detail": "CONFORMANT_INDICATOR",
-      "evidence": {
-        "snippet": "crypto.setFips(true);"
-      },
-      "extensions": {
-        "fips": {
-          "approved_mode_evidence": [
-            "src/index.js:2"
-          ]
-        }
       }
     },
     {

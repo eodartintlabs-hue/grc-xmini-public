@@ -12,9 +12,9 @@
     ]
   },
   "target": {
-    "identifier": "f7460dea15ac162c77faa74d5d72d54ba919e494503e8e21a7773254749249ec",
+    "identifier": "39acb8e3e27436455c3ffc8ed5225a66c1ea97b678be3b73fbf22de894148cc8",
     "provenance_file": "bundle_provenance.json",
-    "commit": "02336a308a6636393d9176ebb1db6bf260ecd346",
+    "commit": "b857bc1cbcfeff504f1ec5d9cc1491a4575bce03",
     "checked_out_ref": "v2.0.0"
   },
   "scope": {

@@ -86,6 +86,8 @@ EXPECTED_SYNTHETIC_VERIFICATION_TUPLES: List[Tuple[str, str, str, str, str]] = [
     ("VERIFY-003", "java.security:security.provider.1", "src/CryptoService.java:3", "N/A", "FIPSDiscovery"),
     ("VERIFY-004", "java.security:security.provider.1", "src/KotlinCrypto.kt:3", "N/A", "FIPSDiscovery"),
     ("VERIFY-005", "md5", "src/app.py:13", "N/A", "FIPSDiscovery"),
+    ("VERIFY-006", "node:fips", "src/crypto.ts:2", "N/A", "FIPSDiscovery"),
+    ("VERIFY-007", "node:fips", "src/index.js:2", "N/A", "FIPSDiscovery"),
 ]
 
 

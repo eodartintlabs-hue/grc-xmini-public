@@ -1,6 +1,6 @@
 # Static FIPS 140-3 Cryptographic Conformance Assessment
 
-> **Target Identifier**: `aeb31708c64050a57f204bf5927c0747a5a047514bf216c9cd06938eb37ed525`  
+> **Target Identifier**: `3d8bc1cab975b19bca17fb616140f77cb030eea0d94afd9b3fe9b9769436d3be`  
 > **Generated**: <GENERATED_AT>
 > **Engine**: `FIPSDiscovery <ENGINE_VERSION>` (Pure Python Stdlib)  
 > **Files Inspected**: `23` (Python: `7`, Polyglot Source: `3`, Manifests: `4`, Deploy/IaC: `5`, OS Config: `4`; Workspace Total: `24`)  
@@ -19,6 +19,7 @@
 * Static source, manifest, and configuration inspection demonstrates configuration intent only; runtime verification on the deployed host/container is required to confirm FIPS provider self-tests and Operational Environment (OE) alignment.
 * Python files are analyzed via the Python 'ast' module; Go, Java/Kotlin, JS/TS, C/C++, Rust, and C# files are analyzed with comment-stripping lexical detectors that do not resolve cross-file constants or dynamic reflection.
 * Go native Cryptographic Module (fips140=only) maps to Active NIST FIPS 140-3 Certificate #5247 (v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on the deployed host.
+* Upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package; --force-fips and OPENSSL_CONF reflect static intent only.
 
 ---
 
@@ -39,7 +40,7 @@
 | `python` | `7` | `gateway/Dockerfile:system-openssl-linked`, `appliance/rootfs/etc/crypto-policies/config:FIPS`, `appliance/rootfs/etc/pki/tls/openssl.cnf:fips_activated`, `gateway/Dockerfile:FROM registry.access.redhat.com/ubi9/python-312` | cryptography 42.0.5 -> #4282 (FIPS 140-3 Active) | `0` | `0` | `0` | `0` | `11` |
 | `go` | `1` | `partner-client/cmd/kbclient/main.go:1` | Go Cryptographic Module v1.0.0 -> #5247 (FIPS 140-3 Active; verify compiled GOFIPS140 version & runtime OE). | `0` | `0` | `0` | `0` | `5` |
 | `java` | `1` | `signer/conf/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider`, `signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:13` | bc-fips 2.0.0 -> #4743 (FIPS 140-3 Active) | `0` | `0` | `0` | `0` | `6` |
-| `node` | `1` | `portal/Dockerfile:5`, `portal/server.js:5` | No manifest cryptographic module mapped (source/config inspection only). | `0` | `0` | `0` | `0` | `4` |
+| `node` | `1` | `portal/Dockerfile:5`, `portal/package.json:7` | No manifest cryptographic module mapped (source/config inspection only). | `0` | `0` | `0` | `0` | `4` |
 
 ---
 
@@ -88,8 +89,8 @@
 | `fipsdisc-8930d01712ff3896` | `fips-alg:aes` | `partner-client/cmd/kbclient/main.go:29` | `aes` | Approved symmetric cipher: AES-GCM |
 | `fipsdisc-d8b6a17da48e2a22` | `fips-alg:ecdsa` | `partner-client/cmd/kbclient/main.go:37` | `ecdsa` | Approved elliptic curve / EdDSA parameter: p-384 |
 | `fipsdisc-ed5f6afc76ca3ff4` | `fips-tls:tls1.3` | `partner-client/cmd/kbclient/main.go:41` | `tls1.3` | Approved TLS protocol version configured: TLS1.3 |
-| `fipsdisc-b941ca8935681f92` | `fips-cfg:node-fips-enabled` | `portal/Dockerfile:5` | `node:fips` | Node.js FIPS mode flag enabled |
-| `fipsdisc-daf9a4588a7d4984` | `fips-cfg:node-fips-enabled` | `portal/server.js:5` | `node:fips` | Node.js FIPS mode flag enabled |
+| `fipsdisc-b941ca8935681f92` | `fips-cfg:node-fips-enabled` | `portal/Dockerfile:5` | `node:fips` | Node.js immutable FIPS mode flag enabled (--force-fips) |
+| `fipsdisc-a52af4b5f50663a4` | `fips-cfg:node-fips-enabled` | `portal/package.json:7` | `node:fips` | Node.js immutable FIPS mode flag enabled (--force-fips) |
 | `fipsdisc-1e7e726f0f86699b` | `fips-alg:hmac-sha256` | `portal/server.js:11` | `hmac-sha256` | Approved MAC algorithm: HMAC-SHA256 |
 | `fipsdisc-aeb5ec180093bee7` | `fips-alg:aes` | `portal/server.js:15` | `aes` | Approved symmetric cipher: AES-GCM |
 | `fipsdisc-a9a3187213111ba0` | `fips-cfg:java-security-fips-provider` | `signer/conf/java.security:1` | `java.security:security.provider.1` | Java FIPS cryptographic provider configuration indicator detected (BC-FIPS approved-only coupled) |

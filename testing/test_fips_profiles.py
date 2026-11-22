@@ -1038,18 +1038,18 @@ class TestNodeProfile(BaseProfileTestCase):
         self.assertEqual(len(assets), 0)
 
     def test_approved_mode_signals(self) -> None:
-        """Should-match: crypto.setFips(true/1) emits NODE_FIPS_ENABLED; setFips(false/0) emits NODE_FIPS_DISABLED."""
+        """Should-match: crypto.setFips(true/1) emits NODE_FIPS_MUTABLE_ENABLED; setFips(false/0) emits NODE_FIPS_DISABLED."""
         code_on = "crypto.setFips(true);\ncrypto.setFips(1);\n"
         _, sigs_on = self.scan_content(self.profile, "fips_on.js", code_on)
         self.assertEqual(len(sigs_on), 2)
-        self.assertTrue(all(s["kind"] == SignalKind.NODE_FIPS_ENABLED for s in sigs_on))
+        self.assertTrue(all(s["kind"] == SignalKind.NODE_FIPS_MUTABLE_ENABLED for s in sigs_on))
 
         code_off = "crypto.setFips(false);\ncrypto.setFips(0);\n"
         _, sigs_off = self.scan_content(self.profile, "fips_off.js", code_off)
         self.assertEqual(len(sigs_off), 2)
         self.assertTrue(all(s["kind"] == SignalKind.NODE_FIPS_DISABLED for s in sigs_off))
 
-        code_commented = "// crypto.setFips(true);\n"
+        code_commented = "// crypto.setFips(true);\nconst active = crypto.getFips();\n"
         _, sigs_commented = self.scan_content(self.profile, "commented.js", code_commented)
         self.assertEqual(len(sigs_commented), 0)
 
@@ -2269,8 +2269,8 @@ class TestDeployAndManifestHooks(unittest.TestCase):
         self.assertEqual(ctx_yml.config_signals[0]["line"], 2)
         self.assertEqual(ctx_yml.config_signals[0]["snippet"], "value: GODEBUG=fips140=only # enforce strict")
 
-    def test_node_deploy_file_dockerfile_and_yaml_ignore(self) -> None:
-        """Verifies NodeProfile.scan_deploy_file detects --enable-fips/--force-fips in Dockerfiles only."""
+    def test_node_deploy_file_dockerfile_and_yaml(self) -> None:
+        """Verifies NodeProfile.scan_deploy_file separates --force-fips vs --enable-fips in Dockerfiles and YAML."""
         profile = NodeProfile()
         ctx = ScanContext(Path("/virtual"))
         profile.scan_deploy_file(
@@ -2284,12 +2284,30 @@ class TestDeployAndManifestHooks(unittest.TestCase):
             ],
         )
         self.assertEqual(len(ctx.config_signals), 2)
-        self.assertTrue(all(s["kind"] == SignalKind.NODE_FIPS_ENABLED for s in ctx.config_signals))
+        self.assertEqual(
+            [s["kind"] for s in ctx.config_signals],
+            [SignalKind.NODE_FIPS_ENABLED, SignalKind.NODE_FIPS_MUTABLE_ENABLED],
+        )
         self.assertEqual([s["line"] for s in ctx.config_signals], [1, 2])
 
         ctx_yml = ScanContext(Path("/virtual"))
-        profile.scan_deploy_file(ctx_yml, "yaml", "deploy.yaml", [(1, 'args: ["--force-fips"]')])
-        self.assertEqual(ctx_yml.config_signals, [])
+        profile.scan_deploy_file(
+            ctx_yml,
+            "yaml",
+            "deploy.yaml",
+            [
+                (1, 'args: ["--force-fips"]'),
+                (2, 'NODE_OPTIONS: "--enable-fips" # mutable flag'),
+                (3, '# args: ["--force-fips"]'),
+            ],
+        )
+        self.assertEqual(
+            [(s["kind"], s["line"]) for s in ctx_yml.config_signals],
+            [
+                (SignalKind.NODE_FIPS_ENABLED, 1),
+                (SignalKind.NODE_FIPS_MUTABLE_ENABLED, 2),
+            ],
+        )
 
     def test_rust_manifest_hook_cargo_toml_and_no_manifest_double_count(self) -> None:
         """
@@ -3448,6 +3466,230 @@ class TestJavaProfileB52Strictness(unittest.TestCase):
             self.assertFalse(
                 any("SunPKCS11-NSS-FIPS" in lim for lim in env_bc["scope"]["limitations"])
             )
+
+
+# ==============================================================================
+# 16. NODE.JS PROFILE B5.3 STRICTNESS: --force-fips VS --enable-fips & OPENSSL_CONF
+# ==============================================================================
+
+class TestNodeProfileB53Strictness(unittest.TestCase):
+    """Validates Phase B Step B5.3 Node.js strictness (False-PASS #3, package.json, NODE_OPTIONS, OPENSSL_CONF)."""
+
+    def test_mutable_enable_fips_and_set_fips_true_downgraded_to_needs_review(self) -> None:
+        """Must-Fix False-PASS #3: --enable-fips and crypto.setFips(true/1) emit NEEDS_REVIEW, never PASS."""
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "ws_mutable"
+            ws.mkdir()
+            (ws / "Dockerfile").write_text(
+                'FROM node:20-bookworm-slim\n'
+                'ENV NODE_OPTIONS="--enable-fips"\n'
+                'CMD ["node", "--enable-fips", "server.js"]\n',
+                encoding="utf-8",
+            )
+            (ws / "k8s.yaml").write_text(
+                "env:\n"
+                "  - name: NODE_OPTIONS\n"
+                '    value: "--enable-fips"\n'
+                "# value: --force-fips\n",
+                encoding="utf-8",
+            )
+            (ws / "server.js").write_text(
+                "const crypto = require('crypto');\n"
+                "crypto.setFips(true);\n"
+                "crypto.setFips(1);\n",
+                encoding="utf-8",
+            )
+            eng = fips_discovery.FIPSAssessmentEngine(workspace_root=ws)
+            env = eng.run()
+            self.assertEqual(grc_common.validate_finding_envelope(env), [])
+
+            mutable = [f for f in env["findings"] if f["rule_id"] == "fips-cfg:node-fips-mutable-enabled"]
+            self.assertEqual(len(mutable), 5)
+            self.assertTrue(all(f["determination"] == "NEEDS_REVIEW" for f in mutable))
+            self.assertTrue(all(f["determination_detail"] == "NEEDS_CONTEXT_REVIEW" for f in mutable))
+            self.assertFalse(any(f["rule_id"] == "fips-cfg:node-fips-enabled" for f in env["findings"]))
+            self.assertNotIn("node_fips_enabled", eng.mode_flags)
+
+            # crypto.setFips(false/0) still emits HIGH FAIL
+            ws_off = Path(tmp) / "ws_off"
+            ws_off.mkdir()
+            (ws_off / "off.js").write_text("const crypto = require('crypto');\ncrypto.setFips(false);\n", encoding="utf-8")
+            env_off = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_off).run()
+            fails = [f for f in env_off["findings"] if f["rule_id"] == "fips-cfg:node-fips-disabled"]
+            self.assertEqual(len(fails), 1)
+            self.assertEqual(fails[0]["determination"], "FAIL")
+            self.assertEqual(fails[0]["severity"], "HIGH")
+
+    def test_force_fips_passes_with_shared_openssl_caveat_and_scope_limitation(self) -> None:
+        """--force-fips emits PASS with static OpenSSL linkage caveat in message and scope.limitations."""
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "ws_force"
+            ws.mkdir()
+            (ws / "Dockerfile").write_text(
+                "FROM registry.access.redhat.com/ubi9/nodejs-20\n"
+                'ENV NODE_OPTIONS="--force-fips"\n'
+                'CMD ["node", "--force-fips", "--enable-fips", "server.js"]\n',
+                encoding="utf-8",
+            )
+            (ws / "deploy.yaml").write_text(
+                "spec:\n"
+                "  containers:\n"
+                "    - name: api\n"
+                '      args: ["--force-fips", "server.js"]\n',
+                encoding="utf-8",
+            )
+            (ws / "server.js").write_text(
+                "const crypto = require('crypto');\n"
+                "const ok = crypto.getFips();\n"
+                "crypto.createHash('sha256').update('data').digest('hex');\n",
+                encoding="utf-8",
+            )
+            eng = fips_discovery.FIPSAssessmentEngine(workspace_root=ws)
+            env = eng.run()
+            self.assertEqual(grc_common.validate_finding_envelope(env), [])
+
+            # Line 3 with both --force-fips and --enable-fips must only emit PASS (no duplicate NEEDS_REVIEW)
+            self.assertFalse(any(f["rule_id"] == "fips-cfg:node-fips-mutable-enabled" for f in env["findings"]))
+            forced = [f for f in env["findings"] if f["rule_id"] == "fips-cfg:node-fips-enabled"]
+            self.assertEqual(len(forced), 3)
+            self.assertTrue(all(f["determination"] == "PASS" for f in forced))
+            self.assertTrue(all("shared-OpenSSL" in f["message"] for f in forced))
+            self.assertIn("node_fips_enabled", eng.mode_flags)
+            self.assertTrue(
+                any(
+                    "Upstream Node.js statically links a non-FIPS OpenSSL build" in lim
+                    for lim in env["scope"]["limitations"]
+                )
+            )
+
+            # Non-Node workspace must NOT receive the Node.js static OpenSSL limitation
+            ws_py = Path(tmp) / "ws_py"
+            ws_py.mkdir()
+            (ws_py / "app.py").write_text("import hashlib\nhashlib.sha256(b'ok')\n", encoding="utf-8")
+            env_py = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_py).run()
+            self.assertFalse(
+                any("Upstream Node.js statically links" in lim for lim in env_py["scope"]["limitations"])
+            )
+
+    def test_package_json_scripts_force_vs_enable_fips_and_malformed_safety(self) -> None:
+        """package.json scripts accurately detect --force-fips (PASS) vs --enable-fips (NEEDS_REVIEW) & handle malformed JSON."""
+        self.assertEqual(NodeProfile.manifest_names, ("package.json",))
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "ws_pkg"
+            ws.mkdir()
+            (ws / "package.json").write_text(
+                '{\n'
+                '  "name": "node-fips-demo",\n'
+                '  "description": "mentions --force-fips in docs only",\n'
+                '  "scripts": {\n'
+                '    "start": "node --force-fips server.js",\n'
+                '    "dev": "NODE_OPTIONS=--enable-fips node dev.js",\n'
+                '    "both": "node --force-fips --enable-fips worker.js",\n'
+                '    "lint": "eslint ."\n'
+                '  }\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            eng = fips_discovery.FIPSAssessmentEngine(workspace_root=ws)
+            env = eng.run()
+            self.assertEqual(grc_common.validate_finding_envelope(env), [])
+            # package.json must only be counted once as a manifest
+            self.assertEqual(eng.ws_scanner.surface_counts["manifests"], 1)
+
+            pkg_passes = [
+                f for f in env["findings"]
+                if f["location"]["path"] == "package.json" and f["rule_id"] == "fips-cfg:node-fips-enabled"
+            ]
+            pkg_reviews = [
+                f for f in env["findings"]
+                if f["location"]["path"] == "package.json" and f["rule_id"] == "fips-cfg:node-fips-mutable-enabled"
+            ]
+            self.assertEqual(sorted(f["location"]["line_start"] for f in pkg_passes), [5, 7])
+            self.assertEqual([f["location"]["line_start"] for f in pkg_reviews], [6])
+            self.assertTrue(all(f["determination"] == "PASS" for f in pkg_passes))
+            self.assertEqual(pkg_reviews[0]["determination"], "NEEDS_REVIEW")
+
+            # Malformed package.json must be ignored safely without crashing
+            ws_bad = Path(tmp) / "ws_bad_json"
+            ws_bad.mkdir()
+            (ws_bad / "package.json").write_text('{"scripts": {"start": "node --force-fips"', encoding="utf-8")
+            env_bad = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_bad).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_bad), [])
+            self.assertFalse(any(f["location"]["path"] == "package.json" for f in env_bad["findings"]))
+
+    def test_openssl_conf_correlation_active_disabled_and_unverified(self) -> None:
+        """OPENSSL_CONF correlates order-independently with active (PASS), disabled (FAIL), or absent (NEEDS_REVIEW) openssl.cnf."""
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. Active openssl.cnf ([fips_sect] activate = 1) + Dockerfile & YAML OPENSSL_CONF -> PASS
+            ws_ok = Path(tmp) / "ws_oc_ok"
+            (ws_ok / "etc" / "ssl").mkdir(parents=True)
+            (ws_ok / "Dockerfile").write_text(
+                'FROM registry.access.redhat.com/ubi9/nodejs-20\n'
+                'ENV OPENSSL_CONF="/etc/ssl/openssl.cnf"\n',
+                encoding="utf-8",
+            )
+            (ws_ok / "k8s.yaml").write_text(
+                "env:\n"
+                "  - name: OPENSSL_CONF\n"
+                '    value: "/etc/ssl/openssl.cnf"\n',
+                encoding="utf-8",
+            )
+            (ws_ok / "etc" / "ssl" / "openssl.cnf").write_text(
+                "openssl_conf = openssl_init\n"
+                "[openssl_init]\nproviders = provider_sect\n"
+                "[provider_sect]\nfips = fips_sect\n"
+                "[fips_sect]\nactivate = 1\n",
+                encoding="utf-8",
+            )
+            env_ok = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_ok).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_ok), [])
+            oc_ok = [f for f in env_ok["findings"] if f["rule_id"] == "fips-cfg:node-openssl-conf-fips"]
+            self.assertEqual(len(oc_ok), 2)
+            self.assertTrue(all(f["determination"] == "PASS" for f in oc_ok))
+            self.assertTrue(all("shared-OpenSSL" in f["message"] for f in oc_ok))
+
+            # 2. Disabled openssl.cnf (missing fips activation) + OPENSSL_CONF -> HIGH FAIL
+            ws_bad = Path(tmp) / "ws_oc_bad"
+            (ws_bad / "conf").mkdir(parents=True)
+            (ws_bad / "Dockerfile").write_text(
+                "FROM node:20\n"
+                "ENV OPENSSL_CONF /app/conf/openssl.cnf\n",
+                encoding="utf-8",
+            )
+            (ws_bad / "conf" / "openssl.cnf").write_text(
+                "openssl_conf = openssl_init\n"
+                "[openssl_init]\nproviders = provider_sect\n"
+                "[provider_sect]\ndefault = default_sect\n",
+                encoding="utf-8",
+            )
+            env_bad = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_bad).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_bad), [])
+            oc_bad = [f for f in env_bad["findings"] if f["rule_id"] == "fips-cfg:node-openssl-conf-non-fips"]
+            self.assertEqual(len(oc_bad), 1)
+            self.assertEqual(oc_bad[0]["determination"], "FAIL")
+            self.assertEqual(oc_bad[0]["severity"], "HIGH")
+            self.assertEqual(oc_bad[0]["aoc"]["id"], "AOC-12")
+            self.assertEqual(oc_bad[0]["controls"], ["SC-13"])
+
+            # 3. Absent openssl.cnf (and sibling-service isolation) + OPENSSL_CONF -> NEEDS_REVIEW
+            ws_unv = Path(tmp) / "ws_oc_unv"
+            (ws_unv / "svc-a").mkdir(parents=True)
+            (ws_unv / "svc-b" / "conf").mkdir(parents=True)
+            (ws_unv / "svc-a" / "deploy.yaml").write_text(
+                "OPENSSL_CONF: /etc/pki/tls/openssl.cnf\n",
+                encoding="utf-8",
+            )
+            # Active openssl.cnf in sibling svc-b must NOT satisfy svc-a
+            (ws_unv / "svc-b" / "conf" / "openssl.cnf").write_text(
+                "openssl_conf = openssl_init\n[fips_sect]\nactivate = 1\n",
+                encoding="utf-8",
+            )
+            env_unv = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_unv).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_unv), [])
+            oc_unv = [f for f in env_unv["findings"] if f["rule_id"] == "fips-cfg:node-openssl-conf-unverified"]
+            self.assertEqual(len(oc_unv), 1)
+            self.assertEqual(oc_unv[0]["determination"], "NEEDS_REVIEW")
+            self.assertEqual(oc_unv[0]["determination_detail"], "NEEDS_CONTEXT_REVIEW")
 
 
 # ==============================================================================

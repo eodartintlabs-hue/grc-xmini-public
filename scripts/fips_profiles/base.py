@@ -214,7 +214,9 @@ class SignalKind:
 
     # Node.js / JS / TS signals
     NODE_FIPS_ENABLED: str = "node_fips_enabled"
+    NODE_FIPS_MUTABLE_ENABLED: str = "node_fips_mutable_enabled"
     NODE_FIPS_DISABLED: str = "node_fips_disabled"
+    NODE_OPENSSL_CONF: str = "node_openssl_conf"
 
     # Rust signals
     RUST_FIPS_FEATURE: str = "rust_fips_feature"

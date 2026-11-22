@@ -42,9 +42,9 @@
     ]
   },
   "target": {
-    "identifier": "f7460dea15ac162c77faa74d5d72d54ba919e494503e8e21a7773254749249ec",
+    "identifier": "39acb8e3e27436455c3ffc8ed5225a66c1ea97b678be3b73fbf22de894148cc8",
     "provenance_file": "bundle_provenance.json",
-    "commit": "02336a308a6636393d9176ebb1db6bf260ecd346",
+    "commit": "b857bc1cbcfeff504f1ec5d9cc1491a4575bce03",
     "checked_out_ref": "v2.0.0"
   },
   "scope": {
@@ -78,7 +78,8 @@
     "limitations": [
       "Static source, manifest, and configuration inspection demonstrates configuration intent only; runtime verification on the deployed host/container is required to confirm FIPS provider self-tests and Operational Environment (OE) alignment.",
       "Python files are analyzed via the Python 'ast' module; Go, Java/Kotlin, JS/TS, C/C++, Rust, and C# files are analyzed with comment-stripping lexical detectors that do not resolve cross-file constants or dynamic reflection.",
-      "Go native Cryptographic Module (fips140=only) maps to Active NIST FIPS 140-3 Certificate #5247 (v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on the deployed host."
+      "Go native Cryptographic Module (fips140=only) maps to Active NIST FIPS 140-3 Certificate #5247 (v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on the deployed host.",
+      "Upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package; --force-fips and OPENSSL_CONF reflect static intent only."
     ],
     "files_inspected": {
       "total": 23,
@@ -144,7 +145,7 @@
         "files_inspected": 1,
         "approved_mode_evidence": [
           "portal/Dockerfile:5",
-          "portal/server.js:5"
+          "portal/package.json:7"
         ],
         "cmvp_status_note": "No manifest cryptographic module mapped (source/config inspection only).",
         "counts": {
@@ -1003,11 +1004,11 @@
         "method": "config",
         "confidence": "HIGH"
       },
-      "title": "Node.js FIPS mode flag enabled",
-      "message": "Node.js FIPS configuration detected in 'portal/Dockerfile'.",
+      "title": "Node.js immutable FIPS mode flag enabled (--force-fips)",
+      "message": "Node.js --force-fips enforcement configured in 'portal/Dockerfile'. Runtime caveat: upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package (e.g., RHEL/UBI 9 Node RPM) with an active OpenSSL FIPS provider; verify dynamic linkage and FIPS self-tests at runtime.",
       "determination_detail": "CONFORMANT_INDICATOR",
       "evidence": {
-        "snippet": "CMD [\"node\", \"--enable-fips\", \"server.js\"]"
+        "snippet": "CMD [\"node\", \"--force-fips\", \"server.js\"]"
       },
       "extensions": {
         "fips": {
@@ -1018,7 +1019,7 @@
       }
     },
     {
-      "finding_id": "fipsdisc-daf9a4588a7d4984",
+      "finding_id": "fipsdisc-a52af4b5f50663a4",
       "rule_id": "fips-cfg:node-fips-enabled",
       "aoc": {
         "id": "AOC-12",
@@ -1034,23 +1035,23 @@
       },
       "location": {
         "kind": "file",
-        "path": "portal/server.js",
-        "line_start": 5
+        "path": "portal/package.json",
+        "line_start": 7
       },
       "detection": {
         "method": "config",
         "confidence": "HIGH"
       },
-      "title": "Node.js FIPS mode flag enabled",
-      "message": "Node.js FIPS configuration detected in 'portal/server.js'.",
+      "title": "Node.js immutable FIPS mode flag enabled (--force-fips)",
+      "message": "Node.js --force-fips enforcement configured in 'portal/package.json'. Runtime caveat: upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package (e.g., RHEL/UBI 9 Node RPM) with an active OpenSSL FIPS provider; verify dynamic linkage and FIPS self-tests at runtime.",
       "determination_detail": "CONFORMANT_INDICATOR",
       "evidence": {
-        "snippet": "crypto.setFips(1);"
+        "snippet": "\"start\": \"node --force-fips server.js\""
       },
       "extensions": {
         "fips": {
           "approved_mode_evidence": [
-            "portal/server.js:5"
+            "portal/package.json:7"
           ]
         }
       }

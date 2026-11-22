@@ -186,6 +186,23 @@
               }
             },
             {
+              "id": "fips-cfg:node-fips-mutable-enabled",
+              "shortDescription": {
+                "text": "Node.js mutable FIPS mode enabled (--enable-fips or crypto.setFips(true))"
+              },
+              "help": {
+                "text": "Start Node.js with --force-fips (via CLI entrypoint or NODE_OPTIONS=--force-fips) against a shared-OpenSSL OS package with an active OpenSSL 3 FIPS provider, and avoid relying on mutable --enable-fips or runtime crypto.setFips(true)."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
               "id": "fips-cmvp:bc-fips-v2",
               "shortDescription": {
                 "text": "Capable cryptographic dependency lacks static approved-mode evidence: bc-fips (2.0.0)"
@@ -867,6 +884,68 @@
               "SC-13"
             ],
             "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:node-fips-mutable-enabled",
+          "level": "note",
+          "message": {
+            "text": "[NEEDS_REVIEW] Mutable Node.js FIPS activation detected in 'src/crypto.ts'. Both --enable-fips and runtime crypto.setFips(true/1) allow application or dependency code to disable FIPS mode at runtime via crypto.setFips(false), and upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/crypto.ts"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-41e36925ec62e2db"
+          },
+          "properties": {
+            "determination": "NEEDS_REVIEW",
+            "determination_detail": "NEEDS_CONTEXT_REVIEW",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:node-fips-mutable-enabled",
+          "level": "note",
+          "message": {
+            "text": "[NEEDS_REVIEW] Mutable Node.js FIPS activation detected in 'src/index.js'. Both --enable-fips and runtime crypto.setFips(true/1) allow application or dependency code to disable FIPS mode at runtime via crypto.setFips(false), and upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/index.js"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-823f736781937bf5"
+          },
+          "properties": {
+            "determination": "NEEDS_REVIEW",
+            "determination_detail": "NEEDS_CONTEXT_REVIEW",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-12",
             "confidence": "HIGH"
           }
         },

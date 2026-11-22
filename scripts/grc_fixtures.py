@@ -187,7 +187,8 @@ def populate_fips_positive_fixture(workspace: Path) -> None:
     )
     (workspace / "Dockerfile").write_text(
         "FROM cgr.dev/chainguard/python:latest-fips\n"
-        "ENV GOLANG_FIPS=1\n",
+        "ENV GOLANG_FIPS=1\n"
+        "ENV NODE_OPTIONS=--force-fips\n",
         encoding="utf-8",
     )
     (workspace / "Cargo.toml").write_text(
@@ -249,7 +250,7 @@ def populate_fips_positive_fixture(workspace: Path) -> None:
     )
     (workspace / "src" / "approved.js").write_text(
         "const crypto = require('crypto');\n"
-        "crypto.setFips(1);\n"
+        "// Launched with immutable NODE_OPTIONS=--force-fips (verified via crypto.getFips())\n"
         "const digest = crypto.createHash('sha256').update('data').digest('hex');\n"
         "const mac = crypto.createHmac('sha256', Buffer.alloc(32)).update(digest).digest('hex');\n",
         encoding="utf-8",

@@ -8,15 +8,15 @@
 --------------------------------------------------------------------------
   FAIL Findings                  : 15
   WARN Findings                  : 0
-  Indeterminate / Needs Review   : 7
-  Conformance Indicators (PASS)  : 36
+  Indeterminate / Needs Review   : 9
+  Conformance Indicators (PASS)  : 34
   CBOM Cryptographic Assets      : 37
 --------------------------------------------------------------------------
   Languages Assessed:
     python   files=3  FAIL=2  WARN=0  REVIEW=1  CANT_DET=0  PASS=7  mode=Dockerfile:system-openssl-linked, etc/crypto-policies/config:FIPS (+4)
     go       files=1  FAIL=2  WARN=0  REVIEW=0  CANT_DET=0  PASS=4  mode=Containerfile:2, Dockerfile:4 (+1)
     java     files=2  FAIL=2  WARN=0  REVIEW=5  CANT_DET=1  PASS=2  mode=none
-    node     files=2  FAIL=3  WARN=0  REVIEW=0  CANT_DET=0  PASS=5  mode=Dockerfile:5, src/crypto.ts:2 (+1)
+    node     files=2  FAIL=3  WARN=0  REVIEW=2  CANT_DET=0  PASS=3  mode=Dockerfile:5
     native   files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=4  mode=etc/default/grub:fips=1, etc/crypto-policies/config:FIPS (+3)
     rust     files=1  FAIL=1  WARN=0  REVIEW=0  CANT_DET=0  PASS=4  mode=Cargo.toml:aws-lc-rs[fips], Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal (+1)
     dotnet   files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=4  mode=deploy/web.config:3
@@ -63,6 +63,10 @@
       Java BouncyCastleFipsProvider detected without static approved-only mode evidence
   [NEEDS_REVIEW]                 fips-alg:md5:context @ src/app.py:13
       Non-approved hash in non-security context requires review: MD5
+  [NEEDS_REVIEW]                 fips-cfg:node-fips-mutable-enabled @ src/crypto.ts:2
+      Node.js mutable FIPS mode enabled (--enable-fips or crypto.setFips(true))
+  [NEEDS_REVIEW]                 fips-cfg:node-fips-mutable-enabled @ src/index.js:2
+      Node.js mutable FIPS mode enabled (--enable-fips or crypto.setFips(true))
   [CANNOT_DETERMINE_STATICALLY]  fips-cmvp:bc-fips-v2 @ pom.xml
       Capable cryptographic dependency lacks static approved-mode evidence: bc-fips (2.0.0)
 ==========================================================================
