@@ -40,6 +40,7 @@ except ImportError:
 
 try:
     from grc_common import (
+        ECOSYSTEM_ALIASES,
         SEVERITY_RANK,
         get_catalog_descriptor,
         make_finding_id,
@@ -52,6 +53,7 @@ try:
 except ImportError:
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from grc_common import (
+        ECOSYSTEM_ALIASES,
         SEVERITY_RANK,
         get_catalog_descriptor,
         make_finding_id,
@@ -407,7 +409,23 @@ def load_crypto_catalog(catalog_path: Optional[Path] = None) -> Dict[str, Any]:
     return copy.deepcopy(EMBEDDED_CRYPTO_CATALOG)
 
 
-DEFAULT_CRYPTO_CATALOG: Dict[str, Any] = load_crypto_catalog()
+_DEFAULT_CRYPTO_CATALOG_CACHE: Optional[Dict[str, Any]] = None
+
+
+def get_default_crypto_catalog() -> Dict[str, Any]:
+    """Lazily loads and caches the default cryptographic policy catalog on first access."""
+    global _DEFAULT_CRYPTO_CATALOG_CACHE
+    if _DEFAULT_CRYPTO_CATALOG_CACHE is None:
+        _DEFAULT_CRYPTO_CATALOG_CACHE = load_crypto_catalog()
+    return _DEFAULT_CRYPTO_CATALOG_CACHE
+
+
+def __getattr__(name: str) -> Any:
+    if name == "DEFAULT_CRYPTO_CATALOG":
+        cat = get_default_crypto_catalog()
+        globals()["DEFAULT_CRYPTO_CATALOG"] = cat
+        return cat
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 # ==============================================================================
@@ -527,7 +545,7 @@ class DependencyExtractor:
                 f_path = r_path / f
                 rel_path = str(f_path.relative_to(ws_resolved)).replace("\\", "/")
 
-                parser_fn = DependencyExtractor._resolve_parser(f)
+                parser_fn = DependencyExtractor.resolve_parser(f)
                 if parser_fn is not None:
                     parsed = parser_fn(f_path, rel_path)
                     if f in _LOCKFILE_BASENAMES:
@@ -565,7 +583,8 @@ class DependencyExtractor:
         return final_items
 
     @staticmethod
-    def _resolve_parser(filename: str) -> Optional[Callable[[Path, str], List[Tuple[str, str, str, str]]]]:
+    def resolve_parser(filename: str) -> Optional[Callable[[Path, str], List[Tuple[str, str, str, str]]]]:
+        """Resolves the manifest or lockfile parser callable for `filename`, or None if unsupported."""
         exact = DependencyExtractor.PARSERS.get(filename)
         if exact is not None:
             return exact
@@ -575,6 +594,9 @@ class DependencyExtractor:
         if f_lc.endswith(".csproj"):
             return DependencyExtractor._parse_csproj
         return None
+
+    # Backward-compatible private alias retained for external callers.
+    _resolve_parser = resolve_parser
 
     @staticmethod
     def extract_cargo_features(workspace_root: Path) -> Dict[str, Set[str]]:
@@ -1089,30 +1111,7 @@ DependencyExtractor.PARSERS = {
 class CryptoScanner:
     """Evaluates extracted dependencies against cryptographic policy catalog."""
 
-    _ECOSYSTEM_ALIASES: Dict[str, Set[str]] = {
-        "python": {"python", "pypi"},
-        "pypi": {"python", "pypi"},
-        "java": {"java", "maven", "gradle"},
-        "maven": {"java", "maven", "gradle"},
-        "gradle": {"java", "maven", "gradle"},
-        "javascript": {"javascript", "typescript", "npm", "yarn"},
-        "typescript": {"javascript", "typescript", "npm", "yarn"},
-        "npm": {"javascript", "typescript", "npm", "yarn"},
-        "yarn": {"javascript", "typescript", "npm", "yarn"},
-        "go": {"go", "golang"},
-        "golang": {"go", "golang"},
-        "system": {"system", "c_cpp", "deb", "rpm", "alpine"},
-        "c_cpp": {"system", "c_cpp", "deb", "rpm", "alpine"},
-        "deb": {"system", "c_cpp", "deb", "rpm", "alpine"},
-        "rpm": {"system", "c_cpp", "deb", "rpm", "alpine"},
-        "alpine": {"system", "c_cpp", "deb", "rpm", "alpine"},
-        "rust": {"rust", "cargo", "crates"},
-        "cargo": {"rust", "cargo", "crates"},
-        "crates": {"rust", "cargo", "crates"},
-        "nuget": {"nuget", "dotnet", "csharp"},
-        "dotnet": {"nuget", "dotnet", "csharp"},
-        "csharp": {"nuget", "dotnet", "csharp"},
-    }
+    _ECOSYSTEM_ALIASES: Dict[str, Set[str]] = ECOSYSTEM_ALIASES
 
     def __init__(self, catalog: Dict[str, Any]):
         self.catalog = catalog

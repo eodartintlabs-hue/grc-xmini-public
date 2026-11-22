@@ -50,6 +50,7 @@ try:
     )
     from grc_common import (
         CMVP_CATALOG_PATH,
+        ECOSYSTEM_ALIASES,
         FIPS_ALGORITHM_POLICY_PATH,
         REPO_ROOT,
         RULES_DIR,
@@ -84,6 +85,7 @@ except ImportError:
     )
     from grc_common import (
         CMVP_CATALOG_PATH,
+        ECOSYSTEM_ALIASES,
         FIPS_ALGORITHM_POLICY_PATH,
         REPO_ROOT,
         RULES_DIR,
@@ -246,7 +248,7 @@ class WorkspaceCryptoScanner:
         flc = fname.lower()
         rel_lc = rel.lower()
         is_manifest = (
-            DependencyExtractor._resolve_parser(fname) is not None
+            DependencyExtractor.resolve_parser(fname) is not None
             or fname.startswith("libcrypto.")
             or fname.startswith("libssl.")
             or fname == "openssl"
@@ -1797,7 +1799,7 @@ class FIPSAssessmentEngine:
         mappings: List[Dict[str, Any]],
     ) -> Optional[Dict[str, Any]]:
         eco_lc = ecosystem.lower()
-        eco_group = CryptoScanner._ECOSYSTEM_ALIASES.get(eco_lc, {eco_lc})
+        eco_group = ECOSYSTEM_ALIASES.get(eco_lc, {eco_lc})
         for m in mappings:
             m_ecos = {str(x).lower() for x in m.get("ecosystems", [])}
             if m_ecos and not (eco_group & m_ecos):

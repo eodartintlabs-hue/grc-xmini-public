@@ -27,7 +27,7 @@ import re
 import shutil
 import stat
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
@@ -48,17 +48,36 @@ _FALLBACK_SEVERITY_POLICY: Dict[str, Tuple[str, int]] = {
 }
 
 # Unified FedRAMP Continuous Monitoring (ConMon) SLA Policy (in calendar days)
-SLA_DAYS_POLICY: Dict[str, int] = {
+_FALLBACK_SLA_DAYS_POLICY: Dict[str, int] = {
     "CRITICAL": 30,
+    "CRIT": 30,
+    "VERY HIGH": 30,
     "CAT I": 30,
+    "CAT 1": 30,
+    "CAT-I": 30,
     "HIGH": 30,
+    "ERROR": 30,
+    "IMPORTANT": 30,
     "CAT II": 30,
+    "CAT 2": 30,
+    "CAT-II": 30,
     "MEDIUM": 90,
     "MODERATE": 90,
+    "MOD": 90,
+    "MED": 90,
+    "WARNING": 90,
+    "WARN": 90,
+    "UNVERIFIED": 90,
     "CAT III": 90,
+    "CAT 3": 90,
+    "CAT-III": 90,
     "LOW": 180,
+    "MINOR": 180,
+    "NEGLIGIBLE": 180,
     "INFORMATIONAL": 180,
     "INFO": 180,
+    "NONE": 180,
+    "UNKNOWN": 180,
 }
 
 # Numeric rank for sorting severities from highest risk (0) to lowest (5)
@@ -77,6 +96,35 @@ SEVERITY_RANK: Dict[str, int] = {
     "UNKNOWN": 5,
 }
 
+# Canonical ecosystem alias groups shared across CryptoScan, FIPSDiscovery, and profile packs
+ECOSYSTEM_ALIASES: Dict[str, Set[str]] = {
+    "python": {"python", "pypi"},
+    "pypi": {"python", "pypi"},
+    "java": {"java", "maven", "gradle"},
+    "maven": {"java", "maven", "gradle"},
+    "gradle": {"java", "maven", "gradle"},
+    "javascript": {"javascript", "typescript", "npm", "yarn"},
+    "typescript": {"javascript", "typescript", "npm", "yarn"},
+    "npm": {"javascript", "typescript", "npm", "yarn"},
+    "yarn": {"javascript", "typescript", "npm", "yarn"},
+    "go": {"go", "golang"},
+    "golang": {"go", "golang"},
+    "system": {"system", "c_cpp", "deb", "rpm", "alpine"},
+    "c_cpp": {"system", "c_cpp", "deb", "rpm", "alpine"},
+    "deb": {"system", "c_cpp", "deb", "rpm", "alpine"},
+    "rpm": {"system", "c_cpp", "deb", "rpm", "alpine"},
+    "alpine": {"system", "c_cpp", "deb", "rpm", "alpine"},
+    "rust": {"rust", "cargo", "crates"},
+    "cargo": {"rust", "cargo", "crates"},
+    "crates": {"rust", "cargo", "crates"},
+    "nuget": {"nuget", "dotnet", "csharp"},
+    "dotnet": {"nuget", "dotnet", "csharp"},
+    "csharp": {"nuget", "dotnet", "csharp"},
+}
+
+_SEVERITY_POLICY_CACHE: Optional[Dict[str, Tuple[str, int]]] = None
+_SLA_DAYS_POLICY_CACHE: Optional[Dict[str, int]] = None
+
 
 def load_severity_policy(path: Optional[Path] = None) -> Dict[str, Tuple[str, int]]:
     """
@@ -84,6 +132,7 @@ def load_severity_policy(path: Optional[Path] = None) -> Dict[str, Tuple[str, in
     `rules/severity_policy.json` (with safe fallback to built-in policy).
     """
     target = Path(path) if path else SEVERITY_POLICY_PATH
+    sla_map = globals().get("SLA_DAYS_POLICY")
     if target.is_file():
         try:
             data = json.loads(target.read_text(encoding="utf-8"))
@@ -94,15 +143,33 @@ def load_severity_policy(path: Optional[Path] = None) -> Dict[str, Tuple[str, in
                     cat = str(v.get("cat_level", "CAT II"))
                     sla = int(v.get("sla_days", 90))
                     policy[k.upper()] = (cat, sla)
-                    for alias in v.get("aliases", []):
-                        SLA_DAYS_POLICY[str(alias).upper()] = sla
+                    if isinstance(sla_map, dict):
+                        for alias in v.get("aliases", []):
+                            sla_map[str(alias).upper()] = sla
                 return policy
         except Exception:
             pass
     return dict(_FALLBACK_SEVERITY_POLICY)
 
 
-SEVERITY_POLICY: Dict[str, Tuple[str, int]] = load_severity_policy()
+def _ensure_severity_policy_loaded() -> Tuple[Dict[str, Tuple[str, int]], Dict[str, int]]:
+    """Lazily loads and caches `SEVERITY_POLICY` and `SLA_DAYS_POLICY` on first access."""
+    global _SEVERITY_POLICY_CACHE, _SLA_DAYS_POLICY_CACHE
+    if _SEVERITY_POLICY_CACHE is None or _SLA_DAYS_POLICY_CACHE is None:
+        sla_map: Dict[str, int] = dict(_FALLBACK_SLA_DAYS_POLICY)
+        globals()["SLA_DAYS_POLICY"] = sla_map
+        pol = load_severity_policy()
+        _SEVERITY_POLICY_CACHE = pol
+        _SLA_DAYS_POLICY_CACHE = sla_map
+        globals()["SEVERITY_POLICY"] = pol
+    return _SEVERITY_POLICY_CACHE, _SLA_DAYS_POLICY_CACHE
+
+
+def __getattr__(name: str) -> Any:
+    if name in ("SEVERITY_POLICY", "SLA_DAYS_POLICY"):
+        pol, sla = _ensure_severity_policy_loaded()
+        return pol if name == "SEVERITY_POLICY" else sla
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 def normalize_severity(raw_severity: Optional[str], default: str = "MEDIUM") -> str:
@@ -131,7 +198,8 @@ def get_severity_policy(raw_severity: Optional[str]) -> Tuple[str, str, int]:
     Returns `(canonical_severity, cat_level, sla_days)` for any raw severity label.
     """
     canon = normalize_severity(raw_severity)
-    cat_level, sla_days = SEVERITY_POLICY.get(canon, ("CAT II", 90))
+    pol, _ = _ensure_severity_policy_loaded()
+    cat_level, sla_days = pol.get(canon, ("CAT II", 90))
     return canon, cat_level, sla_days
 
 
