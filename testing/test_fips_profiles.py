@@ -2489,11 +2489,15 @@ class TestSignalOwnershipAndEvaluationAPI(unittest.TestCase):
 
     def test_ast_all_emitted_config_signals_have_single_valid_owner(self) -> None:
         """
-        Parses AST of scripts/fips_discovery.py and all scripts/fips_profiles/*.py,
-        extracting every `config_signals.append({...})` `"kind"` value (string literals,
-        SignalKind.<ATTR>, and ternaries) and asserting exact 1-to-1 ownership.
+        Parses AST of scripts/fips_discovery.py, scripts/fips_workspace.py, and all
+        scripts/fips_profiles/*.py, extracting every `config_signals.append({...})`
+        `"kind"` value (string literals, SignalKind.<ATTR>, and ternaries) and asserting
+        exact 1-to-1 ownership.
         """
-        scan_files = [SCRIPTS_DIR / "fips_discovery.py"] + sorted(
+        scan_files = [
+            SCRIPTS_DIR / "fips_discovery.py",
+            SCRIPTS_DIR / "fips_workspace.py",
+        ] + sorted(
             (SCRIPTS_DIR / "fips_profiles").glob("*.py")
         )
         emitted_all: Set[str] = set()
