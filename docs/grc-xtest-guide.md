@@ -16,6 +16,7 @@
   <a href="../hygiene/RELEASING.md"><b>🏷️ Releasing</b></a> &nbsp;·&nbsp;
   <a href="transform_scans-guide.md"><b>📊 Scan-to-POA&M Guide</b></a> &nbsp;·&nbsp;
   <a href="grc_bundle-guide.md"><b>📑 Bundle Walkthrough</b></a> &nbsp;·&nbsp;
+  <a href="fips_discovery-guide.md"><b>🔐 FIPS 140-3 Guide</b></a> &nbsp;·&nbsp;
   <a href="grc-xtest-guide.md"><b>🎯 GRC-xTEST Guide</b></a>
 </p>
 
@@ -48,7 +49,7 @@
    * [AOC-09: Unsupported Cryptographic Libraries (`SI-7`)](#-aoc-09-unsupported-cryptographic-libraries-nist-sp-800-53-si-7)
    * [AOC-10: CRITICAL Severity Vulnerabilities (`RA-5, SI-2`)](#-aoc-10-critical-severity-vulnerabilities-nist-sp-800-53-ra-5-si-2)
    * [AOC-11: Category I DISA STIG Violations (`SI-2`)](#️-aoc-11-category-i-disa-stig-violations-nist-sp-800-53-si-2)
-   * [AOC-12: Lack of FIPS Mode *(Planned — `v1.5.0`)* (`SC-13`)](#️-aoc-12-lack-of-fips-mode-nist-sp-800-53-sc-13)
+   * [AOC-12: Lack of FIPS Mode *(Active — `v1.6.1`)* (`SC-13`, `IA-7`)](#️-aoc-12-lack-of-fips-mode-nist-sp-800-53-sc-13-ia-7)
    * [AOC-140: Organization-Specific Guardrails (`CM-6`)](#-aoc-140-organization-specific-guardrails-nist-sp-800-53-cm-6)
    * [AOC-Combo-4x: 4-in-1 Multi-Engine Combined Bundle (`02 + 04 + 07 + 09`)](#-aoc-combo-4x-4-in-1-multi-engine-combined-bundle-aoc-02--04--07--09)
 6. [Automated Batch Verification (Run All 12 Bundle Tests)](#6-automated-batch-verification-run-all-12-bundle-tests)
@@ -64,16 +65,17 @@
 
 In high-assurance compliance automation, a security scanner that outputs zero findings cannot be trusted until it is mathematically proven capable of detecting real, deliberate violations.
 
-**`GRC-xTEST`** (formerly *GRC Test Dummies*) is the official companion test corpus and synthetic verification harness for **GRCx**. It provides two distinct categories of synthetic test data:
-1. **Pre-Compiled Git Release Bundles (`bundles/*.bundle`)**: 12 isolated Git bundle fixtures engineered to trigger every custom Semgrep AST rule, Gitleaks secret pattern, Checkov IaC check, Syft/Grype CVE trigger, and cryptographic library rule in the 5-phase review pipeline.
-2. **Synthetic Vulnerability Scans & Previous POA&Ms (`scans/`)**: Synthetic **Tenable** (`.csv`/`.xlsx`) and **AWS Inspector** exports, paired with pre-populated baseline `OPEN FedRAMP-POAM.xlsx` workbooks, engineered to verify host auto-closure, SLA breach reporting, and multi-scan deduplication in [`scripts/transform_scans.py`](../scripts/transform_scans.py).
+**`GRC-xTEST`** (`v1.6.0 — Zama`, formerly *GRC Test Dummies*) is the official companion test corpus and synthetic verification harness for **GRC-xMINI**. It provides three distinct categories of synthetic test data:
+1. **Pre-Compiled Git Release Bundles (`bundles/*.bundle`)**: **16** isolated Git bundle fixtures (**12** Area-of-Concern bundles + **4** multi-release **KestrelBridge** polyglot FIPS bundles) engineered to trigger every custom Semgrep AST rule, Gitleaks secret pattern, Checkov IaC check, Syft/Grype/Trivy CVE trigger, cryptographic library rule, and FIPS 140-3 assessment rule in the 5-phase review pipeline.
+2. **Flagship FIPS Language Fixtures (`fips-fixtures/`)**: Dedicated `positive/` and `negative/` multi-language corpora covering Go (`CMVP #5247`, `fips140=only` vs `on`, `go.mod < 1.24`), Java (`BCFIPS` + `approved_only`, provider order, non-FIPS `BC` conflict), Node.js (`--force-fips` vs `--enable-fips`, `package.json`, `OPENSSL_CONF`), Python (`requirements*.txt` / `pip.conf` H7 linkage), and `HISTORICAL` CMVP transitions.
+3. **Synthetic Vulnerability Scans & Previous POA&Ms (`scans/`)**: Synthetic **Tenable** (`.csv`/`.xlsx`) and **AWS Inspector** exports, paired with pre-populated baseline `OPEN FedRAMP-POAM.xlsx` workbooks, engineered to verify host auto-closure, SLA breach reporting, and multi-scan deduplication in [`scripts/transform_scans.py`](../scripts/transform_scans.py).
 
 ---
 
 ## 2. Workstation Setup & Desktop Navigation Pathways
 
 Both repositories should reside side-by-side directly on the user's **Desktop**:
-* `~/Desktop/GRC-x` (or `%USERPROFILE%\Desktop\GRC-x`)
+* `~/Desktop/GRC-xMINI` (or `%USERPROFILE%\Desktop\GRC-xMINI`)
 * `~/Desktop/GRC-xTEST` (or `%USERPROFILE%\Desktop\GRC-xTEST`)
 
 ### 2.1 🍎 macOS Pathway (Terminal)
@@ -82,12 +84,12 @@ Both repositories should reside side-by-side directly on the user's **Desktop**:
 2. Navigate to your Desktop and clone both repositories:
    ```bash
    cd ~/Desktop
-   git clone https://github.com/eodartintlabs-hue/grc-x.git GRC-x
+   git clone https://github.com/eodartintlabs-hue/grc-x.git GRC-xMINI
    git clone https://github.com/eodartintlabs-hue/grc-xtest.git GRC-xTEST
    ```
-3. Enter the `GRC-x` working directory:
+3. Enter the `GRC-xMINI` working directory:
    ```bash
-   cd ~/Desktop/GRC-x
+   cd ~/Desktop/GRC-xMINI
    ```
 4. Verify the active version:
    ```bash
@@ -106,20 +108,20 @@ Both repositories should reside side-by-side directly on the user's **Desktop**:
    ```
 3. Clone both repositories:
    ```cmd
-   git clone https://github.com/eodartintlabs-hue/grc-x.git GRC-x
+   git clone https://github.com/eodartintlabs-hue/grc-x.git GRC-xMINI
    git clone https://github.com/eodartintlabs-hue/grc-xtest.git GRC-xTEST
    ```
-4. Enter the `GRC-x` working directory:
+4. Enter the `GRC-xMINI` working directory:
    ```cmd
-   cd %USERPROFILE%\Desktop\GRC-x
+   cd %USERPROFILE%\Desktop\GRC-xMINI
    ```
 
 #### Using PowerShell
 1. Open **PowerShell** (search `PowerShell` in the Windows Start menu).
-2. Navigate to your Desktop and enter `GRC-x`:
+2. Navigate to your Desktop and enter `GRC-xMINI`:
    ```powershell
    cd $HOME\Desktop
-   cd GRC-x
+   cd GRC-xMINI
    ```
 
 ---
@@ -131,25 +133,24 @@ Both repositories should reside side-by-side directly on the user's **Desktop**:
 ### 3.1 Testing on Windows (Command Prompt / PowerShell)
 Windows users execute `scripts\transform_scans.py` natively using standard Python 3.9+:
 
-1. Copy the synthetic scan files from `GRC-xTEST` into your `GRC-x\scans\` folder:
+1. Copy the synthetic scan files from `GRC-xTEST` into your `GRC-xMINI\artifacts\drop-off\` folder:
    ```cmd
-   copy ..\GRC-xTEST\scans\tenable_monthly_scan.csv .\scans\
-   copy ..\GRC-xTEST\scans\previous_open_poam.xlsx .\scans\
+   copy ..\GRC-xTEST\scans\tenable_monthly_scan.csv .\artifacts\drop-off\
+   copy ..\GRC-xTEST\scans\previous_open_poam.xlsx .\artifacts\drop-off\
    ```
 2. Run the transformation engine:
    ```cmd
    python scripts\transform_scans.py --scan tenable_monthly_scan.csv --previous-open previous_open_poam.xlsx --draft-remediations y
    ```
-3. Verify the generated FedRAMP deliverables inside `evidence\poam-tenable_monthly_scan\`:
-   * `OPEN FedRAMP-POAM.xlsx`
-   * `CLOSED FedRAMP-POAM.xlsx`
+3. Verify the generated FedRAMP deliverables inside `artifacts\pick-up\<YYYY-MM-DD_HHMMSS>\`:
+   * `FedRAMP-POAM.xlsx` *(Tab 1: `Open POA&M Items`, Tab 2: `Closed POA&M Items`)*
    * `poam_transform_summary.md`
 
 ### 3.2 Testing on macOS (Terminal)
-1. Copy synthetic scan files into `scans/`:
+1. Copy synthetic scan files into `artifacts/drop-off/`:
    ```bash
-   cp ../GRC-xTEST/scans/tenable_monthly_scan.csv ./scans/
-   cp ../GRC-xTEST/scans/previous_open_poam.xlsx ./scans/
+   cp ../GRC-xTEST/scans/tenable_monthly_scan.csv ./artifacts/drop-off/
+   cp ../GRC-xTEST/scans/previous_open_poam.xlsx ./artifacts/drop-off/
    ```
 2. Run the transformation engine using `./grc transform`:
    ```bash
@@ -158,7 +159,7 @@ Windows users execute `scripts\transform_scans.py` natively using standard Pytho
      --previous-open previous_open_poam.xlsx \
      --draft-remediations y
    ```
-3. Inspect the terminal SLA aging report and inspect output files under `evidence/poam-tenable_monthly_scan/`.
+3. Inspect the terminal SLA aging report and inspect output files under `artifacts/pick-up/<YYYY-MM-DD_HHMMSS>/`.
 
 ---
 
@@ -170,8 +171,8 @@ Whenever you audit a synthetic bundle from `GRC-xTEST`, execute the exact two-st
 ```mermaid
 flowchart LR
     A["GRC-xTEST/bundles/*.bundle"] --> B["1. ./grc bundle restore\n(--force --read-only)"]
-    B --> C["2. ./grc scan\n(grc-scanner:local)"]
-    C --> D["evidence/<bundle-name>/\n(*_findings.json)"]
+    B --> C["2. ./grc scan\n(10 Engines)"]
+    C --> D["artifacts/pick-up/<ts>_<bundle>/\n(*_findings.json)"]
 ```
 
 ```bash
@@ -189,15 +190,15 @@ The pipeline automatically:
 * Verifies cryptographic SHA-256 bundle provenance (`bundle_provenance.json`).
 * Locks extracted source code to read-only (`chmod -R 0444`) to enforce Zero Untrusted Code Execution.
 * Mounts workspace into `grc-scanner:local` under `--network none`.
-* Segregates audit deliverables into dedicated subdirectories under `evidence/<bundle-name>/`.
+* Segregates audit deliverables into dedicated timestamped subdirectories under `artifacts/pick-up/<UTC_ts>_<bundle-stem>@<ref>/`.
 
 ---
 
 ### 4.2 Automated Evidence Isolation & Directory Structure
 
 ```text
-evidence/
-├── aoc-02-weak-passwords/         <-- 16 hardcoded password/token findings across 4 languages
+artifacts/pick-up/
+├── <YYYY-MM-DD_HHMMSS>_aoc-02-weak-passwords@v1.0.0/  <-- 16 hardcoded password/token findings across 4 languages
 │   ├── bundle_provenance.json     # Ingestion & verification session record
 │   ├── semgrep_findings.json      # Raw AST scanner output
 │   ├── checkov_findings.json      # Raw IaC scanner output
@@ -208,17 +209,18 @@ evidence/
 │   ├── scr_scn_package.json       # Consolidated machine-readable SCR/SCN payload
 │   └── sha256sum                  # Cryptographic evidence seal
 │
-├── aoc-03-legacy-crypto/          <-- MD5, SHA-1, DES, RC4, AES/ECB violations
-├── aoc-07-iac-misconfig/          <-- Open S3 buckets, 0.0.0.0/0 SSH, unencrypted EBS
-├── aoc-10-critical-cves/          <-- Log4Shell, Spring4Shell CVSS 9.8+ vulnerabilities
-└── aoc-combo-4x/                  <-- 4-in-1 combined bundle (AOC-02 + AOC-04 + AOC-07 + AOC-09)
+├── <ts>_aoc-03-legacy-crypto@v1.0.0/     <-- MD5, SHA-1, DES, RC4, AES/ECB violations
+├── <ts>_aoc-07-iac-misconfig@v1.0.0/     <-- Open S3 buckets, 0.0.0.0/0 SSH, unencrypted EBS
+├── <ts>_aoc-10-critical-cves@v1.0.0/     <-- Log4Shell, Spring4Shell CVSS 9.8+ vulnerabilities
+├── <ts>_aoc-12-no-fips-mode@v1.0.0/      <-- FIPS 140-3 deliverables (fips_findings.json, cbom.cdx.json, ...)
+└── <ts>_aoc-combo-4x@v1.0.0/             <-- 4-in-1 combined bundle (AOC-02 + AOC-04 + AOC-07 + AOC-09)
 ```
 
 ---
 
-## 5. Master AOC Verification Cheat Sheet (All 12 Test Bundles)
+## 5. Master AOC Verification Cheat Sheet (12 AOC Bundles)
 
-Use these copy-pasteable commands from the `GRC-x` root to test any specific Area of Concern:
+Use these copy-pasteable commands from the `GRC-xMINI` root to test any specific Area of Concern (outputs land in `artifacts/pick-up/`):
 
 ### 🔑 AOC-02: Password Hygiene (`NIST SP 800-53 IA-2`)
 * **Target Flaws**: Hardcoded static passwords, database credentials, API tokens, and secret keys in Python, Go, Java, and JavaScript.
@@ -227,7 +229,7 @@ Use these copy-pasteable commands from the `GRC-x` root to test any specific Are
   ./grc bundle restore ../GRC-xTEST/bundles/aoc-02-weak-passwords.bundle -w ./ephemeral_workspace -r v1.0.0 -f --read-only
   ./grc scan -w ./ephemeral_workspace
   ```
-* **Expected Output**: **16 findings** populated inside `evidence/aoc-02-weak-passwords/semgrep_findings.json`.
+* **Expected Output**: **16 findings** populated inside `artifacts/pick-up/<ts>_aoc-02-weak-passwords@v1.0.0/semgrep_findings.json`.
 
 ---
 
@@ -238,7 +240,7 @@ Use these copy-pasteable commands from the `GRC-x` root to test any specific Are
   ./grc bundle restore ../GRC-xTEST/bundles/aoc-03-legacy-crypto.bundle -w ./ephemeral_workspace -r v1.0.0 -f --read-only
   ./grc scan -w ./ephemeral_workspace
   ```
-* **Expected Output**: Policy violations flagged in `evidence/aoc-03-legacy-crypto/semgrep_findings.json`.
+* **Expected Output**: Policy violations flagged in `artifacts/pick-up/<ts>_aoc-03-legacy-crypto@v1.0.0/semgrep_findings.json`.
 
 ---
 
@@ -249,7 +251,7 @@ Use these copy-pasteable commands from the `GRC-x` root to test any specific Are
   ./grc bundle restore ../GRC-xTEST/bundles/aoc-04-command-injection.bundle -w ./ephemeral_workspace -r v1.0.0 -f --read-only
   ./grc scan -w ./ephemeral_workspace
   ```
-* **Expected Output**: High-severity injection findings in `evidence/aoc-04-command-injection/semgrep_findings.json`.
+* **Expected Output**: High-severity injection findings in `artifacts/pick-up/<ts>_aoc-04-command-injection@v1.0.0/semgrep_findings.json`.
 
 ---
 
@@ -260,7 +262,7 @@ Use these copy-pasteable commands from the `GRC-x` root to test any specific Are
   ./grc bundle restore ../GRC-xTEST/bundles/aoc-05-improper-tls.bundle -w ./ephemeral_workspace -r v1.0.0 -f --read-only
   ./grc scan -w ./ephemeral_workspace
   ```
-* **Expected Output**: Deprecated TLS and certificate check violations in `evidence/aoc-05-improper-tls/semgrep_findings.json`.
+* **Expected Output**: Deprecated TLS and certificate check violations in `artifacts/pick-up/<ts>_aoc-05-improper-tls@v1.0.0/semgrep_findings.json`.
 
 ---
 
@@ -271,7 +273,7 @@ Use these copy-pasteable commands from the `GRC-x` root to test any specific Are
   ./grc bundle restore ../GRC-xTEST/bundles/aoc-06-secrets-management.bundle -w ./ephemeral_workspace -r v1.0.0 -f --read-only
   ./grc scan -w ./ephemeral_workspace
   ```
-* **Expected Output**: Private key violations flagged in `evidence/aoc-06-secrets-management/semgrep_findings.json` and `gitleaks_findings.json`.
+* **Expected Output**: Private key violations flagged in `artifacts/pick-up/<ts>_aoc-06-secrets-management@v1.0.0/semgrep_findings.json` and `gitleaks_findings.json`.
 
 ---
 
@@ -282,7 +284,7 @@ Use these copy-pasteable commands from the `GRC-x` root to test any specific Are
   ./grc bundle restore ../GRC-xTEST/bundles/aoc-07-iac-misconfig.bundle -w ./ephemeral_workspace -r v1.0.0 -f --read-only
   ./grc scan -w ./ephemeral_workspace
   ```
-* **Expected Output**: Policy check failures populated in `evidence/aoc-07-iac-misconfig/checkov_findings.json`.
+* **Expected Output**: Policy check failures populated in `artifacts/pick-up/<ts>_aoc-07-iac-misconfig@v1.0.0/checkov_findings.json`.
 
 ---
 
@@ -293,7 +295,7 @@ Use these copy-pasteable commands from the `GRC-x` root to test any specific Are
   ./grc bundle restore ../GRC-xTEST/bundles/aoc-09-eol-libraries.bundle -w ./ephemeral_workspace -r v1.0.0 -f --read-only
   ./grc scan -w ./ephemeral_workspace
   ```
-* **Expected Output**: `CRITICAL` EOL alerts in `evidence/aoc-09-eol-libraries/crypto_findings.json`.
+* **Expected Output**: `CRITICAL` EOL alerts in `artifacts/pick-up/<ts>_aoc-09-eol-libraries@v1.0.0/crypto_findings.json`.
 
 ---
 
@@ -307,7 +309,7 @@ Use these copy-pasteable commands from the `GRC-x` root to test any specific Are
   ./grc bundle restore ../GRC-xTEST/bundles/aoc-10-critical-cves.bundle -w ./ephemeral_workspace -r v1.0.0 -f --read-only
   ./grc scan -w ./ephemeral_workspace
   ```
-* **Expected Output**: Critical CVE detections in `evidence/aoc-10-critical-cves/grype_findings.json` and `trivy_findings.json`.
+* **Expected Output**: Critical CVE detections in `artifacts/pick-up/<ts>_aoc-10-critical-cves@v1.0.0/grype_findings.json` and `trivy_findings.json`.
 
 ---
 
@@ -318,7 +320,7 @@ Use these copy-pasteable commands from the `GRC-x` root to test any specific Are
   ./grc bundle restore ../GRC-xTEST/bundles/aoc-11-stig-cat1.bundle -w ./ephemeral_workspace -r v1.0.0 -f --read-only
   ./grc scan -w ./ephemeral_workspace
   ```
-* **Expected Output**: All 4 `grc-aoc11-*` CAT I rules triggered in `evidence/aoc-11-stig-cat1/semgrep_findings.json`.
+* **Expected Output**: All 4 `grc-aoc11-*` CAT I rules triggered in `artifacts/pick-up/<ts>_aoc-11-stig-cat1@v1.0.0/semgrep_findings.json`.
 
 ---
 
@@ -341,7 +343,7 @@ Use these copy-pasteable commands from the `GRC-x` root to test any specific Are
   ./grc bundle restore ../GRC-xTEST/bundles/aoc-140-org-guardrails.bundle -w ./ephemeral_workspace -r v1.0.0 -f --read-only
   ./grc scan -w ./ephemeral_workspace
   ```
-* **Expected Output**: All 4 `grc-aoc140-*` rules triggered in `evidence/aoc-140-org-guardrails/semgrep_findings.json`.
+* **Expected Output**: All 4 `grc-aoc140-*` rules triggered in `artifacts/pick-up/<ts>_aoc-140-org-guardrails@v1.0.0/semgrep_findings.json`.
 
 ---
 
@@ -352,13 +354,18 @@ Use these copy-pasteable commands from the `GRC-x` root to test any specific Are
   ./grc bundle restore ../GRC-xTEST/bundles/aoc-combo-4x.bundle -w ./ephemeral_workspace -r v1.0.0 -f --read-only
   ./grc scan -w ./ephemeral_workspace
   ```
-* **Expected Output**: **19 total findings** (14 `CRITICAL / CAT I`, 5 `HIGH / CAT II`) across `Semgrep`, `Checkov`, and `CryptoScan` in `evidence/aoc-combo-4x/poam_data.md`.
+* **Expected Output**: **19 total findings** (14 `CRITICAL / CAT I`, 5 `HIGH / CAT II`) across `Semgrep`, `Checkov`, and `CryptoScan` in `artifacts/pick-up/<ts>_aoc-combo-4x@v1.0.0/poam_data.md`.
 
 ---
 
-## 6. Automated Batch Verification (Run All 12 Bundle Tests)
+## 6. Automated Batch Verification (Run All Bundles)
 
-To audit and verify the entire 12-bundle test corpus in a single pass without manual intervention, run this loop from the root of the `GRC-x` directory:
+To audit and verify the entire `GRC-xTEST` bundle corpus (12 AOC bundles + 4 KestrelBridge bundles) in a single pass, use the built-in pipeline harness or run the loop from the `GRC-xMINI` root:
+
+```bash
+# Recommended: Full GRC-xTEST pipeline harness (all bundles + B5 FIPS fixtures + mock AMI)
+../GRC-xTEST/grc-test verify .
+```
 
 ```bash
 DUMMY_DIR="../GRC-xTEST/bundles"
@@ -372,14 +379,13 @@ for bundle in "${DUMMY_DIR}"/*.bundle; do
     # 1. Restore bundle with force overwrite and read-only protection
     ./grc bundle restore "${bundle}" \
       --workspace ./ephemeral_workspace \
-      --ref v1.0.0 \
       --force --read-only
       
-    # 2. Run all compliance engines + Phase 4 synthesis
+    # 2. Run all compliance engines + Phase 4 synthesis (pass --host-only if Docker is stopped)
     ./grc scan -w ./ephemeral_workspace
 done
 
-echo "[*] All 12 synthetic bundles audited! Check evidence/ for deliverables."
+echo "[*] All bundles audited! Check artifacts/pick-up/ for deliverables."
 ```
 
 ---
@@ -417,12 +423,14 @@ cat ./ephemeral_mock_ami/ami_provenance.json | jq .
 | **`checkov_findings.json`** | Checkov | NIST AC-6, CM-6<br>FedRAMP IaC | `cat checkov_findings.json \| jq '.[].results.failed_checks[] \| {check: .check_name, resource: .resource}'` |
 | **`sbom.cdx.json`** | Syft | NIST CM-8, SI-7<br>CycloneDX | `cat sbom.cdx.json \| jq '.components[] \| {name: .name, version: .version, type: .type}'` |
 | **`grype_findings.json`** | Grype | NIST RA-5, SI-2<br>POA&M Ingestion | `cat grype_findings.json \| jq -r '.matches[] \| "\(.vulnerability.severity) \| \(.vulnerability.id) \| \(.artifact.name):\(.artifact.version)"'` |
-| **`crypto_findings.json`** | `crypto_lib_scan.py` | NIST SI-7, SC-13<br>AOC-09 | `cat crypto_findings.json \| jq '.findings[] \| {library: .library_name, version: .detected_version, status: .compliance_status}'` |
+| **`crypto_findings.json`** | `crypto_lib_scan.py` | NIST SI-7, SC-13<br>AOC-09 | `cat crypto_findings.json \| jq '.findings[] \| {subject: .subject.name, version: .subject.version, fips: .extensions.fips.fips_status}'` |
+| **`fips_findings.json`** | `fips_discovery.py` | NIST SC-13, SC-8,<br>CM-6, IA-7 | `cat fips_findings.json \| jq '.findings[] \| {det: .determination, rule: .rule_id, path: .location.path}'` |
+| **`cbom.cdx.json`** | `fips_discovery.py` | NIST SC-13, CM-8<br>CycloneDX 1.6 | `cat cbom.cdx.json \| jq '.components[] \| {name, type, asset: .cryptoProperties.assetType}'` |
 
 ### Phase 4: SCR/SCN Compliance Packages (Synthesized by `grc_reporter.py`)
 | Deliverable File | Producing Engine | Format | FedRAMP / DoD Compliance Purpose |
 | :--- | :--- | :--- | :--- |
-| **`poam_data.md`** | `grc_reporter.py` | Markdown | **Plan of Action & Milestones**: Itemizes all findings with SLAs (30d CAT I, 60d CAT II, 90d CAT III), remediation steps, and target completion dates. |
+| **`poam_data.md`** | `grc_reporter.py` | Markdown | **Plan of Action & Milestones**: Itemizes all findings with FedRAMP SLAs (`30d` Critical/High, `90d` Moderate/Medium, `180d` Low/Info), verification items, remediation steps, and target completion dates. |
 | **`controls.md`** | `grc_reporter.py` | Markdown | **NIST SP 800-53 Rev. 5 Traceability Matrix**: Rollup and itemized breakdown across AC, IA, SC, SI, CM, and RA control families. |
 | **`ruleset_validation.md`** | `grc_reporter.py` | Markdown | **37-Rule Baseline Validation Audit Log**: Itemized audit log showing which Semgrep baseline rules triggered vs. passed clean. |
 | **`scr_scn_package.json`** | `grc_reporter.py` | JSON | **Consolidated SCR/SCN Payload**: Machine-readable evidence package for automated ingestion into ServiceNow, Jira, or DoD eMASS. |
@@ -465,6 +473,6 @@ cat ./ephemeral_mock_ami/ami_provenance.json | jq .
 After completing your audit verification and archiving your evidence deliverables, securely wipe the ephemeral test workspace:
 
 ```bash
-# Safely wipe the ephemeral workspace (preserves your isolated evidence/ folders!)
+# Safely wipe the ephemeral workspace (preserves your isolated artifacts/pick-up/ folders!)
 ./grc bundle clean --workspace ./ephemeral_workspace
 ```

@@ -52,7 +52,7 @@
 NIST CMVP validates **cryptographic modules** (and their Operational Environments), not application source repositories themselves. Accordingly, [`scripts/fips_discovery.py`](../scripts/fips_discovery.py) does not falsely claim that a repository is "FIPS certified." Instead, it gathers static evidence across code, dependencies, containers, Infrastructure-as-Code, and appliance OS configurations to answer three assessment questions:
 
 1. **Module Validation**: Is security-relevant cryptography routed through a CMVP-validated module (tracked against [`rules/cmvp_catalog.json`](../rules/cmvp_catalog.json) `v1.1.0` — including Active NIST FIPS 140-3 Certificate `#5247` for Go Cryptographic Module v1.0.0 — and [`rules/crypto_catalog.json`](../rules/crypto_catalog.json) `v1.1.0`)?
-2. **Approved Mode Intent**: Do host, runtime, container, and provider configs enable FIPS approved mode (for example, kernel `fips=1`, `/etc/crypto-policies/config`, OpenSSL `[fips_sect] activate = 1`, `java.security` `BouncyCastleFipsProvider` / `setApprovedOnlyMode(true)`, Go `fips140=only`, Node.js `crypto.setFips(1)` / `--enable-fips`)?
+2. **Approved Mode Intent**: Do host, runtime, container, and provider configs enable FIPS approved mode (for example, kernel `fips=1`, `/etc/crypto-policies/config`, OpenSSL `[fips_sect] activate = 1`, `java.security` `BouncyCastleFipsProvider` + `org.bouncycastle.fips.approved_only=true` / `setApprovedOnlyMode(true)`, Go `fips140=only`, Node.js `--force-fips`)?
 3. **Approved Algorithms & Protocols**: Do algorithms, key sizes, modes, PRNGs/DRBGs, and TLS protocols conform to [`rules/fips_algorithm_policy.json`](../rules/fips_algorithm_policy.json)?
 
 ### 1.1 What the Engine Evaluates
@@ -68,7 +68,7 @@ Source-file discovery inside `FIPSDiscovery` is organized cleanly into internal 
 |---|---|
 | **Python Source (`*.py` — `fips_profiles/python.py`)** | AST inspection (`ast` module, zero regex on `.py` source) for `hashlib`, `hmac`, `secrets` vs. `random`, `cryptography`, `pycryptodome`, `ssl` / TLS settings, `ssl.FIPS_mode` probes, and `usedforsecurity=False` context detection |
 | **Polyglot Source (`fips_profiles/{go,java,node,native,rust,dotnet}.py`)** | Comment-stripping lexical detectors across flagship profiles (`go.py` for Go `crypto/*`, `x/crypto`, `//go:debug fips140=...`; `java.py` for Java/Kotlin JCA & `BouncyCastleFipsProvider`; `node.py` for JS/TS `crypto` & `crypto.setFips`) and basic profiles (`native.py` for C/C++ OpenSSL EVP, `rust.py` for RustCrypto, `dotnet.py` for C#/.NET CNG) |
-| **Dependency Manifests** | `requirements.txt`, `pyproject.toml`, `go.mod`, `pom.xml`, `build.gradle`, `package.json`, `Cargo.toml`, etc. mapped to CMVP validation status (`Active` — e.g., RHEL 9 OpenSSL `#4857`, BC-FJA `#4743`, AWS-LC `#4816`, Go Cryptographic Module `#5247` — `Historical`, `Unvalidated`, `Capable`) |
+| **Dependency Manifests** | `requirements.txt`, `pyproject.toml`, `go.mod`, `pom.xml`, `build.gradle`, `package.json`, `Cargo.toml`, etc. mapped to CMVP validation status (`Active` — e.g., RHEL 9 OpenSSL `#4857`, BC-FJA `#4743`, AWS-LC `#4759`, Go Cryptographic Module `#5247` — `Historical`, `Unvalidated`, `Capable`) |
 | **Deploy / Container / IaC** | `Dockerfile` (e.g., RHEL UBI 9 base images), `nginx.conf`, Kubernetes manifests (`minVersion`), Terraform (`ELB` / TLS policies), and Packer templates |
 | **OS / Appliance Rootfs** | `/etc/default/grub` (`fips=0` vs. `fips=1`), `/etc/crypto-policies/config` (`DEFAULT` vs. `FIPS`), `/etc/ssl/openssl.cnf` (`fips_sect`), and `java.security` provider order |
 
@@ -174,12 +174,12 @@ When run without `--dry-run` and with default `--format all`, [`write_deliverabl
 
 | File | Schema / Format | Contents & Consumer |
 |---|---|---|
-| `fips_findings.json` | GRCx Finding Envelope v1.0.0 | Normalized FIPS findings (`FAIL`, `WARN`, `NEEDS_REVIEW`, `CANNOT_DETERMINE_STATICALLY`, `PASS`), target metadata, `scope.files_inspected` coverage breakdown (`total`, `python`, `polyglot_source`, `manifests`, `deploy_iac`, `os_config`, `workspace_files_total`), catalog hashes, NIST controls, and AOC tags; consumed by `grc_reporter.py` and `jq`. |
+| `fips_findings.json` | GRCx Finding Envelope v1.1.0 | Normalized FIPS findings (`FAIL`, `WARN`, `NEEDS_REVIEW`, `CANNOT_DETERMINE_STATICALLY`, `PASS`), target metadata, `scope.languages` per-language metrics, `scope.files_inspected` coverage breakdown (`total`, `python`, `polyglot_source`, `manifests`, `deploy_iac`, `os_config`, `workspace_files_total`), catalog hashes, NIST controls, and AOC tags; consumed by `grc_reporter.py` and `jq`. |
 | `cbom.cdx.json` | CycloneDX 1.6 JSON | Cryptographic Bill of Materials listing discovered cryptographic assets (algorithms, modes, parameter identifiers, protocols, certificates, and dependency-level crypto components). |
 | `fips_findings.sarif` | SARIF v2.1.0 | Actionable findings (`FAIL` -> `error`, `WARN` -> `warning`, `NEEDS_REVIEW`/`CANNOT_DETERMINE_STATICALLY` -> `note`; excludes `PASS`) ready for CI/CD code-scanning ingestion. |
 | `cmvp_mapping.md` | Markdown | Dependency-to-CMVP module validation table (`Active`, `Historical`, `Unvalidated`, `Capable`), certificate numbers, and approved-mode evidence tags. |
-| `fips_assessment.md` | Markdown | Executive & technical conformance report summarizing determinations, files inspected, scope limitations, catalog staleness, and actionable findings. |
-| `fips_provenance.json` | `grc-fips-provenance-v1` | Chain-of-custody record capturing target identifier, commit SHA, `files_inspected` counts, SHA-256 digests of the 3 rule catalogs, CMVP integrity verification, and staleness status. |
+| `fips_assessment.md` | Markdown | Executive & technical conformance report summarizing determinations, `Languages Assessed` table, files inspected, scope limitations, catalog staleness, and actionable findings. |
+| `fips_provenance.json` | `grc-fips-provenance-v1` | Chain-of-custody record capturing target identifier, commit SHA, `files_inspected` counts, SHA-256 digests of the 3 core rule catalogs and loaded `rules/profiles/*.json` packs, CMVP integrity verification, and staleness status. |
 | `sha256sum` | SHA-256 Digest Manifest | Cryptographic checksum manifest sealing every generated deliverable in the pick-up folder. |
 
 > [!TIP]

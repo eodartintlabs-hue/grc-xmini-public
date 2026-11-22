@@ -14,6 +14,7 @@
   <a href="../hygiene/RELEASING.md"><b>🏷️ Releasing</b></a> &nbsp;·&nbsp;
   <a href="transform_scans-guide.md"><b>📊 Scan-to-POA&M Guide</b></a> &nbsp;·&nbsp;
   <a href="grc_bundle-guide.md"><b>📑 Bundle Walkthrough</b></a> &nbsp;·&nbsp;
+  <a href="fips_discovery-guide.md"><b>🔐 FIPS 140-3 Guide</b></a> &nbsp;·&nbsp;
   <a href="grc-xtest-guide.md"><b>🎯 GRC-xTEST Guide</b></a>
 </p>
 
@@ -25,15 +26,15 @@
 
 ## Scenario Overview
 
-This scenario provides a step-by-step walkthrough of **GRCx** (*The GRC eXperience*) evaluating a software release bundle (`auth-service-v1.2.0.bundle`). It demonstrates the complete 5-phase lifecycle from pre-extraction cryptographic verification to containerized static analysis, Phase 4 SCR/SCN compliance reporting, and ephemeral workspace cleanup.
+This scenario provides a step-by-step walkthrough of **GRC-xMINI** evaluating a software release bundle (`auth-service-v1.2.0.bundle`). It demonstrates the complete 5-phase lifecycle from pre-extraction cryptographic verification to containerized + host-native static analysis, Phase 4 SCR/SCN compliance reporting, and ephemeral workspace cleanup.
 
 ### Scenario Baseline
 
 * **Artifact Under Review**: `auth-service-v1.2.0.bundle` (Git release bundle provided by the engineering release pipeline).
 * **Expected Release Ref / Tag**: `v1.2.0`
 * **Recorded Baseline SHA-256**: `e5b7a1c93f48d02e6b7c5a91f83d2e04a7b1c3d5e7f9a2b4c6d8e0f2a4b6c8d0`
-* **Target Evidence Directory**: `./evidence/auth-service-v1.2.0`
-* **Objective**: Ingest, verify integrity, restore into an isolated read-only workspace, execute 7 containerized security engines under `--network none`, synthesize Phase 4 FedRAMP/NIST deliverables, seal evidence, and purge the ephemeral workspace.
+* **Target Evidence Directory**: `./artifacts/pick-up/auth-service-v1.2.0`
+* **Objective**: Ingest, verify integrity, restore into an isolated read-only workspace, execute all 10 compliance engines (7 containerized OSS scanners under `--network none` + 3 host-native Python engines, or use `--host-only` without Docker), synthesize Phase 4 FedRAMP/NIST deliverables, seal evidence, and purge the ephemeral workspace.
 
 ---
 
@@ -42,7 +43,7 @@ This scenario provides a step-by-step walkthrough of **GRCx** (*The GRC eXperien
 ```mermaid
 flowchart LR
     P1["Phase 1: Verify\n(SHA-256 & Git Integrity)"] --> P2["Phase 2: Restore\n(chmod 0444 & Provenance)"]
-    P2 --> P3["Phase 3: Scan\n(--network none, 7 Engines)"]
+    P2 --> P3["Phase 3: Scan\n(--network none, 10 Engines)"]
     P3 --> P4["Phase 4: Report\n(POA&M, Controls, SCR/SCN)"]
     P4 --> P5["Phase 5: Clean\n(Purge Workspace & Bundle)"]
 ```
@@ -91,7 +92,7 @@ In **Phase 2**, the analyst unpacks the verified bundle into an isolated `epheme
     -> SHA-256 Digest: e5b7a1c93f48d02e6b7c5a91f83d2e04a7b1c3d5e7f9a2b4c6d8e0f2a4b6c8d0
     -> Cryptographic checksum verified against session baseline: MATCH
     -> Git bundle object verification: VALID
-[*] Extracting bundle into ephemeral workspace: /Users/byronturner-pro/Desktop/GRC-x/ephemeral_workspace
+[*] Extracting bundle into ephemeral workspace: /Users/byronturner-pro/Desktop/GRC-xMINI/ephemeral_workspace
     -> Cloned bundle repository successfully.
     -> Checked out reference: v1.2.0
     -> Checked out Commit: 4a9f2bc1 (HEAD -> v1.2.0, tag: v1.2.0)
@@ -118,10 +119,10 @@ cat ./ephemeral_workspace/bundle_provenance.json | jq .
   "manifest_schema": "grc-bundle-provenance-v1",
   "session_id": "7f8b91a2-c34d-4e5f-89ab-0123456789cd",
   "bundle_identifier": "e5b7a1c93f48d02e6b7c5a91f83d2e04a7b1c3d5e7f9a2b4c6d8e0f2a4b6c8d0",
-  "bundle_source_path": "/Users/byronturner-pro/Desktop/GRC-x/auth-service-v1.2.0.bundle",
+  "bundle_source_path": "/Users/byronturner-pro/Desktop/GRC-xMINI/auth-service-v1.2.0.bundle",
   "bundle_size_bytes": 14829312,
   "bundle_sha256": "e5b7a1c93f48d02e6b7c5a91f83d2e04a7b1c3d5e7f9a2b4c6d8e0f2a4b6c8d0",
-  "workspace_path": "/Users/byronturner-pro/Desktop/GRC-x/ephemeral_workspace",
+  "workspace_path": "/Users/byronturner-pro/Desktop/GRC-xMINI/ephemeral_workspace",
   "checked_out_ref": "v1.2.0",
   "commit_metadata": {
     "commit_hash": "4a9f2bc18d3e710294abcf581029384756201948",
@@ -155,10 +156,10 @@ cat ./ephemeral_workspace/bundle_provenance.json | jq .
 
 ### Step 4: Multi-Engine Air-Gapped Analysis (`Phase 3: Analyze`)
 
-In **Phase 3**, the analyst triggers the containerized scanning suite via `./grc scan`. The host dispatcher invokes `docker run` with `--network none` (complete kernel air-gapping) and mounts `ephemeral_workspace` as read-only (`:ro`). All 7 scanning engines execute concurrently:
+In **Phase 3**, the analyst triggers the scanning suite via `./grc scan`. The host dispatcher invokes `docker run` with `--network none` (complete kernel air-gapping) for the 7 containerized OSS scanners and executes the 3 host-native Python engines (`crypto_lib_scan.py`, `fips_discovery.py`, `sbom_analyzer.py`), mounting `ephemeral_workspace` read-only (`:ro`). *(If Docker Desktop is not running, pass `--host-only` or `--fips` to run host-native engines only.)*
 
 ```bash
-./grc scan -w ./ephemeral_workspace -e ./evidence/auth-service-v1.2.0
+./grc scan -w ./ephemeral_workspace -e ./artifacts/pick-up/auth-service-v1.2.0
 ```
 
 **Terminal Output:**
@@ -171,41 +172,47 @@ In **Phase 3**, the analyst triggers the containerized scanning suite via `./grc
  [*] Network Isolation: AIR-GAPPED (--network none)
 ========================================================================
 
->>> [1/7] Executing Semgrep AST Compliance Engine (rules/custom-baseline-ruleset.yaml)...
+>>> [1/10] Executing Semgrep AST Compliance Engine (rules/custom-baseline-ruleset.yaml)...
     -> Semgrep scan completed: 3 findings recorded in /evidence/semgrep_findings.json
 
->>> [2/7] Executing Gitleaks Hardcoded Secret Detection...
+>>> [2/10] Executing Gitleaks Hardcoded Secret Detection...
     -> Gitleaks scan completed: 0 secrets detected.
 
->>> [3/7] Executing Checkov Infrastructure-as-Code (IaC) Scanner...
+>>> [3/10] Executing Checkov Infrastructure-as-Code (IaC) Scanner...
     -> Checkov scan completed: 1 failed check in /evidence/checkov_findings.json
 
->>> [4/7] Generating CycloneDX Software Bill of Materials (SBOM) via Syft...
+>>> [4/10] Generating CycloneDX Software Bill of Materials (SBOM) via Syft...
     -> Syft SBOM generated: 84 components indexed in /evidence/sbom.cdx.json
 
->>> [5/7] Executing Offline Vulnerability Matching via Grype & Trivy...
+>>> [5/10] Executing Offline Vulnerability Matching via Grype & Trivy...
     -> Grype scan completed: 2 CVEs recorded in /evidence/grype_findings.json
     -> Trivy scan completed: 2 CVEs recorded in /evidence/trivy_findings.json
 
->>> [6/7] Executing Static Cryptographic Provider & EOL Library Scan...
+>>> [6/10] Executing OpenSCAP Configuration Baseline Scan...
+    -> OpenSCAP scan completed.
+
+>>> [7/10] Executing Static Cryptographic Provider & EOL Library Scan (CryptoScan)...
     -> CryptoScan completed: 1 deprecated cipher detected in /evidence/crypto_findings.json
 
->>> [7/7] Generating DISA STIG / DoD Cloud SRG Applicability Matrix...
+>>> [8/10] Executing Static FIPS 140-3 Discovery & CMVP Assessment (FIPSDiscovery)...
+    -> FIPSDiscovery completed: fips_findings.json, cbom.cdx.json, fips_findings.sarif, cmvp_mapping.md, fips_assessment.md
+
+>>> [9/10] Generating DISA STIG / DoD Cloud SRG Applicability Matrix (SBOMAnalyzer)...
     -> STIG mapping completed: 3 STIG profiles identified in /evidence/stig_applicability.json
 
-[SUCCESS] Phase 3 Security Analysis complete. Raw telemetry preserved in ./evidence/auth-service-v1.2.0
+[SUCCESS] Phase 3 Security Analysis complete. Raw telemetry preserved in ./artifacts/pick-up/auth-service-v1.2.0
 ```
 
 ---
 
 ### Step 5: Synthesizing Phase 4 Compliance Deliverables (`Phase 4: Report`)
 
-With raw telemetry captured in `./evidence/auth-service-v1.2.0`, the pipeline executes [`scripts/grc_reporter.py`](../scripts/grc_reporter.py) (automatically at the end of `./grc scan` or manually via `./grc report`). 
+With raw telemetry captured in `./artifacts/pick-up/auth-service-v1.2.0`, the pipeline executes [`scripts/grc_reporter.py`](../scripts/grc_reporter.py) (automatically at the end of `./grc scan` or manually via `./grc report`). 
 
 The reporting engine normalizes findings across all engines, calculates FedRAMP High SLA remediation windows, evaluates full NIST SP 800-53 Rev. 5 control coverage, validates the 37-rule AST baseline, and seals all deliverables with SHA-256 hashes:
 
 ```bash
-./grc report -e ./evidence/auth-service-v1.2.0
+./grc report -e ./artifacts/pick-up/auth-service-v1.2.0
 ```
 
 **Terminal Output:**
@@ -213,7 +220,7 @@ The reporting engine normalizes findings across all engines, calculates FedRAMP 
 ========================================================================
  GRC Phase 4 Compliance Reporting Engine (SCR/SCN Synthesis)
 ========================================================================
- [*] Ingesting telemetry from: ./evidence/auth-service-v1.2.0
+ [*] Ingesting telemetry from: ./artifacts/pick-up/auth-service-v1.2.0
  [*] Ingestion Summary:
      - Semgrep AST Findings : 3
      - Gitleaks Secrets     : 0
@@ -241,7 +248,7 @@ The reporting engine normalizes findings across all engines, calculates FedRAMP 
  [*] Sealing Evidence Package with Cryptographic Checksums (sha256sum)...
      -> Hashed 12 evidence artifacts into sha256sum manifest.
 
-[SUCCESS] Phase 4 SCR/SCN Deliverables generated in ./evidence/auth-service-v1.2.0:
+[SUCCESS] Phase 4 SCR/SCN Deliverables generated in ./artifacts/pick-up/auth-service-v1.2.0:
   ├── poam_data.md           (FedRAMP High POA&M Remediation Schedule)
   ├── controls.md            (NIST SP 800-53 Rev. 5 Traceability Matrix)
   ├── ruleset_validation.md  (37-Rule Baseline Audit Verification Log)
@@ -253,14 +260,14 @@ The reporting engine normalizes findings across all engines, calculates FedRAMP 
 #### Inspecting the Generated `poam_data.md` (Sample)
 
 ```bash
-cat ./evidence/auth-service-v1.2.0/poam_data.md | head -n 25
+cat ./artifacts/pick-up/auth-service-v1.2.0/poam_data.md | head -n 25
 ```
 
 ```markdown
 # Plan of Action and Milestones (POA&M)
 
 > **Generated**: 2026-10-15T12:55:00.000000+00:00  
-> **Source Evidence**: `evidence/auth-service-v1.2.0`  
+> **Source Evidence**: `artifacts/pick-up/auth-service-v1.2.0`  
 > **SLA Framework**: FedRAMP High (High: 30d, Moderate/Medium: 90d, Low: 180d)  
 > **Total Open Items**: 7  
 
@@ -287,9 +294,9 @@ To uphold the core zero-persistence hygiene principle ([`README.md` Section 3](.
 
 **Terminal Output:**
 ```text
-[*] Destroying ephemeral workspace: /Users/byronturner-pro/Desktop/GRC-x/ephemeral_workspace
+[*] Destroying ephemeral workspace: /Users/byronturner-pro/Desktop/GRC-xMINI/ephemeral_workspace
     -> Recursively removed read-only workspace directory.
-[*] Deleting processed bundle: /Users/byronturner-pro/Desktop/GRC-x/auth-service-v1.2.0.bundle
+[*] Deleting processed bundle: /Users/byronturner-pro/Desktop/GRC-xMINI/auth-service-v1.2.0.bundle
     -> Bundle file deleted.
 [SUCCESS] Ephemeral cleanup complete. Workspace restored to pristine state.
 ```
@@ -346,6 +353,6 @@ fatal: error reading bundle object
 | :--- | :--- | :--- | :--- | :--- |
 | **Phase 1** | Pull & Verify | `./grc bundle verify` | Verified SHA-256 digest | Prevents ingestion of tampered or corrupted bundles |
 | **Phase 2** | Restore | `./grc bundle restore` | `ephemeral_workspace/`, `bundle_provenance.json` | `chmod 0444` write-lock prevents malicious script mutation |
-| **Phase 3** | Analyze | `./grc scan` (`grc-scanner:local`) | 7 raw JSON/XML scanner reports | `--network none` kernel air-gap guarantees zero telemetry leakage |
+| **Phase 3** | Analyze | `./grc scan` (`grc-scanner:local` + host-native) | 7 container + 3 host-native engine outputs | `--network none` kernel air-gap guarantees zero telemetry leakage |
 | **Phase 4** | Report | `./grc report` (`grc_reporter.py`) | `poam_data.md`, `controls.md`, `ruleset_validation.md`, `scr_scn_package.json`, `sha256sum` | Standardized FedRAMP High POA&M, NIST 800-53 matrix & cryptographic seal |
 | **Phase 5** | Clean | `./grc bundle clean` | Clean workstation | Zero residual data leakage; pristine auditor hygiene |

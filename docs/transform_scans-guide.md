@@ -69,24 +69,24 @@ In day-to-day federal, defense, and enterprise compliance operations, GRC analys
 ## 2. Prerequisites, Workstation Desktop Navigation & Docker Isolation
 
 ### 2.1 Workstation Terminal / Command Prompt Navigation
-When using GRCx, the project folder typically resides directly on the user's **Desktop** (`Desktop/GRC-x`). Before executing commands, open your system shell and navigate to the project directory:
+When using GRC-xMINI, the project folder typically resides directly on the user's **Desktop** (`Desktop/GRC-xMINI`). Before executing commands, open your system shell and navigate to the project directory:
 
 #### 🪟 Windows (Command Prompt `cmd.exe`)
 Open **Command Prompt** (search `cmd` in the Start Menu) and navigate to the Desktop folder:
 ```cmd
-cd %USERPROFILE%\Desktop\GRC-x
+cd %USERPROFILE%\Desktop\GRC-xMINI
 ```
 
 #### 🪟 Windows (PowerShell)
 Open **PowerShell** and navigate to the Desktop folder:
 ```powershell
-cd $HOME\Desktop\GRC-x
+cd $HOME\Desktop\GRC-xMINI
 ```
 
 #### 🍎 macOS (Terminal)
 Open **Terminal** (`Cmd + Space`, type `Terminal`) and navigate to the Desktop folder:
 ```bash
-cd ~/Desktop/GRC-x
+cd ~/Desktop/GRC-xMINI
 ```
 
 ---
@@ -118,7 +118,7 @@ A Windows user only needs **Python 3.9+** installed (available from `python.org`
 
 1. Open **Command Prompt** or **PowerShell** and navigate to your desktop folder:
    ```cmd
-   cd %USERPROFILE%\Desktop\GRC-x
+   cd %USERPROFILE%\Desktop\GRC-xMINI
    ```
 2. Drop your scan and previous POA&M files into the **`artifacts\drop-off\`** folder.
 3. Run the engine interactively:
@@ -148,14 +148,14 @@ python .\scripts\transform_scans.py `
 ### 3.3 Git Bash on Windows
 If Git for Windows is installed, open **Git Bash** on your Desktop:
 ```bash
-cd ~/Desktop/GRC-x
+cd ~/Desktop/GRC-xMINI
 python scripts/transform_scans.py --scan tenable_monthly_scan.csv --previous-open previous_open_poam.xlsx --draft-remediations y
 ```
 
 ### 3.4 Windows Subsystem for Linux (WSL2)
 Inside WSL2 (Ubuntu/Debian), the `./grc` shell wrapper runs natively:
 ```bash
-cd ~/Desktop/GRC-x
+cd ~/Desktop/GRC-xMINI
 ./grc transform --scan tenable_monthly_scan.csv --previous-open previous_open_poam.xlsx --draft-remediations y
 ```
 
@@ -168,7 +168,7 @@ macOS analysts execute the engine using the root `./grc` CLI dispatcher or direc
 ### 4.1 Interactive Drop-In Mode (Recommended for Analyst Workflow)
 1. Open **Terminal** and navigate to your desktop folder:
    ```bash
-   cd ~/Desktop/GRC-x
+   cd ~/Desktop/GRC-xMINI
    ```
 2. Drop your scan export (`.csv` or `.xlsx`) and previous OPEN POA&M (`.xlsx`) into the **`artifacts/drop-off/`** folder.
 3. Run `./grc transform` with no arguments:
@@ -178,7 +178,7 @@ macOS analysts execute the engine using the root `./grc` CLI dispatcher or direc
 4. **Interactive Prompts**:
    * **Primary Scan Selection**:
      ```text
-     === GRCx Standalone FedRAMP POA&M Scan Transformer ===
+     === GRC-xMINI Standalone FedRAMP POA&M Scan Transformer ===
        [*] Scan / Workbook files (.csv, .xlsx) detected in 'artifacts/drop-off/':
            [1] aws_inspector_scan.csv
            [2] previous_open_poam.xlsx
@@ -227,7 +227,7 @@ Ingest up to 5 scans simultaneously into the exact same POA&M tracker:
   --scan aws_inspector_scan.csv \
   --previous-open previous_open_poam.xlsx \
   --draft-remediations y \
-  --output-dir ./evidence/poam-consolidated-cycle
+  --output-dir ./artifacts/pick-up/poam-consolidated-cycle
 ```
 
 ---
@@ -324,5 +324,5 @@ Every transformation run writes two deliverables into `--output-dir` (default: `
 | **`poam_transform_summary.md`** | Markdown (`.md`) | Human-readable SLA Breach & Finding Age summary table that can be previewed directly inside **Cursor** (`Cmd+Shift+V` / `Ctrl+Shift+V`). |
 
 All files can be accessed immediately on your workstation under:
-* **macOS / Linux**: `~/Desktop/GRC-x/artifacts/pick-up/<YYYY-MM-DD_HHMMSS>/`
-* **Windows**: `%USERPROFILE%\Desktop\GRC-x\artifacts\pick-up\<YYYY-MM-DD_HHMMSS>\`
+* **macOS / Linux**: `~/Desktop/GRC-xMINI/artifacts/pick-up/<YYYY-MM-DD_HHMMSS>/`
+* **Windows**: `%USERPROFILE%\Desktop\GRC-xMINI\artifacts\pick-up\<YYYY-MM-DD_HHMMSS>\`
