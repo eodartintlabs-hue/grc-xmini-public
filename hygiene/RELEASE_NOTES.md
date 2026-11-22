@@ -18,7 +18,7 @@
 </p>
 
 > **Project**: GRCx — The GRC eXperience  
-> **Current release**: `v1.5.3 — Iwakuni` (Restricted Beta / Integration Testing)  
+> **Current release**: `v1.5.4 — Iwakuni` (Restricted Beta / Integration Testing)  
 > **Maintainer**: Byron Turner  
 > This file records **shipped** changes only. Commit and author accountability is tracked in [`PATCH_LOG.md`](PATCH_LOG.md). Planned work lives in [`ROADMAP.md`](ROADMAP.md). Versioning, codenames, and the release procedure live in [`RELEASING.md`](RELEASING.md).
 
@@ -28,6 +28,7 @@
 
 | Version | Codename | Date | Type | Commit | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [`v1.5.4`](#v154--iwakuni) | Iwakuni | 2026-11-21 | Patch | `_TBD after tagging_` | FIPS 140-3 Language Profiles Architecture, CMVP #5247 & Parity Harness: Modularized static cryptographic discovery across 7 language profiles under `scripts/fips_profiles/` (`python`, `go`, `java`, `node`, `native`, `rust`, `dotnet`) with zero behavior change; added Go Cryptographic Module NIST FIPS 140-3 Active Certificate #5247 to `rules/cmvp_catalog.json` (v1.1.0); added comprehensive 67-test profile unit test suite (`127/127` unit tests passing) and expanded 9-deliverable golden parity gate (`GRC_REQUIRE_KB_GOLDENS=1`); reconciled `ARCHITECTURE.md` Engine #8 counts and cleaned stale `R8` roadmap entry |
 | [`v1.5.3`](#v153--iwakuni) | Iwakuni | 2026-11-16 | Bug Fix | `916a7ef` | Git bundle container/security hardening & Quartet sync (`XC-H3`, `R8`, `DR-H2` in `GRC-xMINI`; paired with `GRC-xBOT v1.5.3`, `GRC-xTEST v1.5.3`, `GRC-xCLOUD v0.2.1`): enforced `-c core.hooksPath=/dev/null`, `-c protocol.file.allow=never`, `-c safe.directory=*`, and `GIT_LFS_SKIP_SMUDGE=1` in `scripts/grc_bundle.py`, ran `git bundle verify` inside a container-safe temporary bare repo (`DR-H2`), added `provenance_collision` detection & overwrite for spoofed in-bundle `bundle_provenance.json` (`R8`), added regression tests (`test_xch3_git_hardening_flags_and_r8_provenance_collision`), and renamed `KESTRELBRIDGE_FIPS_REVIEW_v2_RESPONSE.md` -> `KESTRELBRIDGE_FIPS_REVIEW_v2_DEBATE.md` |
 | [`v1.5.2`](#v152--iwakuni) | Iwakuni | 2026-11-15 | Bug Fix | `cae9c90` | Priority 3–5 FIPS reconciliation, component scoping & operational hardening (`H4`, `M6` in `GRC-xBOT v1.5.2`; `H5`, `H7`, `M1`, `M3`, `M4`, `M5`, `M7`, `M8` in `GRC-xMINI` & `GRC-xTEST v1.5.2`): added Historical FIPS 140-2 detection (`FAIL_HISTORICAL_FIPS` / `FAIL_HISTORICAL_CERT`) and `FIPSDiscovery` > `CryptoScan` `verification_items` superseding; scoped OE signals per component sub-tree + Dockerfile Python OpenSSL linkage detection (and rebuilt KestrelBridge `v2.0.0` source-built cryptography bundles); added `--fail-on`, `<bundle-stem>@<ref>` naming + `target.checked_out_ref`, trusted provenance lookup, `checksum_status: "NOT_CHECKED"`, Docker preflight + `--host-only`, same-second `_2` auto-dir collision suffix, `55` unit tests (`8/8` suite runners passing), updated docs, and tracked `KESTRELBRIDGE_FIPS_REVIEW_v3.md` |
 | [`v1.5.1`](#v151--iwakuni) | Iwakuni | 2026-11-15 | Bug Fix | `bf0143d` | Priority 1–2 KestrelBridge & FIPS integrity patch (`H1`, `H2`, `H3`, `M2 v2`, `H6`): rebuilt KestrelBridge bundles with `HEAD` and guarded `grc_bundle.py` against empty `HEAD`-less checkouts (auto-cleanup + multi-tag `--ref` skip warnings); blocked `.bundle` files passed as `-w` in `fips_discovery.py` and `crypto_lib_scan.py`; added `scope.files_inspected` to Schema v1.0.0, `stderr` warnings / `--allow-empty` / exit `2` on `0` inspected files in `fips_discovery.py`, and `NOT ASSESSED (No Assessable Files Found)` posture in `grc_reporter.py`; updated `GRC-xTEST/scripts/verify_pipeline.sh` across all 16 bundles (`18` tag/ref snapshots) with exact KestrelBridge baseline assertions |
@@ -51,6 +52,32 @@
 | [`v1.0.2`](#v102--yokosuka) | Yokosuka | 2026-10-18 | Docs | `3445ac6` | Docs reorganized into `amplifying-info/`, `testing/`, `hygiene/` |
 | [`v1.0.1`](#v101--yokosuka) | Yokosuka | 2026-10-18 | Docs | `d038e81` | Codename adoption, release tracking files, live demo runbook |
 | [`v1.0.0`](#v100--yokosuka) | Yokosuka | 2026-10-18 | Beta baseline | `9bc27c3` | Initial 5-phase bundle and AMI review pipeline |
+
+---
+
+## v1.5.4 — Iwakuni
+
+**FIPS 140-3 Language Profiles Architecture, CMVP #5247 & Parity Harness** · November 21, 2026 · Tag `v1.5.4`
+
+This patch release restructures static cryptographic discovery under `scripts/fips_profiles/` with zero behavior change, expands the FIPS 140-3 CMVP catalog with Active NIST Certificate #5247, locks the 9-deliverable golden parity gate, and adds comprehensive profile unit tests:
+
+1. **Go Cryptographic Module NIST FIPS 140-3 Certificate #5247 (`rules/cmvp_catalog.json` v1.1.0)**:
+   - Added Active NIST FIPS 140-3 Certificate `#5247` (`v1.0.0`, Geomys LLC / Go Cryptographic Module) to `rules/cmvp_catalog.json`.
+
+2. **Phase 0 Golden Parity Gate & Harness (`testing/test_fips_profile_parity.py`)**:
+   - Expanded the synthetic polyglot parity fixture (`grc_fixtures.create_fips_polyglot_parity_fixture`) and locked 9 normalized deliverables across all 7 targets (synthetic-polyglot + 6 KestrelBridge targets).
+   - Enforced strict release gate `GRC_REQUIRE_KB_GOLDENS=1` and locked lightweight `grc_reporter` POA&M / cross-engine deduplication parity.
+
+3. **Phase A Zero-Behavior-Change Language Profile Restructure (`scripts/fips_profiles/`)**:
+   - Modularized `scripts/fips_discovery.py` source scanners across 7 dedicated profile modules: `python.py` (AST visitor), `go.py`, `java.py`, `node.py`, `native.py`, `rust.py`, and `dotnet.py` with zero behavior change.
+   - Retained 100% Python stdlib zero-dependency contract, acyclic import guarantees, and backward-compatible re-exports on `fips_discovery.py`.
+
+4. **Comprehensive Profile Unit Test Suite (`testing/test_fips_profiles.py`)**:
+   - Added 67 unit tests covering `TestProfileRegistry` invariants and per-profile should-match and should-not-match tests across all supported detector families (hashes, ciphers/modes, key sizes/curves, TLS, PRNG misuse, approved-mode signals, and syntax error resilience), bringing total unit tests to `127/127` passing.
+
+5. **Architecture & Roadmap Reconciliation**:
+   - Reconciled `amplifying-info/ARCHITECTURE.md` §2.5 for Engine #8 (`fips_discovery.py` with internal `fips_profiles/` modules) and consistent 8-engine count (`R7`).
+   - Cleaned stale `R8` mention from `hygiene/ROADMAP.md` and slotted `v1.6.0 — Zama`.
 
 ---
 

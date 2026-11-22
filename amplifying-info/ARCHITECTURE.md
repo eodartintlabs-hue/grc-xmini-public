@@ -17,9 +17,10 @@
 </p>
 
 > **Classification**: Internal DevSecOps & Security Compliance Architecture Specification  
+> **Active Release**: `v1.5.4 — Iwakuni` (Restricted Beta)  
 > **Target Workstation**: Apple Silicon (`arm64` / M-Series SoC)  
 > **Runtime Isolation**: Linux Kernel Namespace (`debian:bookworm-slim`, `--network none`, `:ro` Bind Mounts)  
-> **Host Python Footprint**: 100% Python 3 Standard Library (`0` Host Third-Party Packages)  
+> **Host Python Footprint**: 100% Python 3 Standard Library (`0` Host Third-Party Packages; 8 Host-Native Engines + 7 Containerized OSS Scanners)  
 
 ---
 
@@ -104,39 +105,47 @@
 
 ### 2.5 Custom Orchestration & Compliance Engines
 
+GRC-xMINI implements **8 host-native Python 3 standard-library compliance and testing engines** (`transform_scans.py`, `grc_bundle.py`, `crypto_lib_scan.py`, `grc_ami.py`, `sbom_analyzer.py`, `grc_reporter.py`, `grc_test.py`, and `fips_discovery.py`) coordinated by the Unified CLI Dispatcher (`./grc`) alongside shared utilities (`scripts/grc_common.py`, `scripts/grc_fixtures.py`). During a full `./grc scan all` run, the **7 containerized open-source scanning engines** (§2.6) execute in `grc-scanner:local` (`--network none`) alongside the **3 host-native Phase 3 scanners** (`crypto_lib_scan.py`, `fips_discovery.py`, `sbom_analyzer.py` — 10 Phase 3 scanning/applicability engines total), feeding into Phase 4 synthesis (`grc_reporter.py`).
+
 #### Unified CLI Dispatcher (`./grc`)
 * **Classification**: `[Custom-Made Tool]`
-* **General Purpose**: The master command-line interface and dispatch wrapper written for the audit workstation. It normalizes all sub-commands (`bundle`, `ami`, `scan`, `report`, `crypto-scan`, `sbom-analyze`, `docker-build`, `fetch`), validates pre-flight dependencies, and provides intuitive ANSI-colored operator feedback.
+* **General Purpose**: The master command-line interface and dispatch wrapper written for the audit workstation. It normalizes all sub-commands (`transform`, `bundle`, `ami`, `scan`, `fips`, `crypto`, `sbom`, `report`, `test`, `docker-build`, `fetch`), validates pre-flight dependencies, and provides intuitive ANSI-colored operator feedback.
 * **Item Produced**: Interactive CLI execution workflows, standardized terminal outputs, exit status codes, and automated command routing between host scripts and Docker containers.
 * **Individual Cost**: **$0** (Proprietary / in-house custom code developed for this pipeline).
 
-#### Git Bundle Extraction & Verification Engine (`scripts/grc_bundle.py`)
+#### Scan-to-FedRAMP POA&M Transformation Engine (`scripts/transform_scans.py` — Engine #1)
 * **Classification**: `[Custom-Made Tool]`
-* **General Purpose**: A zero-dependency Python script responsible for Phase 1 (cryptographic verification) and Phase 2 (ephemeral restore) of Git release bundles. It calculates SHA-256 digests, executes `git bundle verify`, restores ref trees into an isolated workspace, and locks all files with `chmod 0444`.
-* **Item Produced**: `bundle_provenance.json` (cryptographic metadata, bundle SHA-256, target commit ID, and restoration timestamp) and the read-only locked `ephemeral_workspace/`.
+* **General Purpose**: Standalone, zero-dependency Python engine (`./grc transform`) that ingests multi-vendor vulnerability exports (**Tenable**, **AWS Inspector**, **Qualys VMDR**, **Wiz** in `.csv`/`.xlsx`) and reconciles them against a previous **OPEN FedRAMP POA&M** (`.xlsx`), transitioning remediated items to the **CLOSED** tab, enforcing FedRAMP High SLA clocks (30/90/180 days), and enriching advisories against offline CISA KEV and vendor references.
+* **Item Produced**: Timestamped FedRAMP POA&M workbooks (`.xlsx`), SLA breach/age reports, and `sha256sum`-sealed analyst deliverables in `artifacts/pick-up/`.
+* **Individual Cost**: **$0** (In-house custom Python script; 100% Python standard library).
+
+#### Git Bundle Extraction & Verification Engine (`scripts/grc_bundle.py` — Engine #2)
+* **Classification**: `[Custom-Made Tool]`
+* **General Purpose**: A zero-dependency Python script responsible for Phase 1 (cryptographic verification) and Phase 2 (ephemeral restore) of Git release bundles. It calculates SHA-256 digests, executes hardened `git bundle verify` / unbundling (`core.hooksPath=/dev/null`, `protocol.file.allow=never`), restores ref trees into an isolated workspace, and locks all files with `chmod 0444`.
+* **Item Produced**: `bundle_provenance.json` (cryptographic metadata, bundle SHA-256, `<bundle-stem>@<ref>` identifier, target commit ID, and restoration timestamp) and the read-only locked `ephemeral_workspace/`.
 * **Individual Cost**: **$0** (In-house custom Python script; relies exclusively on Python standard library).
 
-#### AMI EBS Snapshot Cold-Mount Engine (`scripts/grc_ami.py`)
+#### Static Cryptographic Dependency & Module Inventory (`scripts/crypto_lib_scan.py` — Engine #3)
+* **Classification**: `[Custom-Made Tool]`
+* **General Purpose**: Parses dependency manifests (`requirements.txt`, `pyproject.toml`, `package.json`, `pom.xml`, `build.gradle`, `Cargo.toml`, `go.mod`) and shared libraries (`libssl.so*`, `libcrypto.so*`) against `rules/crypto_catalog.json` (v1.1.0) to flag EOL/deprecated cryptographic packages (`FAIL_*`), identify non-validated modules (`NOT_VALIDATED`), and surface `CAPABLE_IF_CONFIGURED` libraries (`CANNOT_DETERMINE_STATICALLY`) for human or runtime FIPS 140-3 verification.
+* **Item Produced**: `crypto_findings.json` and `crypto_matrix.md` detailing discovered cryptographic dependencies, version baselines, `fips_status`, AOC-09 / SC-13 / SI-7 tags, and verification guidance.
+* **Individual Cost**: **$0** (In-house custom Python script).
+
+#### AMI EBS Snapshot Cold-Mount Engine (`scripts/grc_ami.py` — Engine #4)
 * **Classification**: `[Custom-Made Tool]`
 * **General Purpose**: Automates the ingestion, KMS customer-managed key (CMK) encryption verification, and read-only cold-mounting of AWS EBS volume snapshots associated with Amazon Machine Images (AMIs) without booting or executing the underlying virtual machine.
 * **Item Produced**: `ami_provenance.json` (AMI ID, snapshot ID, KMS key ARN, guest OS detection from `/etc/os-release`, and mount telemetry) and the cold-mounted filesystem at `ephemeral_ami_workspace/mnt`.
 * **Individual Cost**: **$0** (In-house custom Python script with built-in `--mock` mode for offline execution).
 
-#### Static Cryptographic Dependency & Module Inventory (`scripts/crypto_lib_scan.py`)
+#### CycloneDX / SPDX to DISA STIG Applicability Mapper (`scripts/sbom_analyzer.py` — Engine #5)
 * **Classification**: `[Custom-Made Tool]`
-* **General Purpose**: Parses dependency manifests (`requirements.txt`, `pyproject.toml`, `package.json`, `pom.xml`, `go.mod`) and shared libraries (`libssl.so*`, `libcrypto.so*`) against `rules/crypto_catalog.json` (v1.1.0) to flag EOL/deprecated cryptographic packages (`FAIL_*`), identify non-validated modules (`NOT_VALIDATED`), and surface `CAPABLE_IF_CONFIGURED` libraries (`CANNOT_DETERMINE_STATICALLY`) for human or runtime FIPS 140-3 verification.
-* **Item Produced**: `crypto_findings.json` and `crypto_matrix.md` detailing discovered cryptographic dependencies, version baselines, `fips_status`, AOC-09 / SC-13 tags, and verification guidance.
-* **Individual Cost**: **$0** (In-house custom Python script).
-
-#### CycloneDX / SPDX to DISA STIG Applicability Mapper (`scripts/sbom_analyzer.py`)
-* **Classification**: `[Custom-Made Tool]`
-* **General Purpose**: Ingests CycloneDX and SPDX SBOM JSON documents, indexes software components (web servers, database engines, operating systems, runtime packages), and cross-references them against DISA STIG and DoD Cloud Computing SRG benchmarks.
+* **General Purpose**: Ingests CycloneDX and SPDX SBOM JSON documents, indexes software components (web servers, database engines, operating systems, runtime packages), and cross-references them against [`rules/stig_catalog.json`](../rules/stig_catalog.json) DISA STIG and DoD Cloud Computing SRG benchmarks.
 * **Item Produced**: `stig_applicability.json` and `stig_matrix.md` identifying exact STIG IDs, benchmark version titles, and applicable security profiles required for system accreditation.
 * **Individual Cost**: **$0** (In-house custom Python script).
 
-#### Phase 4 SCR/SCN Compliance Reporting Engine (`scripts/grc_reporter.py`)
+#### Phase 4 SCR/SCN Compliance Reporting Engine (`scripts/grc_reporter.py` — Engine #6)
 * **Classification**: `[Custom-Made Tool]`
-* **General Purpose**: The central synthesis and compliance engine. It normalizes finding payloads from all 7 security scanners, calculates FedRAMP High SLA remediation deadlines (30/90/180 days), evaluates full NIST SP 800-53 Rev. 5 control coverage, validates the 37-rule AST baseline, and seals all deliverables.
+* **General Purpose**: The central synthesis and compliance engine. It normalizes and deduplicates finding payloads across all 7 containerized security scanners and the host-native cryptographic, FIPS 140-3, and SBOM STIG engines, calculates FedRAMP High SLA remediation deadlines (30/90/180 days), evaluates full NIST SP 800-53 Rev. 5 control coverage, validates the 37-rule AST baseline, and seals all deliverables.
 * **Item Produced**: 
   1. `poam_data.md` (FedRAMP POA&M remediation table with vulnerability IDs, severities, and SLA deadlines)
   2. `controls.md` (NIST SP 800-53 Rev. 5 implementation matrix)
@@ -145,11 +154,23 @@
   5. `sha256sum` (Cryptographic manifest sealing all raw and processed evidence)
 * **Individual Cost**: **$0** (In-house custom Python script).
 
-#### Declarative Baseline Ruleset & Crypto Catalog
+#### Comprehensive Invariant & Golden Parity Test Engine (`scripts/grc_test.py` — Engine #7)
+* **Classification**: `[Custom-Made Tool]`
+* **General Purpose**: Host-native verification and regression test runner (`./grc test`) orchestrating the Python `unittest` suite (`testing/test_*.py`), golden parity gates (`testing/fips_parity.py`), and end-to-end invariant checks across every host-native compliance engine.
+* **Item Produced**: Deterministic pass/fail verification matrices and release-gate enforcement (`GRC_REQUIRE_KB_GOLDENS=1`).
+* **Individual Cost**: **$0** (In-house custom Python script).
+
+#### Static Cryptographic Discovery, CBOM & FIPS 140-3 Assessment Engine (`scripts/fips_discovery.py` — Engine #8)
+* **Classification**: `[Custom-Made Tool]`
+* **General Purpose**: Evaluates static evidence of FIPS 140-3 module validation, approved-mode configuration intent, and algorithm/protocol conformance across application code, dependency manifests, container/IaC configs (`Dockerfile`, Kubernetes YAML, Terraform, Packer, `nginx.conf`), and OS rootfs configs (`/etc/default/grub`, `/etc/crypto-policies/config`, `openssl.cnf`, `java.security`). Source-code inspection is organized internally via [`scripts/fips_profiles/`](../scripts/fips_profiles/) (`python` AST profile plus `go`, `java`, `node`, `native`, `rust`, and `dotnet` comment-stripping lexical profiles — internal profile modules within the single `FIPSDiscovery` engine, never separate engines). Evaluates against [`rules/fips_algorithm_policy.json`](../rules/fips_algorithm_policy.json), [`rules/cmvp_catalog.json`](../rules/cmvp_catalog.json) (`v1.1.0`, including Active NIST FIPS 140-3 Certificate `#5247` for Go Cryptographic Module v1.0.0), and [`rules/crypto_catalog.json`](../rules/crypto_catalog.json) (`v1.1.0`).
+* **Item Produced**: `fips_findings.json` (Finding Envelope `v1.0.0`), `cbom.cdx.json` (CycloneDX 1.6 CBOM), `fips_findings.sarif` (SARIF 2.1.0), `cmvp_mapping.md`, `fips_assessment.md`, `fips_provenance.json`, and `sha256sum`.
+* **Individual Cost**: **$0** (In-house custom Python script; 100% Python 3.9+ standard library).
+
+#### Declarative Baseline Ruleset & Externalized Policy Catalogs (`rules/`)
 * **Classification**: `[Custom-Made Tool]` / `[Policy]`
-* **General Purpose**: High-assurance policy definitions comprising [`rules/custom-baseline-ruleset.yaml`](../rules/custom-baseline-ruleset.yaml) (37 tailored Semgrep AST rules across Python, Go, Java, JS/TS) and [`rules/crypto_catalog.json`](../rules/crypto_catalog.json) (FIPS 140 and EOL database).
-* **Item Produced**: Policy rulesets enforced directly by Semgrep and the cryptographic auditor during Phase 3 analysis.
-* **Individual Cost**: **$0** (In-house custom compliance policies tailored for FedRAMP High and DISA STIG).
+* **General Purpose**: High-assurance policy definitions comprising [`rules/custom-baseline-ruleset.yaml`](../rules/custom-baseline-ruleset.yaml) (37 tailored Semgrep AST rules across Python, Go, Java, JS/TS), [`rules/crypto_catalog.json`](../rules/crypto_catalog.json) (`v1.1.0`), [`rules/fips_algorithm_policy.json`](../rules/fips_algorithm_policy.json), [`rules/cmvp_catalog.json`](../rules/cmvp_catalog.json) (`v1.1.0`), [`rules/stig_catalog.json`](../rules/stig_catalog.json), [`rules/severity_policy.json`](../rules/severity_policy.json), and [`rules/finding_schema.json`](../rules/finding_schema.json).
+* **Item Produced**: Policy rulesets and offline reference catalogs enforced by Semgrep and the host-native compliance engines during Phase 3 & Phase 4 analysis.
+* **Individual Cost**: **$0** (In-house custom compliance policies tailored for FedRAMP High, NIST FIPS 140-3, and DISA STIG).
 
 ---
 
@@ -220,12 +241,15 @@
 | **Local Git** | `[Open-Source Tools]` | Cryptographic bundle verification & extraction | Verified ref trees & `git bundle verify` | $0 |
 | **GitHub** | `[Third-Party Service]` | Remote repository & release bundle distribution | Hosted git remotes & companion test fixtures | $0 (Free Tier) |
 | **`./grc`** | `[Custom-Made Tool]` | Unified CLI dispatcher & orchestration | Command routing, pre-flight checks, status outputs | $0 |
-| **`grc_bundle.py`** | `[Custom-Made Tool]` | Phase 1 & 2 Git bundle verification & restore | `bundle_provenance.json` & read-only workspace | $0 |
-| **`grc_ami.py`** | `[Custom-Made Tool]` | Phase 1 & 2 AMI snapshot cold-mount & metadata | `ami_provenance.json` & mounted rootfs | $0 |
-| **`crypto_lib_scan.py`** | `[Custom-Made Tool]` | Cryptographic library deprecation & FIPS inventory | `crypto_findings.json` | $0 |
-| **`sbom_analyzer.py`** | `[Custom-Made Tool]` | CycloneDX to DISA STIG applicability mapper | `stig_applicability.json` | $0 |
-| **`grc_reporter.py`** | `[Custom-Made Tool]` | Phase 4 SCR/SCN synthesis & compliance reporter | `poam_data.md`, `controls.md`, `ruleset_validation.md`, `scr_scn_package.json`, `sha256sum` | $0 |
-| **Baseline Rules & Catalog** | `[Custom-Made Tool]` | 37 AST security rules & FIPS crypto database | Policy definitions for Semgrep & crypto scan | $0 |
+| **`transform_scans.py`** | `[Custom-Made Tool]` | Multi-vendor scan-to-FedRAMP POA&M engine (#1) | Reconciled `.xlsx` POA&M workbooks & SLA reports | $0 |
+| **`grc_bundle.py`** | `[Custom-Made Tool]` | Phase 1 & 2 Git bundle verification & restore (#2) | `bundle_provenance.json` & read-only workspace | $0 |
+| **`crypto_lib_scan.py`** | `[Custom-Made Tool]` | Cryptographic library deprecation & FIPS inventory (#3) | `crypto_findings.json` & `crypto_matrix.md` | $0 |
+| **`grc_ami.py`** | `[Custom-Made Tool]` | Phase 1 & 2 AMI snapshot cold-mount & metadata (#4) | `ami_provenance.json` & mounted rootfs | $0 |
+| **`sbom_analyzer.py`** | `[Custom-Made Tool]` | CycloneDX/SPDX to DISA STIG applicability mapper (#5) | `stig_applicability.json` & `stig_matrix.md` | $0 |
+| **`grc_reporter.py`** | `[Custom-Made Tool]` | Phase 4 SCR/SCN synthesis & compliance reporter (#6) | `poam_data.md`, `controls.md`, `ruleset_validation.md`, `scr_scn_package.json`, `sha256sum` | $0 |
+| **`grc_test.py`** | `[Custom-Made Tool]` | Comprehensive invariant & golden parity test engine (#7) | Engine & unit test verification matrices | $0 |
+| **`fips_discovery.py`** *(incl. `fips_profiles/`)* | `[Custom-Made Tool]` | FIPS 140-3 discovery, CBOM, SARIF & CMVP engine (#8) | `fips_findings.json`, `cbom.cdx.json`, `fips_findings.sarif`, `cmvp_mapping.md`, `fips_assessment.md`, `fips_provenance.json`, `sha256sum` | $0 |
+| **Baseline Rules & Catalogs (`rules/`)** | `[Custom-Made Tool]` | 37 AST security rules & externalized FIPS/CMVP/STIG catalogs | Policy definitions for Semgrep & host-native engines | $0 |
 | **Semgrep OSS** | `[Open-Source Tools]` | AST-based Static Application Security Testing (SAST) | `semgrep_findings.json` | $0 |
 | **Gitleaks** | `[Open-Source Tools]` | Hardcoded secrets & credential detection | `gitleaks_findings.json` | $0 |
 | **Checkov** | `[Open-Source Tools]` | Infrastructure-as-Code (IaC) compliance scanner | `checkov_findings.json` | $0 |

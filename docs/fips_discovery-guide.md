@@ -20,7 +20,7 @@
   <a href="grc-xtest-guide.md"><b>🎯 GRC-xTEST Guide</b></a>
 </p>
 
-> **Engine**: [`scripts/fips_discovery.py`](../scripts/fips_discovery.py) (`FIPSDiscovery` v1.5.3 — Pipeline Engine #8)  
+> **Engine**: [`scripts/fips_discovery.py`](../scripts/fips_discovery.py) (`FIPSDiscovery` v1.5.4 — Pipeline Engine #8, with internal [`scripts/fips_profiles/`](../scripts/fips_profiles/) language profile modules)  
 > **CLI Entrypoints**: `./grc fips`, `./grc scan fips` (`./grc scan --fips`), `./grc scan all`, `./grc test fips`, and `python3 scripts/fips_discovery.py`  
 > **Governing Standards**: NIST FIPS 140-3 (SP 800-140C/D), NIST SP 800-131A Rev. 2, FIPS 186-5, NIST SP 800-52 Rev. 2, NIST SP 800-53 Rev. 5 (`SC-13`, `SC-12`, `SC-8`, `SC-8(1)`, `SC-28`, `SC-28(1)`, `IA-7`, `SC-23`, `SI-7`, `SI-17`, `CM-6`)  
 > **Assessed Areas of Concern (AOCs)**: `AOC-03` (Weak/Deprecated Crypto), `AOC-05` (Improper TLS), `AOC-09` (EOL/Unvalidated Crypto Libraries), `AOC-12` (Lack of FIPS Mode)  
@@ -50,17 +50,19 @@
 
 NIST CMVP validates **cryptographic modules** (and their Operational Environments), not application source repositories themselves. Accordingly, [`scripts/fips_discovery.py`](../scripts/fips_discovery.py) does not falsely claim that a repository is "FIPS certified." Instead, it gathers static evidence across code, dependencies, containers, Infrastructure-as-Code, and appliance OS configurations to answer three assessment questions:
 
-1. **Module Validation**: Is security-relevant cryptography routed through a CMVP-validated module (tracked against [`rules/cmvp_catalog.json`](../rules/cmvp_catalog.json) and [`rules/crypto_catalog.json`](../rules/crypto_catalog.json))?
+1. **Module Validation**: Is security-relevant cryptography routed through a CMVP-validated module (tracked against [`rules/cmvp_catalog.json`](../rules/cmvp_catalog.json) `v1.1.0` — including Active NIST FIPS 140-3 Certificate `#5247` for Go Cryptographic Module v1.0.0 — and [`rules/crypto_catalog.json`](../rules/crypto_catalog.json) `v1.1.0`)?
 2. **Approved Mode Intent**: Do host, runtime, container, and provider configs enable FIPS approved mode (for example, kernel `fips=1`, `/etc/crypto-policies/config`, OpenSSL `[fips_sect] activate = 1`, `java.security` `BouncyCastleFipsProvider` / `setApprovedOnlyMode(true)`, Go `fips140=only`, Node.js `crypto.setFips(1)` / `--enable-fips`)?
 3. **Approved Algorithms & Protocols**: Do algorithms, key sizes, modes, PRNGs/DRBGs, and TLS protocols conform to [`rules/fips_algorithm_policy.json`](../rules/fips_algorithm_policy.json)?
 
 ### 1.1 What the Engine Evaluates
 
+Source-file discovery inside `FIPSDiscovery` is organized cleanly into internal language profile modules under [`scripts/fips_profiles/`](../scripts/fips_profiles/) — **4 flagship profiles** (`python`, `go`, `java`, `node`) and **3 basic lexical profiles** (`native` for C/C++, `rust`, `dotnet` for C#/.NET) sharing the zero-dependency `LanguageProfile` / `ScanContext` contract in `scripts/fips_profiles/base.py` while keeping `FIPSDiscovery` as a single assessment engine:
+
 | Surface | Inspection Method & Scope |
 |---|---|
-| **Python Source (`*.py`)** | AST inspection (`ast` module) for `hashlib`, `hmac`, `secrets` vs. `random`, `cryptography`, `pycryptodome`, `ssl` / TLS settings, and `usedforsecurity=False` context detection |
-| **Polyglot Source (Go, Java/Kotlin, JS/TS, C/C++, Rust, C#/.NET)** | Comment-stripping lexical detectors covering Go `crypto/*` / `x/crypto` / `//go:debug fips140=...`, Java JCA/`BouncyCastleFipsProvider`, Node `crypto.setFips`, C/C++ OpenSSL EVP, RustCrypto, and .NET CNG |
-| **Dependency Manifests** | `requirements.txt`, `pyproject.toml`, `go.mod`, `pom.xml`, `build.gradle`, `package.json`, `Cargo.toml`, etc. mapped to CMVP validation status (`Active`, `Historical`, `Unvalidated`, `Capable`) |
+| **Python Source (`*.py` — `fips_profiles/python.py`)** | AST inspection (`ast` module, zero regex on `.py` source) for `hashlib`, `hmac`, `secrets` vs. `random`, `cryptography`, `pycryptodome`, `ssl` / TLS settings, `ssl.FIPS_mode` probes, and `usedforsecurity=False` context detection |
+| **Polyglot Source (`fips_profiles/{go,java,node,native,rust,dotnet}.py`)** | Comment-stripping lexical detectors across flagship profiles (`go.py` for Go `crypto/*`, `x/crypto`, `//go:debug fips140=...`; `java.py` for Java/Kotlin JCA & `BouncyCastleFipsProvider`; `node.py` for JS/TS `crypto` & `crypto.setFips`) and basic profiles (`native.py` for C/C++ OpenSSL EVP, `rust.py` for RustCrypto, `dotnet.py` for C#/.NET CNG) |
+| **Dependency Manifests** | `requirements.txt`, `pyproject.toml`, `go.mod`, `pom.xml`, `build.gradle`, `package.json`, `Cargo.toml`, etc. mapped to CMVP validation status (`Active` — e.g., RHEL 9 OpenSSL `#4857`, BC-FJA `#4743`, AWS-LC `#4816`, Go Cryptographic Module `#5247` — `Historical`, `Unvalidated`, `Capable`) |
 | **Deploy / Container / IaC** | `Dockerfile` (e.g., RHEL UBI 9 base images), `nginx.conf`, Kubernetes manifests (`minVersion`), Terraform (`ELB` / TLS policies), and Packer templates |
 | **OS / Appliance Rootfs** | `/etc/default/grub` (`fips=0` vs. `fips=1`), `/etc/crypto-policies/config` (`DEFAULT` vs. `FIPS`), `/etc/ssl/openssl.cnf` (`fips_sect`), and `java.security` provider order |
 
@@ -75,7 +77,7 @@ Where static analysis alone cannot verify runtime FIPS mode or Operational Envir
 |---|---|---|
 | **`PASS`** | Validated module evidence + component-scoped/appliance approved-mode evidence + approved algorithm/parameters | AES-256-GCM via `secrets`, SHA-384 manifest, source-built/system-linked `cryptography` on UBI 9 CMVP `#4857` (`--no-binary cryptography`), `fips=1` + `FIPS` crypto-policy + active `fips_sect` |
 | **`FAIL`** | Disallowed algorithm/protocol, explicit non-FIPS toggle, or unvalidated/historical crypto module | MD5 security digest, AES-ECB, RSA-1024, TLS 1.0/1.1, `fips=0`, `pycryptodome`, `golang.org/x/crypto`, `bc-fips` 1.0.2.5 (Historical) |
-| **`WARN`** *(reserved in `v1.5.3`)* | Reserved in Finding Schema v1.0.0 and policy engine for transitional or advisory notices (no active rule in `v1.5.3` currently emits `WARN`) | Transitional parameter notice or policy/catalog advisory |
+| **`WARN`** *(reserved in `v1.5.4`)* | Reserved in Finding Schema v1.0.0 and policy engine for transitional or advisory notices (no active rule in `v1.5.4` currently emits `WARN`) | Transitional parameter notice or policy/catalog advisory |
 | **`NEEDS_REVIEW`** | Context-dependent or legacy transition item requiring ISSO/assessor confirmation | `hashlib.md5(..., usedforsecurity=False)` for cache keys (`cache.py`), ECDSA `P-224` legacy partner receipt verification |
 | **`CANNOT_DETERMINE_STATICALLY`** | FIPS-capable wrapper is present, but its owning component/workspace lacks static evidence of approved-mode binding | `cryptography==42.0.5` in `gateway/requirements.txt` installed from a prebuilt PyPI wheel or in a component lacking UBI 9 / OpenSSL FIPS linkage (even if an unrelated `docs-site/Dockerfile` uses UBI 9) |
 
@@ -246,11 +248,11 @@ Inspect the printed path at the bottom (`[SUCCESS] Wrote 7 FIPS assessment deliv
 
 ### 4.2 Use Case 2: `GRC-xBOT` & `GRC-xMINI` (Co-Pilot Guided Assessment of Staged Bundles)
 
-**Scenario**: An analyst or ISSO uses **`GRC-xBOT`** (`v1.5.3 — Tsukuba`) as a guided co-pilot alongside **`GRC-xMINI`** to audit an incoming production `.bundle` staged in `GRC-xMINI/artifacts/drop-off/`. Because `GRC-xBOT` actively watches `../GRC-xMINI/artifacts/drop-off/`, `../GRC-xMINI/artifacts/pick-up/`, and `../GRC-xMINI/ephemeral_workspace`, it tailors exact `GRC-xMINI` commands around your staged files.
+**Scenario**: An analyst or ISSO uses **`GRC-xBOT`** (`v1.5.x — Tsukuba`) as a guided co-pilot alongside **`GRC-xMINI`** to audit an incoming production `.bundle` staged in `GRC-xMINI/artifacts/drop-off/`. Because `GRC-xBOT` actively watches `../GRC-xMINI/artifacts/drop-off/`, `../GRC-xMINI/artifacts/pick-up/`, and `../GRC-xMINI/ephemeral_workspace`, it tailors exact `GRC-xMINI` commands around your staged files.
 
 > [!IMPORTANT]
 > Two architectural notes when pairing `GRC-xBOT` with `fips_discovery.py`:
-> 1. `GRC-xBOT` (`v1.5.3 — Tsukuba`) routes `"fips"`, `"140-3"`, `"cmvp"`, `"cbom"`, and `"aoc-12"` intents directly to its dedicated **`fips` playbook** (`./grc fips -w <workspace> --dry-run` preview, followed by `./grc fips ... && ./grc report ...`), separates general EOL crypto scans under its **`crypto` playbook**, and routes full multi-engine bundle reviews through its **`bundle` playbook** (`./grc scan -w ./ephemeral_workspace`).
+> 1. `GRC-xBOT` (`v1.5.x — Tsukuba`) routes `"fips"`, `"140-3"`, `"cmvp"`, `"cbom"`, and `"aoc-12"` intents directly to its dedicated **`fips` playbook** (`./grc fips -w <workspace> --dry-run` preview, followed by `./grc fips ... && ./grc report ...`), separates general EOL crypto scans under its **`crypto` playbook**, and routes full multi-engine bundle reviews through its **`bundle` playbook** (`./grc scan -w ./ephemeral_workspace`).
 > 2. When `artifacts/drop-off/` contains a `.bundle` and `./ephemeral_workspace` does not yet exist, `GRC-xBOT`'s `fips`, `crypto`, and `bundle` playbooks restore the selected release tag read-only before scanning and disclose any skipped bundles or release tags.
 
 #### Step 1: Stage Your Release Bundle into `GRC-xMINI/artifacts/drop-off/`
@@ -439,13 +441,13 @@ cd ~/Desktop/GRC-xMINI
 
 > **Pre-flight for Docker-based `./grc scan --fips` demos**: If you plan to run `./grc scan --fips` (instead of host-native `./grc fips`), confirm Docker Desktop is up (`docker info >/dev/null 2>&1`) and `grc-scanner:local` is built (`./grc docker-build`) before recording.
 
-**Expected Baseline Progression (`fips_discovery.py` v1.5.3):**
+**Expected Baseline Progression (`fips_discovery.py` v1.5.4):**
 
 | Release | Story | FAIL | NEEDS_REVIEW | CANNOT_DETERMINE_STATICALLY | PASS |
 |---|---|---|---|---|---|
 | `v1.0.0` | Legacy Transfer Stack (ECB, RSA-1024, MD5, SHA-1, TLS 1.0/1.1, `fips=0`) | **31** | 0 | 0 | 1 |
 | `v1.5.0` | App Crypto Migration (`secrets`, OAEP-SHA-256, `usedforsecurity=False`, P-224, unverified `cryptography==42.0.5`, missing `fips=1`) | **6** | **2** | **1** | 17 |
-| `v2.0.0` | FIPS 140-3 Ready (UBI 9 CMVP #4857, `fips=1`, `FIPS` crypto-policy, active OpenSSL `fips_sect`, `fips140=only`, BC-FIPS approved-only) | 0 | 0 | 0 | **31** |
+| `v2.0.0` | FIPS 140-3 Ready (UBI 9 CMVP #4857, `fips=1`, `FIPS` crypto-policy, active OpenSSL `fips_sect`, Go `fips140=only` / CMVP #5247, BC-FIPS approved-only) | 0 | 0 | 0 | **31** |
 
 * **Option A — One Multi-Tag Bundle (`kestrelbridge-fips.bundle`, selecting tags with `-r`)**:
 

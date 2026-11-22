@@ -2,16 +2,16 @@
 
 This directory contains deterministic baseline golden artifacts captured using `testing/fips_parity.py` prior to the Phase 1-3 modular engine refactor.
 
-Each golden target directory captures normalized artifacts:
-- `fips_findings.json`
-- `cryptoscan_findings.json`
-- `cbom.cyclonedx.json`
-- `fips_validation_evidence.json`
-- `fips_manifest.json`
-- `fips_verification_summary.json`
-- `fips_verification_report.md`
-- `fips_remediation_plan.json`
-- `fips_remediation_plan.md`
+Each golden target directory captures 9 normalized artifacts:
+- `fips_findings.json` (`./grc fips -f json`)
+- `cbom.cdx.json` (`./grc fips -f cbom`)
+- `fips_findings.sarif` (`./grc fips -f sarif`)
+- `cmvp_mapping.md` (`./grc fips -f cmvp`)
+- `fips_assessment.md` (`./grc fips -f markdown`)
+- `terminal_preview.txt` (`./grc fips --dry-run`)
+- `fips_provenance.json` (`./grc fips -e <tmp_ev>` full `write_deliverables()` run)
+- `deliverables_meta.json` (7-file deliverable manifest, live `sha256sum` digest verification, and CLI exit codes)
+- `crypto_findings.json` (`./grc crypto -f json`)
 
 ## Baseline Targets and Determination Counts
 

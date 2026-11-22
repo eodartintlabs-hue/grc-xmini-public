@@ -57,7 +57,7 @@ Each minor release gets a codename. Patch releases keep the codename of their mi
 
 | Series | Phase | Theme | Codenames |
 | :--- | :--- | :--- | :--- |
-| `v1.x` | Restricted beta and integration testing | U.S. military installations in Japan | Yokosuka (`v1.0.x`), Kadena (`v1.1.0`), Misawa (`v1.2.0`), Sasebo (`v1.3.x`), Yokota (`v1.4.x`), Iwakuni (`v1.5.x`) |
+| `v1.x` | Restricted beta and integration testing | U.S. military installations in Japan | Yokosuka (`v1.0.x`), Kadena (`v1.1.0`), Misawa (`v1.2.0`), Sasebo (`v1.3.x`), Yokota (`v1.4.x`), Iwakuni (`v1.5.x`), Zama (`v1.6.x`) |
 | `v2.x` | General availability | Hawaiian cities with U.S. military bases | Pearl Harbor (`v2.0.0`), Kaneohe (`v2.1.0`), Wahiawa (`v2.2.0`); unassigned: Kunia, Kekaha |
 
 Tag annotations use this format: `Release v<MAJOR>.<MINOR>.<PATCH> - <Codename>: <Summary>`.

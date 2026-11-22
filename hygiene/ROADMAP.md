@@ -17,7 +17,7 @@
   <a href="../docs/grc-xtest-guide.md"><b>🎯 GRC-xTEST Guide</b></a>
 </p>
 
-> **Current release**: `v1.5.3 — Iwakuni` (Restricted Beta)  
+> **Current release**: `v1.5.4 — Iwakuni` (Restricted Beta)  
 > This file covers **planned** work only. For what has already shipped, see [`RELEASE_NOTES.md`](RELEASE_NOTES.md) and [`PATCH_LOG.md`](PATCH_LOG.md). Versioning and codename rules are in [`RELEASING.md`](RELEASING.md).  
 > Plans may change. A feature is only considered delivered once it appears in the release notes.
 
@@ -25,25 +25,60 @@
 
 ## Where things stand
 
-GRC-xMINI `v1.5.3` provides the 5-phase bundle and AMI review pipeline across eight host-native Python stdlib compliance and testing engines (`transform_scans.py`, `grc_bundle.py`, `grc_ami.py`, `crypto_lib_scan.py`, `fips_discovery.py`, `sbom_analyzer.py`, `grc_reporter.py`, and `grc_test.py`) plus shared `grc_common.py` / `grc_fixtures.py` utilities and externalized `rules/` catalogs (`severity_policy.json`, `stig_catalog.json`, `crypto_catalog.json` `v1.1.0`, `fips_algorithm_policy.json`, `cmvp_catalog.json`, and `finding_schema.json` `v1.0.0`). It pairs the standalone multi-scan Tenable / AWS Inspector / Qualys VMDR / Wiz scan-to-FedRAMP POA&M transformer (`./grc transform`) with host-native FIPS 140-3 conformance discovery, CycloneDX 1.6 CBOM, SARIF 2.1.0, offline NIST CMVP mapping, CI policy gating (`--fail-on`), component-scoped OE signal attribution, `--host-only` scanning, container-hardened Git bundle intake (`XC-H3` / `R8` / `DR-H2`), `<bundle-stem>@<ref>` provenance & collision-safe evidence folders, cross-engine Crypto/FIPS reconciliation, and companion `GRC-xTEST` (`v1.5.3 — Iwakuni`), `GRC-xBOT` (`v1.5.3 — Tsukuba`) & `GRC-xCLOUD` (`v0.2.1 — Himawari`) integration. Next up before `v2.0.0 — Pearl Harbor` general availability are v3 follow-up polish (`R1`–`R5`, `R7`), workstation portability (`./grc doctor`), and hardened GitHub URL intake.
+GRC-xMINI `v1.5.4` provides the 5-phase bundle and AMI review pipeline across eight host-native Python stdlib compliance and testing engines (`transform_scans.py`, `grc_bundle.py`, `grc_ami.py`, `crypto_lib_scan.py`, `fips_discovery.py`, `sbom_analyzer.py`, `grc_reporter.py`, and `grc_test.py`) plus shared `grc_common.py` / `grc_fixtures.py` utilities and externalized `rules/` catalogs (`severity_policy.json`, `stig_catalog.json`, `crypto_catalog.json` `v1.1.0`, `fips_algorithm_policy.json`, `cmvp_catalog.json` `v1.1.0` with Go Cryptographic Module NIST FIPS 140-3 `#5247`, and `finding_schema.json` `v1.0.0`). In `v1.5.4`, `fips_discovery.py` restructured all seven language source analyzers (`python`, `go`, `java`, `node`, `native`, `rust`, `dotnet`) into internal [`scripts/fips_profiles/`](../scripts/fips_profiles/) modules with zero behavior change, backed by a 9-artifact golden parity harness (`testing/fips_parity.py`, `GRC_REQUIRE_KB_GOLDENS=1`), 127 host-native unit tests, and reconciled engine-count documentation (`R7`). Companion repositories stand at `GRC-xTEST` (`v1.5.x — Iwakuni`), `GRC-xBOT` (`v1.5.x — Tsukuba`), and pre-beta `GRC-xCLOUD` (`v0.2.x — Himawari`). Next up before `v2.0.0 — Pearl Harbor` general availability are **`v1.6.0 — Zama`** (FIPS Language Profiles Phase B & Triad minor sync), **`v1.6.1 — Zama`** (Phase C non-core module extraction), and **`v1.7.x`** workstation portability (`./grc doctor`) & hardened GitHub URL intake.
 
 ```mermaid
 flowchart LR
-    I["v1.5.3 — Iwakuni (Shipped)<br/>Bundle Hardening, Reconciliation & Cloud Sync"] --> B["v2.0.0 — Pearl Harbor<br/>GA + Helm auditing + Portability"]
+    I["v1.5.4 — Iwakuni (Shipped)<br/>FIPS Profile Restructure, Parity Gate & Go CMVP #5247"] --> Z["v1.6.0 / v1.6.1 — Zama<br/>Declarative Packs, Flagship FIPS Checks & Module Extraction"]
+    Z --> P["v1.7.x — Pre-GA Follow-Ons<br/>Workstation Portability (./grc doctor) & GitHub Intake"]
+    P --> B["v2.0.0 — Pearl Harbor<br/>GA + Helm auditing"]
     B --> C["v2.1.0 — Kaneohe<br/>Cloud lift, local LLM, OSCAL"]
     C --> D["v2.2.0 — Wahiawa<br/>Supply-chain attestation"]
 ```
 
 | Version | Codename | Focus | Status |
 | :--- | :--- | :--- | :--- |
-| `v1.5.x` | Iwakuni | Review v3 follow-up polish (`R1`–`R5`, `R7`, `R8`), hardened GitHub URL intake (`GRC_GITHUB_HOSTS`), workstation portability (`./grc doctor`), and optional reporter wording refinements | Next |
+| `v1.6.0` | Zama | FIPS Language Profiles Phase B: declarative JSON packs (`rules/profiles/`), `--profiles-dir` & strict catalog loading (`K1`, `K3`), deploy/manifest/signal profile hooks (`B3`/`B3b`), Finding Schema `1.1.0` + `HISTORICAL` (`K2`/`R5`) + mandatory empty-workspace refusal (`R2`), flagship `B5` checks & false-`PASS` fixes, Triad sync (`GRC-xTEST v1.6.0 — Zama`, `GRC-xBOT v1.6.0 — Autopolis` with `R1`/`R3`/`R4`/`R6`), and pre-beta `GRC-xCLOUD v0.x` compatibility gate | Next |
+| `v1.6.1` | Zama | FIPS Discovery Phase C zero-diff module extraction (`fips_catalogs.py`, `fips_deliverables.py`, `fips_cli.py`, fresh-interpreter import-isolation gate, core engine `<= 1,800` lines) | Planned |
+| `v1.7.x` | *TBD (Japan series)* | Pre-`v2.0.0` follow-ons re-slotted from `v1.5.x`: workstation portability (`./grc doctor`, non-root UID/GID, pinned `Dockerfile.scanner`, Colima/Podman/SELinux), hardened GitHub URL intake (`GRC_GITHUB_HOSTS`), and optional CMVP signature / reporter wording refinements | Planned |
 | `v2.0.0` | Pearl Harbor | General availability; Helm chart compliance engine | Planned |
 | `v2.1.0` | Kaneohe | Cloud execution, air-gapped local LLM, NIST OSCAL export, `./grc diff` | Backlog |
 | `v2.2.0` | Wahiawa | Cosign / Sigstore and SLSA provenance checks; container image auditing | Backlog |
 
 ---
 
-## v1.5.x — Iwakuni Follow-Ons: Workstation Portability & Hardened GitHub Intake
+## v1.6.0 — Zama: FIPS Language Profiles, Provenance Hardening & Triad Minor Sync
+
+**Goal.** Complete Phase B of the `FIPSDiscovery` language-profile architecture while keeping `FIPSDiscovery` as a single assessment engine, closing static false-`PASS` gaps across flagship languages, and advancing the Triad (`GRC-xMINI`, `GRC-xTEST`, `GRC-xBOT`) in lockstep alongside a pre-beta `GRC-xCLOUD v0.x` compatibility gate.
+
+**Planned deliverables:**
+
+1. **Declarative JSON rule packs & zero-I/O imports (`B1`, `K1`).** Externalize regex-driven asset patterns for flagship lexical profiles into `rules/profiles/{go,java,node}.json` (keeping Python's AST visitor and non-table conditional logic in Python), precompile and schema-validate packs fail-fast, expose public `DependencyExtractor.resolve_parser` / `grc_common.ECOSYSTEM_ALIASES`, and lazy-load `DEFAULT_CRYPTO_CATALOG` so `crypto_lib_scan` performs zero disk I/O at import time.
+2. **Airtight catalog provenance & strict loading (`B2`, `K3`).** Add `--profiles-dir <path>`, seal loaded profile packs into `engine.catalogs` and `fips_provenance.json`, enforce `load_crypto_catalog(..., strict=True)` in `FIPSDiscovery` (aborting `exit 1` with zero deliverables written on missing/corrupt catalogs), and fix custom-path `rel_label` provenance reporting.
+3. **File-level deploy, manifest & per-language signal evaluation hooks (`B3`, `B3b`).** Route `Dockerfile` / Kubernetes YAML language signals (`scan_deploy_file`), manifest feature checks (`scan_manifest_file`, including Cargo `fips` features), and per-language config-signal evaluation (`evaluate_signal` via `EvaluationAPI` and declarative `CONFLICTING_MODE_FLAGS`) into owning profiles with centralized signal-ownership testing.
+4. **Finding Schema `1.1.0`, `HISTORICAL` status, per-language reporting & mandatory `R2` (`B4`, `K2`/`R5`).** Add `HISTORICAL` to `fips_status` (eliminating contradictory `CAPABLE_IF_CONFIGURED` labels on Historical FIPS 140-2 certificates), add `scope.languages` and a "Languages Assessed" report table, and refuse to write/seal empty-workspace deliverables (`exit 2`) unless `--allow-empty` is explicitly passed (`R2`).
+5. **Flagship `B5` language checks & three must-fix false-`PASS` corrections (`B5`).**
+   - **Go (`B5.1`):** Separate permissive `fips140=on` (`NEEDS_REVIEW`) from strict `fips140=only` (`PASS` citing Active CMVP `#5247` when `GOFIPS140=v1.0.0`/`certified` is pinned), check `go.mod` `go >= 1.24`, and validate `GOFIPS140` build-time module versions.
+   - **Java (`B5.2`):** Require coupled `BouncyCastleFipsProvider` at `security.provider.1` **plus** `approved_only=true` / `setApprovedOnlyMode(true)` for `PASS` (`NEEDS_REVIEW` when uncoupled; `FAIL` when below position 1 or co-registered with non-FIPS `BC`).
+   - **Node.js (`B5.3`):** Separate mutable `--enable-fips` (`NEEDS_REVIEW`) from `--force-fips` (`PASS` with shared-OpenSSL caveat), plus `package.json` `scripts`, `NODE_OPTIONS`, and `OPENSSL_CONF` correlation.
+   - **Python (`B5.4`):** Extend `H7` source-build linkage detection (`--no-binary cryptography`, `PIP_NO_BINARY`) into `requirements*.txt` and `pip.conf`, with explicit stdlib `ssl`/`hashlib` and `uv`/`poetry` static caveats.
+6. **Triad `v1.6.0` minor sync & pre-beta `GRC-xCLOUD` gate (`B6`).** Ship `GRC-xTEST v1.6.0 — Zama` (`B5` fixtures & `1.1.0`/`HISTORICAL` assertions), `GRC-xBOT v1.6.0 — Autopolis` (`scope.languages`/`HISTORICAL` rendering plus `R1` folder collision, `R3` invalid-tag fail-fast, `R4` UTC folder timestamps, and `R6` docs alignment), and verify pre-beta `GRC-xCLOUD` (`v0.x` `Himawari` track) packaging and schema `1.1.0` compatibility without bumping `GRC-xCLOUD` to `v1.6.0`.
+
+---
+
+## v1.6.1 — Zama: Non-Core FIPS Module Extraction (Phase C)
+
+**Goal.** Complete pure, zero-behavior-change extraction of remaining non-core `FIPSDiscovery` responsibilities against re-baselined `v1.6.0` goldens:
+
+- Extract `scripts/fips_catalogs.py` (policy/CMVP/profile-pack loaders, staleness & authenticity helpers, and CMVP version-range matcher).
+- Extract `scripts/fips_deliverables.py` (JSON envelope, CycloneDX 1.6 CBOM, SARIF 2.1.0, Markdown/CMVP reports, terminal preview, provenance, and `sha256sum`-sealed writer).
+- Extract `scripts/fips_cli.py` (argument parser, evidence directory naming, and CLI orchestration), keeping `scripts/fips_discovery.py` as the executable CLI entrypoint (`<= 1,800` lines) with all backward-compatible re-exports and a fresh-interpreter import-isolation test.
+
+---
+
+## v1.7.x — Pre-GA Follow-Ons: Workstation Portability & Hardened GitHub Intake
+
+> *Re-slotted from the earlier `v1.5.x` backlog so `v1.5.4` (zero-diff profile restructure) and `v1.6.0`/`v1.6.1` (`Zama` FIPS profiles & Triad sync) ship cleanly first.*
 
 **Problem.** Some defaults in `./grc` and the scanner container assume a specific workstation setup, and remote repository reviews currently require pre-packaged `.bundle` files or local clones.
 
