@@ -1,6 +1,6 @@
-# FIPS & CryptoScan Parity Goldens (Phase 0 Step P0.2)
+# FIPS & CryptoScan Parity Goldens (v1.6.0 Baseline)
 
-This directory contains deterministic baseline golden artifacts captured using `testing/fips_parity.py` prior to the Phase 1-3 modular engine refactor.
+This directory contains deterministic baseline golden artifacts captured using `testing/fips_parity.py` prior to the Phase 1-3 modular engine refactor and re-baselined for GRC-xMINI `v1.6.0` (Zama).
 
 Each golden target directory captures 9 normalized artifacts:
 - `fips_findings.json` (`./grc fips -f json`)
@@ -13,7 +13,7 @@ Each golden target directory captures 9 normalized artifacts:
 - `deliverables_meta.json` (7-file deliverable manifest, live `sha256sum` digest verification, and CLI exit codes)
 - `crypto_findings.json` (`./grc crypto -f json`)
 
-## Baseline Targets and Determination Counts
+## Baseline Targets and Determination Counts (v1.6.0)
 
 | Target | FAIL | NEEDS_REVIEW | CANNOT_DETERMINE_STATICALLY | PASS | Total Findings | files_inspected.total |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -24,6 +24,8 @@ Each golden target directory captures 9 normalized artifacts:
 | `kestrelbridge-v1.5.0` | 6 | 2 | 1 | 17 | 26 | 21 |
 | `kestrelbridge-v2.0.0` | 0 | 0 | 0 | 31 | 31 | 23 |
 | `synthetic-polyglot` | 15 | 1 | 0 | 42 | 58 | 29 |
+| `xtest-b5-positive` | 0 | 0 | 0 | 41 | 41 | 19 |
+| `xtest-b5-negative` | 34 | 3 | 0 | 0 | 37 | 17 |
 
 ### Detailed Target Breakdown
 
@@ -51,6 +53,16 @@ Each golden target directory captures 9 normalized artifacts:
 - **Determination Counts**: 15 FAIL / 1 NEEDS_REVIEW / 0 CANNOT_DETERMINE_STATICALLY / 42 PASS
 - **Files Inspected**: Total 29 (workspace files: 30; python: 3, polyglot_source: 8, manifests: 6, deploy_iac: 8, os_config: 4)
 
+#### 5. `xtest-b5-positive`
+- **Directory**: `GRC-xTEST/fips-fixtures/positive`
+- **Determination Counts**: 0 FAIL / 0 NEEDS_REVIEW / 0 CANNOT_DETERMINE_STATICALLY / 41 PASS
+- **Files Inspected**: Total 19 (workspace files: 19; python: 1, polyglot_source: 6, manifests: 6, deploy_iac: 1, os_config: 5)
+
+#### 6. `xtest-b5-negative`
+- **Directory**: `GRC-xTEST/fips-fixtures/negative`
+- **Determination Counts**: 34 FAIL / 3 NEEDS_REVIEW / 0 CANNOT_DETERMINE_STATICALLY / 0 PASS
+- **Files Inspected**: Total 17 (workspace files: 17; python: 1, polyglot_source: 6, manifests: 4, deploy_iac: 2, os_config: 4)
+
 ## Parity Verification
 
-All 7 targets were verified with `testing/fips_parity.py compare`, achieving 0 diffs across all 9 parity artifacts per target.
+All 9 targets were verified with `testing/fips_parity.py compare`, achieving 0 diffs across all 9 parity artifacts per target.

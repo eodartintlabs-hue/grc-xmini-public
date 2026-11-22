@@ -47,6 +47,7 @@ import grc_reporter  # noqa: E402
 
 GOLDEN_ROOT = TESTING_DIR / "golden" / "fips"
 XTEST_BUNDLES_DIR = REPO_ROOT.parent / "GRC-xTEST" / "bundles"
+XTEST_FIXTURES_DIR = REPO_ROOT.parent / "GRC-xTEST" / "fips-fixtures"
 
 KESTRELBRIDGE_TARGETS: Tuple[Tuple[str, str, Optional[str]], ...] = (
     ("kestrelbridge-fips@v1.0.0", "kestrelbridge-fips.bundle", "v1.0.0"),
@@ -113,6 +114,43 @@ class TestFIPSProfileParity(unittest.TestCase):
                 )
             finally:
                 grc_common.safe_rmtree(ws)
+
+    def test_xtest_b5_fixtures_golden_parity(self) -> None:
+        """Parity check for GRC-xTEST B5 positive and negative fixtures."""
+        fixtures = [
+            ("xtest-b5-positive", XTEST_FIXTURES_DIR / "positive"),
+            ("xtest-b5-negative", XTEST_FIXTURES_DIR / "negative"),
+        ]
+        require_goldens = os.environ.get("GRC_REQUIRE_KB_GOLDENS", "").strip() in {
+            "1",
+            "true",
+            "TRUE",
+            "yes",
+            "YES",
+        }
+
+        for golden_slug, fixture_ws in fixtures:
+            golden_dir = GOLDEN_ROOT / golden_slug
+            if not golden_dir.is_dir():
+                self.fail(f"Missing golden baseline directory: {golden_dir}")
+
+            if not fixture_ws.is_dir():
+                msg = f"GRC-xTEST B5 fixture directory not found: {fixture_ws}"
+                if require_goldens:
+                    self.fail(
+                        f"GRC_REQUIRE_KB_GOLDENS=1 release gate violated: {msg}"
+                    )
+                else:
+                    sys.stderr.write(f"\n[SKIP NOTICE] {msg}\n")
+                    self.skipTest(msg)
+
+            diffs = fips_parity.compare_workspace(fixture_ws, golden_dir)
+            self.assertEqual(
+                diffs,
+                [],
+                f"B5 fixture target '{golden_slug}' drifted from golden baseline:\n"
+                + "\n".join(diffs),
+            )
 
     def test_kestrelbridge_corpus_golden_parity_and_v2_compliant_posture(self) -> None:
         require_kb = os.environ.get("GRC_REQUIRE_KB_GOLDENS") == "1"

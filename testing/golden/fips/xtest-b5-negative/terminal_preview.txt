@@ -1,0 +1,98 @@
+==========================================================================
+  GRC-xMINI · FIPS 140-3 Static Cryptographic Conformance Assessment
+==========================================================================
+  Target Workspace : <WS> (<WS_NAME>)
+  Execution Mode   : DRY-RUN PREVIEW (no deliverables written)
+  Evidence Output  : (stdout / preview)
+  Files Inspected  : 17 (python=1, polyglot_source=6, manifests=4, deploy_iac=2, os_config=4; workspace_total=17)
+--------------------------------------------------------------------------
+  FAIL Findings                  : 34
+  WARN Findings                  : 0
+  Indeterminate / Needs Review   : 3
+  Conformance Indicators (PASS)  : 0
+  CBOM Cryptographic Assets      : 24
+--------------------------------------------------------------------------
+  Languages Assessed:
+    python   files=1  FAIL=6  WARN=0  REVIEW=0  CANT_DET=0  PASS=0  mode=none
+    go       files=1  FAIL=9  WARN=0  REVIEW=1  CANT_DET=0  PASS=0  mode=none
+    java     files=1  FAIL=6  WARN=0  REVIEW=1  CANT_DET=0  PASS=0  mode=none
+    node     files=1  FAIL=3  WARN=0  REVIEW=1  CANT_DET=0  PASS=0  mode=none
+    native   files=1  FAIL=3  WARN=0  REVIEW=0  CANT_DET=0  PASS=0  mode=none
+    rust     files=1  FAIL=2  WARN=0  REVIEW=0  CANT_DET=0  PASS=0  mode=none
+    dotnet   files=1  FAIL=3  WARN=0  REVIEW=0  CANT_DET=0  PASS=0  mode=none
+--------------------------------------------------------------------------
+  [FAIL]                         fips-tls:verification-disabled @ src/bad.go:11
+      TLS X.509 certificate verification disabled
+  [FAIL]                         fips-cfg:dotnet-fips-disabled @ App.config:1
+      .NET enforceFIPSPolicy explicitly disabled
+  [FAIL]                         fips-cfg:go-boringcrypto-cgo-disabled @ Dockerfile:3
+      GOEXPERIMENT=boringcrypto paired with CGO_ENABLED=0 (cgo required)
+  [FAIL]                         fips-cfg:java-fips-provider-not-first @ coregistered-java/conf/java.security:2
+      Java FIPS provider registered at priority 2 instead of security.provider.1
+  [FAIL]                         fips-cfg:java-non-fips-bc-coregistered @ coregistered-java/conf/java.security:3
+      Standard non-FIPS Bouncy Castle provider co-registered alongside FIPS provider (org.bouncycastle.jce.provider.BouncyCastleProvider)
+  [FAIL]                         fips-cfg:crypto-policy-non-fips @ etc/crypto-policies/config:1
+      System cryptographic policy set to non-FIPS profile (LEGACY)
+  [FAIL]                         fips-cfg:kernel-fips-disabled @ etc/default/grub:1
+      Kernel FIPS mode explicitly disabled (fips=0)
+  [FAIL]                         fips-cfg:go-mod-below-1-24 @ go.mod:3
+      Go module version (1.23.0) is below Go 1.24 required for native FIPS 140-3
+  [FAIL]                         fips-cmvp:bc-fips-v1-historical @ pom.xml
+      Historical FIPS 140-2 module certificate only: bc-fips (1.0.2.5)
+  [FAIL]                         fips-alg:md5 @ src/Bad.cs:4
+      Non-approved hash algorithm: MD5
+  [FAIL]                         fips-param:rsa-short-key @ src/Bad.cs:5
+      Insufficient RSA modulus size (< 2048 bits) (1024 bits)
+  [FAIL]                         fips-alg:md5 @ src/Bad.java:6
+      Non-approved hash algorithm: MD5
+  [FAIL]                         fips-mode:aes-ecb @ src/Bad.java:7
+      Insecure block cipher mode: AES-ECB
+  [FAIL]                         fips-tls:deprecated-version @ src/Bad.java:8
+      Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.1
+  [FAIL]                         fips-cfg:openssl-fips-not-activated @ src/bad.c:3
+      OpenSSL FIPS provider not activated in configuration
+  [FAIL]                         fips-alg:md5 @ src/bad.c:4
+      Non-approved hash algorithm: MD5
+  [FAIL]                         fips-mode:aes-ecb @ src/bad.c:5
+      Insecure block cipher mode: AES-ECB
+  [FAIL]                         fips-cfg:go-fips-disabled @ src/bad.go:1
+      Go FIPS 140 module explicitly disabled (fips140=off)
+  [FAIL]                         fips-alg:des @ src/bad.go:4
+      Disallowed symmetric cipher: DES
+  [FAIL]                         fips-alg:md5 @ src/bad.go:5
+      Non-approved hash algorithm: MD5
+  [FAIL]                         fips-alg:md5 @ src/bad.go:9
+      Non-approved hash algorithm: MD5
+  [FAIL]                         fips-alg:des @ src/bad.go:10
+      Disallowed symmetric cipher: DES
+  [FAIL]                         fips-tls:deprecated-version @ src/bad.go:11
+      Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.0
+  [FAIL]                         fips-cfg:node-fips-disabled @ src/bad.js:2
+      Node.js FIPS mode explicitly disabled
+  [FAIL]                         fips-alg:md5 @ src/bad.js:3
+      Non-approved hash algorithm: MD5
+  [FAIL]                         fips-alg:rc4 @ src/bad.js:4
+      Non-approved stream cipher: RC4 / ARCFOUR
+  [FAIL]                         fips-alg:md5 @ src/bad.py:6
+      Non-approved hash algorithm: MD5
+  [FAIL]                         fips-mode:aes-ecb @ src/bad.py:7
+      Insecure block cipher mode: AES-ECB
+  [FAIL]                         fips-param:rsa-short-key @ src/bad.py:8
+      Insufficient RSA modulus size (< 2048 bits) (1024 bits)
+  [FAIL]                         fips-param:ecc-unapproved-curve @ src/bad.py:9
+      Non-approved elliptic curve parameter: secp256k1
+  [FAIL]                         fips-alg:unapproved-prng @ src/bad.py:10
+      Non-cryptographic PRNG used in security context
+  [FAIL]                         fips-alg:md5 @ src/bad.rs:2
+      Non-approved hash algorithm: MD5
+  [FAIL]                         fips-cmvp:unvalidated:pycryptodome @ requirements.txt
+      No NIST CMVP validation certificate for dependency: pycryptodome (3.20.0)
+  [FAIL]                         fips-alg:chacha20 @ src/bad.rs:3
+      Non-FIPS stream cipher: ChaCha20 / ChaCha20-Poly1305
+  [NEEDS_REVIEW]                 fips-cfg:go-fips-permissive-on @ Dockerfile:2
+      Go FIPS 140 permissive mode (fips140=on) allows non-approved algorithms
+  [NEEDS_REVIEW]                 fips-cfg:node-fips-mutable-enabled @ package.json:6
+      Node.js mutable FIPS mode enabled (--enable-fips or crypto.setFips(true))
+  [NEEDS_REVIEW]                 fips-cfg:java-bcfips-approved-only-unverified @ uncoupled-java/conf/java.security:1
+      Java BouncyCastleFipsProvider detected without static approved-only mode evidence
+==========================================================================
