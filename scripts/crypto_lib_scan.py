@@ -64,7 +64,7 @@ except ImportError:
         version_matches_prefix,
     )
 
-ENGINE_VERSION = "1.6.0"
+ENGINE_VERSION = "1.6.1"
 SKIP_DIRS = {".git", "node_modules", "vendor", "__pycache__", ".venv", "venv", "target", "bin", "obj"}
 
 

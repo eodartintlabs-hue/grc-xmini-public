@@ -20,7 +20,7 @@
   <a href="grc-xtest-guide.md"><b>🎯 GRC-xTEST Guide</b></a>
 </p>
 
-> **Engine**: [`scripts/fips_discovery.py`](../scripts/fips_discovery.py) (`FIPSDiscovery` v1.6.0 — Pipeline Engine #8, with internal [`scripts/fips_profiles/`](../scripts/fips_profiles/) language profile modules)  
+> **Engine**: [`scripts/fips_discovery.py`](../scripts/fips_discovery.py) (`FIPSDiscovery` v1.6.1 — Pipeline Engine #8, with internal [`scripts/fips_profiles/`](../scripts/fips_profiles/) language profile modules)  
 > **CLI Entrypoints**: `./grc fips`, `./grc scan fips` (`./grc scan --fips`), `./grc scan all`, `./grc test fips`, and `python3 scripts/fips_discovery.py`  
 > **Governing Standards**: NIST FIPS 140-3 (SP 800-140C/D), NIST SP 800-131A Rev. 2, FIPS 186-5, NIST SP 800-52 Rev. 2, NIST SP 800-53 Rev. 5 (`SC-13`, `SC-12`, `SC-8`, `SC-8(1)`, `SC-28`, `SC-28(1)`, `IA-7`, `SC-23`, `SI-7`, `SI-17`, `CM-6`)  
 > **Assessed Areas of Concern (AOCs)**: `AOC-03` (Weak/Deprecated Crypto), `AOC-05` (Improper TLS), `AOC-09` (EOL/Unvalidated Crypto Libraries), `AOC-12` (Lack of FIPS Mode)  
@@ -57,7 +57,12 @@ NIST CMVP validates **cryptographic modules** (and their Operational Environment
 
 ### 1.1 What the Engine Evaluates
 
-Source-file discovery inside `FIPSDiscovery` is organized cleanly into internal language profile modules under [`scripts/fips_profiles/`](../scripts/fips_profiles/) — **4 flagship profiles** (`python`, `go`, `java`, `node`) and **3 basic lexical profiles** (`native` for C/C++, `rust`, `dotnet` for C#/.NET) sharing the zero-dependency `LanguageProfile` / `ScanContext` contract in `scripts/fips_profiles/base.py` while keeping `FIPSDiscovery` as a single assessment engine:
+Source-file discovery inside `FIPSDiscovery` is organized cleanly into internal language profile modules under [`scripts/fips_profiles/`](../scripts/fips_profiles/) — **4 flagship profiles** (`python`, `go`, `java`, `node`) and **3 basic lexical profiles** (`native` for C/C++, `rust`, `dotnet` for C#/.NET) sharing the zero-dependency `LanguageProfile` / `ScanContext` contract in `scripts/fips_profiles/base.py`. In `v1.6.1 — Zama` (Phase C), `fips_discovery.py` orchestrates through specialized internal modules while keeping `FIPSDiscovery` as a single assessment engine (strictly maintaining the **8 host-native engines** invariant per `R7`):
+* [`scripts/fips_workspace.py`](../scripts/fips_workspace.py): Filesystem walking, dispatching, and 10 host/OS/IaC/container configuration scanners.
+* [`scripts/fips_catalogs.py`](../scripts/fips_catalogs.py): Catalog loading, staleness tracking, SHA-256 verification, and CMVP version mapping.
+* [`scripts/fips_deliverables.py`](../scripts/fips_deliverables.py): Frozen, deeply immutable `AssessmentResult` snapshot and 7 deliverable generators sealed with `sha256sum`.
+* [`scripts/fips_profiles/`](../scripts/fips_profiles/): 7 language profile analyzers backed by declarative rule packs in `rules/profiles/` (`go.json`, `java.json`, `node.json`).
+* **Acyclic Import Invariant**: `fips_discovery.py` imports these internal modules, whereas `fips_workspace`, `fips_catalogs`, `fips_deliverables`, and `fips_profiles` perform zero disk I/O at import time and never import `fips_discovery`.
 
 | Surface | Inspection Method & Scope |
 |---|---|
@@ -351,7 +356,7 @@ Finish by running `./grc-bot status` from `~/Desktop/GRC-xBOT` to verify the new
 
 ### 4.3 Use Case 3: `GRC-xMINI` Through `GRC-xBOT` with `GRC-xTEST` (Full Triad Sandbox & Training)
 
-**Scenario**: You have the complete **GRCx Initiative Triad** side-by-side (`~/Desktop/GRC-xMINI` [v1.6.0 — Zama], `~/Desktop/GRC-xBOT` [v1.6.0 — Autopolis], `~/Desktop/GRC-xTEST` [v1.6.0 — Zama]) and want to onboard an analyst, rehearse a FIPS audit via `GRC-xBOT`, or run guided sandbox exercises without touching production data.
+**Scenario**: You have the complete **GRCx Initiative Triad** side-by-side (`~/Desktop/GRC-xMINI` [v1.6.1 — Zama], `~/Desktop/GRC-xBOT` [v1.6.0 — Autopolis], `~/Desktop/GRC-xTEST` [v1.6.0 — Zama]) and want to onboard an analyst, rehearse a FIPS audit via `GRC-xBOT`, or run guided sandbox exercises without touching production data.
 
 There are **two Triad workflows** depending on whether `GRC-xMINI/artifacts/drop-off/` is empty or staged with a `GRC-xTEST` FIPS bundle:
 
@@ -475,7 +480,7 @@ cd ~/Desktop/GRC-xMINI
 
 > **Pre-flight for Docker-based `./grc scan --fips` demos**: If you plan to run `./grc scan --fips` (instead of host-native `./grc fips`), confirm Docker Desktop is up (`docker info >/dev/null 2>&1`) and `grc-scanner:local` is built (`./grc docker-build`) before recording.
 
-**Expected Baseline Progression (`fips_discovery.py` v1.6.0):**
+**Expected Baseline Progression (`fips_discovery.py` v1.6.1):**
 
 | Release | Story | FAIL | NEEDS_REVIEW | CANNOT_DETERMINE_STATICALLY | PASS |
 |---|---|---|---|---|---|

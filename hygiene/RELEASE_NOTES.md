@@ -18,7 +18,7 @@
 </p>
 
 > **Project**: GRCx — The GRC eXperience  
-> **Current release**: `v1.6.0 — Zama` (Restricted Beta / Integration Testing)  
+> **Current release**: `v1.6.1 — Zama` (Restricted Beta / Integration Testing)  
 > **Maintainer**: Byron Turner  
 > This file records **shipped** changes only. Commit and author accountability is tracked in [`PATCH_LOG.md`](PATCH_LOG.md). Planned work lives in [`ROADMAP.md`](ROADMAP.md). Versioning, codenames, and the release procedure live in [`RELEASING.md`](RELEASING.md).
 
@@ -28,6 +28,7 @@
 
 | Version | Codename | Date | Type | Commit | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [`v1.6.1`](#v161--zama) | Zama | 2026-11-22 | Patch | `_TBD after tagging_` | FIPS Discovery Phase C Zero-Diff Module Extraction & Fresh-Interpreter Isolation: Extracted non-core responsibilities into internal Engine #8 modules (`scripts/fips_catalogs.py`, `scripts/fips_deliverables.py`, `scripts/fips_workspace.py`) while preserving strictly 8 host-native engines (`R7`); introduced deeply frozen read-only `AssessmentResult` dataclass; added fresh-interpreter import-isolation and zero-disk-I/O test suite (`TestPhaseCModuleIsolation`) covering all 5 core modules; maintained 100% backward-compatible re-exports and delegates on `fips_discovery.py`; 170 unit tests + all 7 engines verified with 0 diffs across all 9 goldens |
 | [`v1.6.0`](#v160--zama) | Zama | 2026-11-22 | Minor | `91bcb6e` | Declarative Language Profiles, Finding Schema v1.1.0, B5 Flagship Language Checks & Triad Sync: Externalized declarative JSON rule packs under `rules/profiles/{go,java,node}.json` (`B1`–`B3`) with `--profiles-dir`; upgraded finding envelope schema to v1.1.0 (`rules/finding_schema.json`) with `scope.languages` and `Languages Assessed` reporting; implemented B5 flagship language profile checks (Go NIST CMVP #5247, `fips140=only` vs `on`, legacy `go.mod < 1.24`, `GOFIPS140`, BoringCrypto `cgo`; Java coupled `BCFIPS` + `approved_only`, priority 1, non-FIPS `BC` conflict, NSS caveat; Node `--force-fips` vs `--enable-fips`, `package.json`, `OPENSSL_CONF`; Python `requirements*.txt` / `pip.conf` H7 linkage); enforced K3 strict fail-fast catalog loading and R2 empty-workspace refusal; synchronized Triad companions GRC-xTEST (`v1.6.0 — Zama`) and GRC-xBOT (`v1.6.0 — Autopolis`) with GRC-xCLOUD pre-beta isolation; 166 unit tests + all 7 engines verified |
 | [`v1.5.4`](#v154--iwakuni) | Iwakuni | 2026-11-21 | Patch | `2a898f0` | FIPS 140-3 Language Profiles Architecture, CMVP #5247 & Parity Harness: Modularized static cryptographic discovery across 7 language profiles under `scripts/fips_profiles/` (`python`, `go`, `java`, `node`, `native`, `rust`, `dotnet`) with zero behavior change; added Go Cryptographic Module NIST FIPS 140-3 Active Certificate #5247 to `rules/cmvp_catalog.json` (v1.1.0); added comprehensive 67-test profile unit test suite (`127/127` unit tests passing) and expanded 9-deliverable golden parity gate (`GRC_REQUIRE_KB_GOLDENS=1`); reconciled `ARCHITECTURE.md` Engine #8 counts and cleaned stale `R8` roadmap entry |
 | [`v1.5.3`](#v153--iwakuni) | Iwakuni | 2026-11-16 | Bug Fix | `916a7ef` | Git bundle container/security hardening & Quartet sync (`XC-H3`, `R8`, `DR-H2` in `GRC-xMINI`; paired with `GRC-xBOT v1.5.3`, `GRC-xTEST v1.5.3`, `GRC-xCLOUD v0.2.1`): enforced `-c core.hooksPath=/dev/null`, `-c protocol.file.allow=never`, `-c safe.directory=*`, and `GIT_LFS_SKIP_SMUDGE=1` in `scripts/grc_bundle.py`, ran `git bundle verify` inside a container-safe temporary bare repo (`DR-H2`), added `provenance_collision` detection & overwrite for spoofed in-bundle `bundle_provenance.json` (`R8`), added regression tests (`test_xch3_git_hardening_flags_and_r8_provenance_collision`), and renamed `KESTRELBRIDGE_FIPS_REVIEW_v2_RESPONSE.md` -> `KESTRELBRIDGE_FIPS_REVIEW_v2_DEBATE.md` |
@@ -53,6 +54,33 @@
 | [`v1.0.2`](#v102--yokosuka) | Yokosuka | 2026-10-18 | Docs | `3445ac6` | Docs reorganized into `amplifying-info/`, `testing/`, `hygiene/` |
 | [`v1.0.1`](#v101--yokosuka) | Yokosuka | 2026-10-18 | Docs | `d038e81` | Codename adoption, release tracking files, live demo runbook |
 | [`v1.0.0`](#v100--yokosuka) | Yokosuka | 2026-10-18 | Beta baseline | `9bc27c3` | Initial 5-phase bundle and AMI review pipeline |
+
+---
+
+## v1.6.1 — Zama
+
+**FIPS Discovery Phase C Zero-Diff Module Extraction & Fresh-Interpreter Isolation** · November 22, 2026 · Tag `v1.6.1`
+
+This decoupled patch release completes Phase C of the FIPS 140-3 architecture refactor, modularizing `scripts/fips_discovery.py` with zero behavior change, zero import-time disk I/O, strictly acyclic imports, and zero golden drift across all 9 baseline targets:
+
+1. **Non-Core FIPS Module Extraction (Phase C)**:
+   - **`scripts/fips_catalogs.py`**: Extracted policy and offline CMVP catalog loaders, staleness tracking, SHA-256 integrity verification, and CMVP version-range mapping.
+   - **`scripts/fips_deliverables.py`**: Extracted deliverable generators (`cbom.cdx.json`, `fips_findings.sarif`, `cmvp_mapping.md`, `fips_assessment.md`, `fips_provenance.json`, terminal summary, and `sha256sum` sealing).
+   - **`scripts/fips_workspace.py`**: Extracted workspace filesystem walking, file dispatching, and all 10 host/OS/IaC/container configuration scanners (`_scan_grub` through `_scan_yaml_config`).
+   - Reduced `scripts/fips_discovery.py` to 1,850 lines, focusing cleanly on core engine orchestration and policy determination logic.
+
+2. **Frozen Read-Only `AssessmentResult` Dataclass**:
+   - Implemented `AssessmentResult` in `scripts/fips_deliverables.py` as an immutable snapshot (`frozen=True`) with deep recursive freezing across all nested containers (`MappingProxyType`, `tuple`, `frozenset`).
+   - Guarantees deliverable renderers can never mutate post-evaluation findings, assets, or scope metadata.
+
+3. **Fresh-Interpreter Import Isolation & Zero-Disk-I/O Test Suite**:
+   - Added `TestPhaseCModuleIsolation` to `testing/test_fips_profiles.py` running isolated Python subprocesses for all 5 core modules (`fips_catalogs`, `fips_deliverables`, `fips_workspace`, `fips_profiles`, `crypto_lib_scan`).
+   - Asserts each module imports without loading `fips_discovery` into `sys.modules` and opens zero files at import time.
+   - Asserts frozen immutability of `AssessmentResult` and validates all backward-compatible module re-exports and `FIPSAssessmentEngine` delegates on `fips_discovery.py`.
+
+4. **Architectural Invariant Preservation (`R7`)**:
+   - Preserved strictly **8 host-native compliance & testing engines** (+ 7 containerized scanners). The extracted files are internal modules of Engine #8 `FIPSDiscovery`, not distinct engines.
+   - Verified 100% test pass: 170 unit tests + all 7 engine suites passing with 0 diffs across all 9 `v1.6.0` goldens (`GRC_REQUIRE_KB_GOLDENS=1`).
 
 ---
 

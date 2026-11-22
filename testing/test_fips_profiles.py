@@ -3950,6 +3950,166 @@ class TestPythonProfileB54ExtendedH7Linkage(unittest.TestCase):
 
 
 # ==============================================================================
+# PHASE C MODULE EXTRACTION & IMPORT ISOLATION TESTS
+# ==============================================================================
+
+class TestPhaseCModuleIsolation(unittest.TestCase):
+    """
+    Validates Phase C module extraction invariants:
+      1. Fresh-interpreter import isolation & zero disk I/O across all 5 extracted modules:
+         - fips_catalogs
+         - fips_deliverables
+         - fips_workspace
+         - fips_profiles
+         - crypto_lib_scan
+         Each module must NOT import fips_discovery into sys.modules and must open ZERO files.
+      2. fips_deliverables.AssessmentResult is frozen and deeply immutable:
+         - Attribute mutation raises FrozenInstanceError / AttributeError.
+         - Nested dictionary / mapping mutation raises TypeError.
+      3. All backward-compatible re-exports on fips_discovery remain present and functional.
+    """
+
+    def test_fresh_interpreter_import_isolation_and_zero_disk_io(self) -> None:
+        """Asserts each of the 5 modules imports cleanly without touching disk or importing fips_discovery."""
+        modules_to_test = [
+            "fips_catalogs",
+            "fips_deliverables",
+            "fips_workspace",
+            "fips_profiles",
+            "crypto_lib_scan",
+        ]
+        for mod_name in modules_to_test:
+            code = (
+                "import sys, builtins, io\n"
+                f"sys.path.insert(0, {repr(str(SCRIPTS_DIR))})\n"
+                "opened = []\n"
+                "orig_open = builtins.open\n"
+                "orig_io = io.open\n"
+                "def track_open(*args, **kwargs):\n"
+                "    opened.append(args[0] if args else kwargs.get('file'))\n"
+                "    return orig_open(*args, **kwargs)\n"
+                "builtins.open = track_open\n"
+                "io.open = track_open\n"
+                f"import {mod_name}\n"
+                "builtins.open = orig_open\n"
+                "io.open = orig_io\n"
+                "assert 'fips_discovery' not in sys.modules, f'fips_discovery leaked: {list(sys.modules)}'\n"
+                "assert len(opened) == 0, f'{mod_name} opened files at import: {opened}'\n"
+                "print('OK')\n"
+            )
+            res = subprocess.run(
+                [sys.executable, "-c", code],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(
+                res.returncode,
+                0,
+                f"Module {mod_name} failed import isolation check:\nStderr: {res.stderr}\nStdout: {res.stdout}",
+            )
+            self.assertIn("OK", res.stdout)
+
+    def test_assessment_result_immutability(self) -> None:
+        """Asserts AssessmentResult dataclass is frozen and deeply immutable."""
+        import fips_deliverables
+        from dataclasses import FrozenInstanceError
+
+        res = fips_deliverables.AssessmentResult(
+            engine_name="FIPSDiscovery",
+            engine_version="1.6.1",
+            workspace_root=Path("/tmp"),
+            envelope={"scope": {"files": 1}},
+            findings=({"id": "1"},),
+            assets=(),
+            config_signals=({"sig": "test"},),
+            cmvp_mappings=({"mod": "test"},),
+            mode_flags={"fips140=only"},
+            target_metadata={"target": "test"},
+            staleness_warning=None,
+            cmvp_integrity={"status": "OK"},
+            cmvp_catalog={"entries": {}},
+            files_inspected={"total": 1},
+            languages_summary=({"language": "go"},),
+            limitations=("limitation 1",),
+        )
+
+        # 1. Attribute assignment must raise FrozenInstanceError / AttributeError
+        with self.assertRaises((FrozenInstanceError, AttributeError)):
+            res.engine_name = "mutated"  # type: ignore[misc]
+
+        # 2. Nested MappingProxyType mutations must raise TypeError
+        with self.assertRaises(TypeError):
+            res.envelope["scope"] = "mutated"  # type: ignore[index]
+
+        with self.assertRaises(TypeError):
+            res.target_metadata["target"] = "mutated"  # type: ignore[index]
+
+        with self.assertRaises(TypeError):
+            res.files_inspected["total"] = 999  # type: ignore[index]
+
+        with self.assertRaises(TypeError):
+            res.cmvp_integrity["status"] = "TAMPERED"  # type: ignore[index]
+
+        with self.assertRaises(TypeError):
+            res.findings[0]["id"] = "mutated"  # type: ignore[index]
+
+        with self.assertRaises(TypeError):
+            res.config_signals[0]["sig"] = "mutated"  # type: ignore[index]
+
+    def test_fips_discovery_phase_c_reexports(self) -> None:
+        """Asserts all Phase C re-exports and delegates exist on fips_discovery and FIPSAssessmentEngine."""
+        module_reexports = [
+            "WorkspaceCryptoScanner",
+            "PROVENANCE_FILENAMES",
+            "AssessmentResult",
+            "load_cmvp_catalog",
+            "check_cmvp_staleness",
+            "load_algorithm_policy",
+            "verify_catalog_authenticity",
+            "match_cmvp_mapping",
+            "build_cbom_cyclonedx",
+            "build_sarif",
+            "build_sarif_report",
+            "build_cmvp_markdown",
+            "build_cmvp_mapping_markdown",
+            "build_assessment_markdown",
+            "format_terminal_summary",
+            "build_terminal_preview",
+            "write_deliverables",
+        ]
+        for sym in module_reexports:
+            self.assertTrue(
+                hasattr(fips_discovery, sym),
+                f"fips_discovery missing required Phase C re-export: {sym}",
+            )
+            val = getattr(fips_discovery, sym)
+            self.assertIsNotNone(val, f"fips_discovery.{sym} is None")
+
+        # Invariant: FIPSAssessmentEngine instance delegates
+        with tempfile.TemporaryDirectory() as tmp:
+            engine = fips_discovery.FIPSAssessmentEngine(workspace_root=Path(tmp))
+            engine_delegates = [
+                "build_cbom_cyclonedx",
+                "build_sarif",
+                "build_cmvp_mapping_markdown",
+                "build_assessment_markdown",
+                "build_provenance",
+                "build_terminal_preview",
+                "write_deliverables",
+            ]
+            for method_name in engine_delegates:
+                self.assertTrue(
+                    hasattr(engine, method_name),
+                    f"FIPSAssessmentEngine missing delegate method: {method_name}",
+                )
+                self.assertTrue(
+                    callable(getattr(engine, method_name)),
+                    f"FIPSAssessmentEngine.{method_name} is not callable",
+                )
+
+
+# ==============================================================================
 # MAIN ENTRYPOINT
 # ==============================================================================
 

@@ -17,7 +17,7 @@
 </p>
 
 > **Classification**: Internal DevSecOps & Security Compliance Architecture Specification  
-> **Active Release**: `v1.6.0 — Zama` (Restricted Beta)  
+> **Active Release**: `v1.6.1 — Zama` (Restricted Beta)  
 > **Target Workstation**: Apple Silicon (`arm64` / M-Series SoC)  
 > **Runtime Isolation**: Linux Kernel Namespace (`debian:bookworm-slim`, `--network none`, `:ro` Bind Mounts)  
 > **Host Python Footprint**: 100% Python 3 Standard Library (`0` Host Third-Party Packages; 8 Host-Native Engines + 7 Containerized OSS Scanners)  
@@ -162,7 +162,12 @@ GRC-xMINI implements **8 host-native Python 3 standard-library compliance and te
 
 #### Static Cryptographic Discovery, CBOM & FIPS 140-3 Assessment Engine (`scripts/fips_discovery.py` — Engine #8)
 * **Classification**: `[Custom-Made Tool]`
-* **General Purpose**: Evaluates static evidence of FIPS 140-3 module validation, approved-mode configuration intent, and algorithm/protocol conformance across application code, dependency manifests, container/IaC configs (`Dockerfile`, Kubernetes YAML, Terraform, Packer, `nginx.conf`), and OS rootfs configs (`/etc/default/grub`, `/etc/crypto-policies/config`, `openssl.cnf`, `java.security`). Source-code inspection is organized internally via [`scripts/fips_profiles/`](../scripts/fips_profiles/) (`python` AST profile plus `go`, `java`, `node`, `native`, `rust`, and `dotnet` comment-stripping lexical profiles — internal profile modules within the single `FIPSDiscovery` engine, never separate engines), supported by externalized declarative profile rule packs in `rules/profiles/` (`go.json`, `java.json`, `node.json`) configurable via `--profiles-dir`. Evaluates against [`rules/fips_algorithm_policy.json`](../rules/fips_algorithm_policy.json), [`rules/cmvp_catalog.json`](../rules/cmvp_catalog.json) (`v1.1.0`, including Active NIST FIPS 140-3 Certificate `#5247` for Go Cryptographic Module v1.0.0), and strictly loaded [`rules/crypto_catalog.json`](../rules/crypto_catalog.json) (`v1.1.0`).
+* **General Purpose**: Evaluates static evidence of FIPS 140-3 module validation, approved-mode configuration intent, and algorithm/protocol conformance across application code, dependency manifests, container/IaC configs (`Dockerfile`, Kubernetes YAML, Terraform, Packer, `nginx.conf`), and OS rootfs configs (`/etc/default/grub`, `/etc/crypto-policies/config`, `openssl.cnf`, `java.security`). In `v1.6.1 — Zama` (Phase C), `fips_discovery.py` orchestrates through internal modular components:
+  * [`scripts/fips_workspace.py`](../scripts/fips_workspace.py): Workspace filesystem walking, dispatcher, and 10 host/OS/IaC/container configuration scanners.
+  * [`scripts/fips_catalogs.py`](../scripts/fips_catalogs.py): Catalog loaders, staleness tracking, SHA-256 authenticity verification, and CMVP version-range mapping.
+  * [`scripts/fips_deliverables.py`](../scripts/fips_deliverables.py): Frozen, read-only `AssessmentResult` snapshot and 7 deliverable generators sealed with `sha256sum`.
+  * [`scripts/fips_profiles/`](../scripts/fips_profiles/): 7 internal language profile modules (`python` AST profile plus `go`, `java`, `node`, `native`, `rust`, `dotnet` lexical profiles) backed by declarative rule packs in `rules/profiles/` (`go.json`, `java.json`, `node.json`).
+  * **Architectural Invariant (`R7`)**: These are internal architectural sub-modules of Engine #8 `FIPSDiscovery`, maintaining strictly **8 host-native engines** (+ 7 containerized scanners). Import directions are strictly acyclic: `fips_discovery.py` imports internal modules, while `fips_workspace`, `fips_catalogs`, `fips_deliverables`, and `fips_profiles` perform zero disk I/O at import time and never import `fips_discovery`. Evaluates against [`rules/fips_algorithm_policy.json`](../rules/fips_algorithm_policy.json), [`rules/cmvp_catalog.json`](../rules/cmvp_catalog.json) (`v1.1.0`), and strictly loaded [`rules/crypto_catalog.json`](../rules/crypto_catalog.json) (`v1.1.0`).
 * **Item Produced**: `fips_findings.json` (Finding Envelope `v1.1.0` with `scope.languages`), `cbom.cdx.json` (CycloneDX 1.6 CBOM), `fips_findings.sarif` (SARIF 2.1.0), `cmvp_mapping.md`, `fips_assessment.md`, `fips_provenance.json`, and `sha256sum`.
 * **Individual Cost**: **$0** (In-house custom Python script; 100% Python 3.9+ standard library).
 

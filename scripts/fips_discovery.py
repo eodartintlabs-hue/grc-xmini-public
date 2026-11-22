@@ -45,7 +45,16 @@ try:
         verify_catalog_authenticity,
     )
     import fips_deliverables
-    from fips_deliverables import AssessmentResult
+    from fips_deliverables import (
+        AssessmentResult,
+        build_assessment_markdown,
+        build_cbom_cyclonedx,
+        build_cmvp_mapping_markdown,
+        build_provenance,
+        build_sarif,
+        build_terminal_preview,
+        write_deliverables,
+    )
     from fips_profiles import (
         PROFILES,
         _PythonCryptoVisitor,
@@ -99,7 +108,16 @@ except ImportError:
         verify_catalog_authenticity,
     )
     import fips_deliverables
-    from fips_deliverables import AssessmentResult
+    from fips_deliverables import (
+        AssessmentResult,
+        build_assessment_markdown,
+        build_cbom_cyclonedx,
+        build_cmvp_mapping_markdown,
+        build_provenance,
+        build_sarif,
+        build_terminal_preview,
+        write_deliverables,
+    )
     from fips_profiles import (
         PROFILES,
         _PythonCryptoVisitor,
@@ -136,7 +154,11 @@ except ImportError:
     )
 
 ENGINE_NAME = "FIPSDiscovery"
-ENGINE_VERSION = "1.6.0"
+ENGINE_VERSION = "1.6.1"
+
+build_sarif_report = build_sarif
+build_cmvp_markdown = build_cmvp_mapping_markdown
+format_terminal_summary = build_terminal_preview
 
 ASSESSED_CONTROLS = [
     "SC-13",
