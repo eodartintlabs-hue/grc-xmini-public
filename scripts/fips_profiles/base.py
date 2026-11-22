@@ -192,6 +192,9 @@ class SignalKind:
 
     # Java signals
     JAVA_FIPS_ENABLED: str = "java_fips_enabled"
+    JAVA_APPROVED_ONLY_ENABLED: str = "java_approved_only_enabled"
+    JAVA_FIPS_PROVIDER_NOT_FIRST: str = "java_fips_provider_not_first"
+    JAVA_NON_FIPS_BC_COREGISTERED: str = "java_non_fips_bc_coregistered"
     JAVA_FIPS_DISABLED: str = "java_fips_disabled"
 
     # Python signals

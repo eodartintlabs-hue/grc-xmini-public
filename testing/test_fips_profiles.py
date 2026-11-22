@@ -897,23 +897,34 @@ class TestJavaProfile(BaseProfileTestCase):
         self.assertEqual(len(assets), 0)
 
     def test_approved_mode_signals(self) -> None:
-        """Should-match: BouncyCastleFipsProvider and setApprovedOnlyMode(true) emit JAVA_FIPS_ENABLED."""
+        """Should-match: BouncyCastleFipsProvider emits JAVA_FIPS_ENABLED; approved-only emits JAVA_APPROVED_ONLY_ENABLED."""
         code = (
             'public class FipsSetup {\n'
             '    public void setup() {\n'
             '        Security.addProvider(new BouncyCastleFipsProvider());\n'
             '        CryptoServicesRegistrar.setApprovedOnlyMode(true);\n'
+            '        System.setProperty("org.bouncycastle.fips.approved_only", "true");\n'
             '    }\n'
             '}\n'
         )
         _, signals = self.scan_content(self.profile, "FipsSetup.java", code)
-        self.assertEqual(len(signals), 2)
-        self.assertTrue(all(s["kind"] == SignalKind.JAVA_FIPS_ENABLED for s in signals))
+        self.assertEqual(
+            [s["kind"] for s in signals],
+            [
+                SignalKind.JAVA_FIPS_ENABLED,
+                SignalKind.JAVA_APPROVED_ONLY_ENABLED,
+                SignalKind.JAVA_APPROVED_ONLY_ENABLED,
+            ],
+        )
 
-        # Commented-out approved mode signals should not fire
-        code_commented = '// CryptoServicesRegistrar.setApprovedOnlyMode(true);\n'
-        _, signals_commented = self.scan_content(self.profile, "Commented.java", code_commented)
-        self.assertEqual(len(signals_commented), 0)
+        # Commented-out or false approved-only signals should not fire
+        code_negative = (
+            '// CryptoServicesRegistrar.setApprovedOnlyMode(true);\n'
+            'CryptoServicesRegistrar.setApprovedOnlyMode(false);\n'
+            'System.setProperty("org.bouncycastle.fips.approved_only", "false");\n'
+        )
+        _, signals_negative = self.scan_content(self.profile, "Negative.java", code_negative)
+        self.assertEqual(len(signals_negative), 0)
 
 
 # ==============================================================================
@@ -3079,6 +3090,364 @@ class TestGoProfileB51StrictnessAndCMVP5247(unittest.TestCase):
             yml_fails = [f for f in env_yml["findings"] if f["rule_id"] == "fips-cfg:go-boringcrypto-cgo-disabled"]
             self.assertEqual(len(yml_fails), 1)
             self.assertEqual(yml_fails[0]["location"]["path"], "bad.yaml")
+
+
+# ==============================================================================
+# 15. JAVA PROFILE B5.2 STRICTNESS: COUPLED BCFIPS, ORDER, CO-REG BC & NSS CAVEAT
+# ==============================================================================
+
+class TestJavaProfileB52Strictness(unittest.TestCase):
+    """Validates Phase B Step B5.2 Java profile rules (False-PASS #2, ordering, BC co-reg, NSS caveat)."""
+
+    _POM_BCFIPS_V2 = (
+        "<project><dependencies><dependency>"
+        "<groupId>org.bouncycastle</groupId>"
+        "<artifactId>bc-fips</artifactId>"
+        "<version>2.0.0</version>"
+        "</dependency></dependencies></project>\n"
+    )
+
+    def test_bcfips_coupled_with_approved_only_passes_order_independently(self) -> None:
+        """Coupled BCFIPS + approved-only (code, System.setProperty, Dockerfile, YAML, java.security) -> PASS."""
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. Sibling conf/ + src/ with BouncyCastleJsseProvider fips:BCFIPS (must NOT trigger non-FIPS BC)
+            ws1 = Path(tmp) / "ws_code"
+            (ws1 / "signer" / "conf").mkdir(parents=True)
+            (ws1 / "signer" / "src" / "main" / "java").mkdir(parents=True)
+            (ws1 / "signer" / "conf" / "java.security").write_text(
+                "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n"
+                "security.provider.2=org.bouncycastle.jsse.provider.BouncyCastleJsseProvider fips:BCFIPS\n"
+                "security.provider.3=sun.security.provider.Sun\n",
+                encoding="utf-8",
+            )
+            (ws1 / "signer" / "src" / "main" / "java" / "Signer.java").write_text(
+                "public class Signer {\n"
+                "  void init() { CryptoServicesRegistrar.setApprovedOnlyMode(true); }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (ws1 / "signer" / "pom.xml").write_text(self._POM_BCFIPS_V2, encoding="utf-8")
+            env1 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws1).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env1), [])
+            self.assertEqual([f for f in env1["findings"] if f["determination"] != "PASS"], [])
+            cfg1 = [f for f in env1["findings"] if f["rule_id"] == "fips-cfg:java-security-fips-provider"]
+            self.assertEqual(len(cfg1), 2)
+            self.assertTrue(all(f["extensions"]["fips"]["cmvp_cert"] == "4743" for f in cfg1))
+            cmvp1 = [f for f in env1["findings"] if f["rule_id"] == "fips-cmvp:bc-fips-v2"]
+            self.assertEqual(len(cmvp1), 1)
+            self.assertEqual(cmvp1[0]["determination"], "PASS")
+
+            # 2. Reverse scan order: conf/java.security scanned BEFORE z_deploy/k8s.yaml (-D approved_only)
+            ws2 = Path(tmp) / "ws_yaml_order"
+            (ws2 / "conf").mkdir(parents=True)
+            (ws2 / "deploy").mkdir(parents=True)
+            (ws2 / "conf" / "java.security").write_text(
+                "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n",
+                encoding="utf-8",
+            )
+            (ws2 / "deploy" / "z_deploy.yaml").write_text(
+                "env:\n"
+                "  - name: JAVA_OPTS\n"
+                '    value: "-Dorg.bouncycastle.fips.approved_only=true"\n',
+                encoding="utf-8",
+            )
+            env2 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws2).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env2), [])
+            self.assertEqual([f for f in env2["findings"] if f["determination"] != "PASS"], [])
+            self.assertEqual(
+                len([f for f in env2["findings"] if f["rule_id"] == "fips-cfg:java-security-fips-provider"]),
+                2,
+            )
+
+            # 3. Dockerfile -Dorg.bouncycastle.fips.approved_only=true + System.setProperty + java.security property
+            ws3 = Path(tmp) / "ws_dockerfile"
+            (ws3 / "conf").mkdir(parents=True)
+            (ws3 / "conf" / "java.security").write_text(
+                "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n",
+                encoding="utf-8",
+            )
+            (ws3 / "Dockerfile").write_text(
+                'FROM eclipse-temurin:21\n'
+                'ENTRYPOINT ["java", "-Dorg.bouncycastle.fips.approved_only=true", "-jar", "app.jar"]\n',
+                encoding="utf-8",
+            )
+            env3 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws3).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env3), [])
+            self.assertTrue(
+                any(
+                    f["location"]["path"] == "conf/java.security" and f["determination"] == "PASS"
+                    for f in env3["findings"]
+                )
+            )
+            self.assertTrue(
+                any(
+                    f["location"]["path"] == "Dockerfile"
+                    and f["rule_id"] == "fips-cfg:java-security-fips-provider"
+                    and f["determination"] == "PASS"
+                    for f in env3["findings"]
+                )
+            )
+
+            # 4. System.setProperty("org.bouncycastle.fips.approved_only", "true") in Java source
+            ws4 = Path(tmp) / "ws_sysprop"
+            (ws4 / "conf").mkdir(parents=True)
+            (ws4 / "src").mkdir(parents=True)
+            (ws4 / "conf" / "java.security").write_text(
+                "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n",
+                encoding="utf-8",
+            )
+            (ws4 / "src" / "Boot.java").write_text(
+                'public class Boot {\n'
+                '  static { System.setProperty("org.bouncycastle.fips.approved_only", "true"); }\n'
+                '}\n',
+                encoding="utf-8",
+            )
+            env4 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws4).run()
+            self.assertEqual([f for f in env4["findings"] if f["determination"] != "PASS"], [])
+
+            # 5. Direct org.bouncycastle.fips.approved_only=true inside java.security
+            ws5 = Path(tmp) / "ws_javasec_prop"
+            ws5.mkdir()
+            (ws5 / "java.security").write_text(
+                "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n"
+                "org.bouncycastle.fips.approved_only=true\n",
+                encoding="utf-8",
+            )
+            env5 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws5).run()
+            self.assertEqual([f for f in env5["findings"] if f["determination"] != "PASS"], [])
+
+    def test_bcfips_without_approved_only_downgraded_to_needs_review_and_scoped(self) -> None:
+        """Must-Fix False-PASS #2: uncoupled BCFIPS emits NEEDS_REVIEW (never PASS) and blocks CMVP PASS."""
+        with tempfile.TemporaryDirectory() as tmp:
+            ws = Path(tmp) / "ws_uncoupled"
+            (ws / "conf").mkdir(parents=True)
+            (ws / "src").mkdir(parents=True)
+            (ws / "conf" / "java.security").write_text(
+                "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n"
+                "# org.bouncycastle.fips.approved_only=true\n",
+                encoding="utf-8",
+            )
+            (ws / "src" / "App.java").write_text(
+                "public class App {\n"
+                "  // CryptoServicesRegistrar.setApprovedOnlyMode(true);\n"
+                "  void init() {\n"
+                "    Security.addProvider(new BouncyCastleFipsProvider());\n"
+                "    CryptoServicesRegistrar.setApprovedOnlyMode(false);\n"
+                "  }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            (ws / "Dockerfile").write_text(
+                "FROM eclipse-temurin:21\n"
+                "# ENV JAVA_OPTS=-Dorg.bouncycastle.fips.approved_only=true\n"
+                'ENV JAVA_OPTS="-Dorg.bouncycastle.fips.approved_only=false"\n',
+                encoding="utf-8",
+            )
+            (ws / "deploy.yaml").write_text(
+                "# JAVA_OPTS: -Dorg.bouncycastle.fips.approved_only=true\n"
+                'JAVA_OPTS: "-Dorg.bouncycastle.fips.approved_only=false"\n',
+                encoding="utf-8",
+            )
+            (ws / "pom.xml").write_text(self._POM_BCFIPS_V2, encoding="utf-8")
+
+            eng = fips_discovery.FIPSAssessmentEngine(workspace_root=ws)
+            env = eng.run()
+            self.assertEqual(grc_common.validate_finding_envelope(env), [])
+            unver = [f for f in env["findings"] if f["rule_id"] == "fips-cfg:java-bcfips-approved-only-unverified"]
+            self.assertEqual(len(unver), 2)
+            self.assertTrue(all(f["determination"] == "NEEDS_REVIEW" for f in unver))
+            self.assertTrue(all(f["determination_detail"] == "NEEDS_CONTEXT_REVIEW" for f in unver))
+            self.assertFalse(any(f["rule_id"] == "fips-cfg:java-security-fips-provider" for f in env["findings"]))
+            self.assertNotIn("java_fips_enabled", eng.mode_flags)
+
+            cmvp = [f for f in env["findings"] if f["rule_id"] == "fips-cmvp:bc-fips-v2"]
+            self.assertEqual(len(cmvp), 1)
+            self.assertEqual(cmvp[0]["determination"], "CANNOT_DETERMINE_STATICALLY")
+
+            # Monorepo component isolation: svc-b approved-only must NOT satisfy svc-a uncoupled BCFIPS
+            ws_mono = Path(tmp) / "ws_mono"
+            (ws_mono / "svc-a" / "conf").mkdir(parents=True)
+            (ws_mono / "svc-b").mkdir(parents=True)
+            (ws_mono / "svc-a" / "conf" / "java.security").write_text(
+                "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n",
+                encoding="utf-8",
+            )
+            (ws_mono / "svc-b" / "Dockerfile").write_text(
+                'FROM eclipse-temurin:21\nENV JAVA_OPTS="-Dorg.bouncycastle.fips.approved_only=true"\n',
+                encoding="utf-8",
+            )
+            env_mono = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_mono).run()
+            svc_a_hits = [
+                f for f in env_mono["findings"]
+                if f["location"]["path"] == "svc-a/conf/java.security"
+            ]
+            self.assertEqual(len(svc_a_hits), 1)
+            self.assertEqual(svc_a_hits[0]["rule_id"], "fips-cfg:java-bcfips-approved-only-unverified")
+            self.assertEqual(svc_a_hits[0]["determination"], "NEEDS_REVIEW")
+
+    def test_bcfips_below_priority_one_emits_high_fail_without_duplicate(self) -> None:
+        """BCFIPS at security.provider.2 (below Sun or missing pos 1) emits HIGH FAIL without duplicates."""
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. Sun at pos 1, BCFIPS at pos 2
+            ws1 = Path(tmp) / "ws_pos2"
+            ws1.mkdir()
+            (ws1 / "java.security").write_text(
+                "security.provider.1=sun.security.provider.Sun\n"
+                "security.provider.2=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n",
+                encoding="utf-8",
+            )
+            (ws1 / "pom.xml").write_text(self._POM_BCFIPS_V2, encoding="utf-8")
+            eng1 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws1)
+            env1 = eng1.run()
+            self.assertEqual(grc_common.validate_finding_envelope(env1), [])
+
+            cfg_hits = [f for f in env1["findings"] if f["location"]["path"] == "java.security"]
+            self.assertEqual(len(cfg_hits), 1)
+            self.assertEqual(cfg_hits[0]["rule_id"], "fips-cfg:java-fips-provider-not-first")
+            self.assertEqual(cfg_hits[0]["determination"], "FAIL")
+            self.assertEqual(cfg_hits[0]["severity"], "HIGH")
+            self.assertIn("priority 2", cfg_hits[0]["message"])
+            self.assertIn("sun.security.provider.Sun", cfg_hits[0]["message"])
+            self.assertIn("java_fips_disabled", eng1.mode_flags)
+
+            cmvp1 = [f for f in env1["findings"] if f["rule_id"] == "fips-cmvp:bc-fips-v2"]
+            self.assertEqual(len(cmvp1), 1)
+            self.assertEqual(cmvp1[0]["determination"], "FAIL")
+
+            # 2. Standalone security.provider.2=BCFIPS without security.provider.1
+            ws2 = Path(tmp) / "ws_only_pos2"
+            ws2.mkdir()
+            (ws2 / "java.security").write_text(
+                "security.provider.2=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n",
+                encoding="utf-8",
+            )
+            env2 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws2).run()
+            cfg2 = [f for f in env2["findings"] if f["location"]["path"] == "java.security"]
+            self.assertEqual(len(cfg2), 1)
+            self.assertEqual(cfg2[0]["rule_id"], "fips-cfg:java-fips-provider-not-first")
+            self.assertEqual(cfg2[0]["determination"], "FAIL")
+
+    def test_coregistered_non_fips_bc_emits_high_fail_and_suppresses_pass(self) -> None:
+        """Co-registered standard non-FIPS BouncyCastleProvider/bcprov alongside BCFIPS -> HIGH FAIL."""
+        with tempfile.TemporaryDirectory() as tmp:
+            ws_bad = Path(tmp) / "ws_coreg"
+            ws_bad.mkdir()
+            (ws_bad / "java.security").write_text(
+                "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n"
+                "security.provider.2=org.bouncycastle.jce.provider.BouncyCastleProvider\n"
+                "org.bouncycastle.fips.approved_only=true\n",
+                encoding="utf-8",
+            )
+            (ws_bad / "pom.xml").write_text(self._POM_BCFIPS_V2, encoding="utf-8")
+            eng_bad = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_bad)
+            env_bad = eng_bad.run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_bad), [])
+
+            coreg = [f for f in env_bad["findings"] if f["rule_id"] == "fips-cfg:java-non-fips-bc-coregistered"]
+            self.assertEqual(len(coreg), 1)
+            self.assertEqual(coreg[0]["determination"], "FAIL")
+            self.assertEqual(coreg[0]["severity"], "HIGH")
+            self.assertEqual(coreg[0]["aoc"]["id"], "AOC-12")
+            self.assertEqual(coreg[0]["controls"], ["SC-13", "CM-6"])
+            self.assertEqual(coreg[0]["location"]["line_start"], 2)
+            self.assertIn("java_fips_disabled", eng_bad.mode_flags)
+
+            # Line 1 BCFIPS must NOT emit PASS when non-FIPS BC is co-registered
+            line1_hits = [
+                f for f in env_bad["findings"]
+                if f["location"]["path"] == "java.security" and f["location"].get("line_start") == 1
+            ]
+            self.assertEqual(line1_hits, [])
+
+            # pom.xml bc-fips fails due to explicit java_fips_disabled conflict
+            cmvp_bad = [f for f in env_bad["findings"] if f["rule_id"] == "fips-cmvp:bc-fips-v2"]
+            self.assertEqual(len(cmvp_bad), 1)
+            self.assertEqual(cmvp_bad[0]["determination"], "FAIL")
+
+            # Commented-out non-FIPS BC must NOT trigger co-registration fail
+            ws_ok = Path(tmp) / "ws_commented_bc"
+            ws_ok.mkdir()
+            (ws_ok / "java.security").write_text(
+                "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n"
+                "# security.provider.2=org.bouncycastle.jce.provider.BouncyCastleProvider\n"
+                "security.provider.2=org.bouncycastle.jsse.provider.BouncyCastleJsseProvider fips:BCFIPS\n"
+                "org.bouncycastle.fips.approved_only=true\n",
+                encoding="utf-8",
+            )
+            env_ok = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_ok).run()
+            self.assertFalse(
+                any(f["rule_id"] == "fips-cfg:java-non-fips-bc-coregistered" for f in env_ok["findings"])
+            )
+            self.assertEqual([f for f in env_ok["findings"] if f["determination"] != "PASS"], [])
+
+            # bcprov co-registered alongside BCFIPS -> HIGH FAIL
+            ws_bcprov = Path(tmp) / "ws_bcprov"
+            ws_bcprov.mkdir()
+            (ws_bcprov / "java.security").write_text(
+                "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n"
+                "security.provider.2=org.bouncycastle.bcprov\n",
+                encoding="utf-8",
+            )
+            env_bcprov = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_bcprov).run()
+            self.assertTrue(
+                any(
+                    f["rule_id"] == "fips-cfg:java-non-fips-bc-coregistered"
+                    and f["determination"] == "FAIL"
+                    for f in env_bcprov["findings"]
+                )
+            )
+
+            # Non-FIPS BC at pos 1 AND BCFIPS at pos 2 -> emits BOTH not-first and co-registered HIGH FAILs
+            ws_both = Path(tmp) / "ws_both"
+            ws_both.mkdir()
+            (ws_both / "java.security").write_text(
+                "security.provider.1=org.bouncycastle.jce.provider.BouncyCastleProvider\n"
+                "security.provider.2=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n",
+                encoding="utf-8",
+            )
+            env_both = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_both).run()
+            both_rules = {f["rule_id"] for f in env_both["findings"] if f["determination"] == "FAIL"}
+            self.assertEqual(
+                both_rules,
+                {
+                    "fips-cfg:java-fips-provider-not-first",
+                    "fips-cfg:java-non-fips-bc-coregistered",
+                },
+            )
+
+    def test_sunpkcs11_nss_fips_passes_with_runtime_caveat_and_scope_limitation(self) -> None:
+        """SunPKCS11-NSS-FIPS at pos 1 emits PASS with NSS DB caveat in message & scope.limitations."""
+        with tempfile.TemporaryDirectory() as tmp:
+            ws_nss = Path(tmp) / "ws_nss"
+            ws_nss.mkdir()
+            (ws_nss / "java.security").write_text(
+                "security.provider.1=SunPKCS11-NSS-FIPS\n"
+                "security.provider.2=sun.security.provider.Sun\n",
+                encoding="utf-8",
+            )
+            env_nss = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_nss).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_nss), [])
+
+            hits = [f for f in env_nss["findings"] if f["rule_id"] == "fips-cfg:java-security-fips-provider"]
+            self.assertEqual(len(hits), 1)
+            self.assertEqual(hits[0]["determination"], "PASS")
+            self.assertIn("NSS database", hits[0]["message"])
+            self.assertTrue(
+                any("SunPKCS11-NSS-FIPS" in lim and "NSS database" in lim for lim in env_nss["scope"]["limitations"])
+            )
+
+            # Non-SunPKCS11 workspace must NOT receive the NSS DB limitation
+            ws_bc = Path(tmp) / "ws_bc"
+            ws_bc.mkdir()
+            (ws_bc / "java.security").write_text(
+                "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n"
+                "org.bouncycastle.fips.approved_only=true\n",
+                encoding="utf-8",
+            )
+            env_bc = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_bc).run()
+            self.assertFalse(
+                any("SunPKCS11-NSS-FIPS" in lim for lim in env_bc["scope"]["limitations"])
+            )
 
 
 # ==============================================================================

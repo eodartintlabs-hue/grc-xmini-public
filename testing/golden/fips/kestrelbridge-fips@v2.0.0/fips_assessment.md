@@ -92,9 +92,9 @@
 | `fipsdisc-daf9a4588a7d4984` | `fips-cfg:node-fips-enabled` | `portal/server.js:5` | `node:fips` | Node.js FIPS mode flag enabled |
 | `fipsdisc-1e7e726f0f86699b` | `fips-alg:hmac-sha256` | `portal/server.js:11` | `hmac-sha256` | Approved MAC algorithm: HMAC-SHA256 |
 | `fipsdisc-aeb5ec180093bee7` | `fips-alg:aes` | `portal/server.js:15` | `aes` | Approved symmetric cipher: AES-GCM |
-| `fipsdisc-a9a3187213111ba0` | `fips-cfg:java-security-fips-provider` | `signer/conf/java.security:1` | `java.security:security.provider.1` | Java FIPS cryptographic provider configuration indicator detected |
+| `fipsdisc-a9a3187213111ba0` | `fips-cfg:java-security-fips-provider` | `signer/conf/java.security:1` | `java.security:security.provider.1` | Java FIPS cryptographic provider configuration indicator detected (BC-FIPS approved-only coupled) |
 | `fipsdisc-0b4a291751ede0e8` | `fips-cmvp:bc-fips-v2` | `signer/pom.xml` | `bc-fips` | CMVP-validated module alignment & approved-mode intent: bc-fips (2.0.0) |
-| `fipsdisc-5f160f73e372b9b2` | `fips-cfg:java-security-fips-provider` | `signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:13` | `java.security:security.provider.1` | Java FIPS cryptographic provider configuration indicator detected |
+| `fipsdisc-5f160f73e372b9b2` | `fips-cfg:java-security-fips-provider` | `signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:13` | `java.security:security.provider.1` | Java BC-FIPS approved-only mode enabled |
 | `fipsdisc-a037631659d8c871` | `fips-alg:sha384` | `signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:17` | `sha384` | Approved hash function: SHA384 |
 | `fipsdisc-fc679c55057a66e2` | `fips-alg:aes` | `signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:28` | `aes` | Approved symmetric cipher: AES-GCM |
 | `fipsdisc-ba27fb93adf188c8` | `fips-tls:tls1.3` | `signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:32` | `tls1.3` | Approved TLS protocol version configured: TLS1.3 |

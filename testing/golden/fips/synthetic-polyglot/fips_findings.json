@@ -135,20 +135,14 @@
       {
         "language": "java",
         "files_inspected": 2,
-        "approved_mode_evidence": [
-          "etc/java/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
-          "src/CryptoService.java:3",
-          "src/CryptoService.java:6",
-          "src/KotlinCrypto.kt:3",
-          "src/KotlinCrypto.kt:6"
-        ],
+        "approved_mode_evidence": [],
         "cmvp_status_note": "bc-fips 2.0.0 -> #4743 (FIPS 140-3 Active)",
         "counts": {
           "FAIL": 2,
           "WARN": 0,
-          "NEEDS_REVIEW": 0,
-          "CANNOT_DETERMINE_STATICALLY": 0,
-          "PASS": 8
+          "NEEDS_REVIEW": 5,
+          "CANNOT_DETERMINE_STATICALLY": 1,
+          "PASS": 2
         }
       },
       {
@@ -829,6 +823,236 @@
       }
     },
     {
+      "finding_id": "fipsdisc-2ac7d94db2628cca",
+      "rule_id": "fips-cfg:java-bcfips-approved-only-unverified",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "NEEDS_REVIEW",
+      "subject": {
+        "kind": "config_setting",
+        "name": "java.security:security.provider.1"
+      },
+      "location": {
+        "kind": "file",
+        "path": "etc/java/java.security",
+        "line_start": 1
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Java BouncyCastleFipsProvider detected without static approved-only mode evidence",
+      "message": "Bouncy Castle FIPS provider 'org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider' is configured in 'etc/java/java.security', but no static approved-only mode enforcement (org.bouncycastle.fips.approved_only=true or CryptoServicesRegistrar.setApprovedOnlyMode(true)) was detected in scope. Under the BC-FJA v2 (NIST CMVP #4743) security policy, BouncyCastleFipsProvider operates in general non-approved mode unless approved-only mode is explicitly enabled.",
+      "determination_detail": "NEEDS_CONTEXT_REVIEW",
+      "severity": "INFO",
+      "remediation": "Enable BC-FIPS approved-only mode via JVM property '-Dorg.bouncycastle.fips.approved_only=true' (Dockerfile/YAML/JVM args) or 'CryptoServicesRegistrar.setApprovedOnlyMode(true)' at application startup.",
+      "evidence": {
+        "snippet": "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13",
+          "NIST FIPS 140-3",
+          "NIST CMVP #4743"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "etc/java/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-3fc9f09d4fe119b7",
+      "rule_id": "fips-cfg:java-bcfips-approved-only-unverified",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "NEEDS_REVIEW",
+      "subject": {
+        "kind": "config_setting",
+        "name": "java.security:security.provider.1"
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/CryptoService.java",
+        "line_start": 3
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Java BouncyCastleFipsProvider detected without static approved-only mode evidence",
+      "message": "Bouncy Castle FIPS provider 'BouncyCastleFipsProvider' is configured in 'src/CryptoService.java', but no static approved-only mode enforcement (org.bouncycastle.fips.approved_only=true or CryptoServicesRegistrar.setApprovedOnlyMode(true)) was detected in scope. Under the BC-FJA v2 (NIST CMVP #4743) security policy, BouncyCastleFipsProvider operates in general non-approved mode unless approved-only mode is explicitly enabled.",
+      "determination_detail": "NEEDS_CONTEXT_REVIEW",
+      "severity": "INFO",
+      "remediation": "Enable BC-FIPS approved-only mode via JVM property '-Dorg.bouncycastle.fips.approved_only=true' (Dockerfile/YAML/JVM args) or 'CryptoServicesRegistrar.setApprovedOnlyMode(true)' at application startup.",
+      "evidence": {
+        "snippet": "import org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider;",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13",
+          "NIST FIPS 140-3",
+          "NIST CMVP #4743"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "src/CryptoService.java:3"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-6ad4d6d3897b2764",
+      "rule_id": "fips-cfg:java-bcfips-approved-only-unverified",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "NEEDS_REVIEW",
+      "subject": {
+        "kind": "config_setting",
+        "name": "java.security:security.provider.1"
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/CryptoService.java",
+        "line_start": 6
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Java BouncyCastleFipsProvider detected without static approved-only mode evidence",
+      "message": "Bouncy Castle FIPS provider 'BouncyCastleFipsProvider' is configured in 'src/CryptoService.java', but no static approved-only mode enforcement (org.bouncycastle.fips.approved_only=true or CryptoServicesRegistrar.setApprovedOnlyMode(true)) was detected in scope. Under the BC-FJA v2 (NIST CMVP #4743) security policy, BouncyCastleFipsProvider operates in general non-approved mode unless approved-only mode is explicitly enabled.",
+      "determination_detail": "NEEDS_CONTEXT_REVIEW",
+      "severity": "INFO",
+      "remediation": "Enable BC-FIPS approved-only mode via JVM property '-Dorg.bouncycastle.fips.approved_only=true' (Dockerfile/YAML/JVM args) or 'CryptoServicesRegistrar.setApprovedOnlyMode(true)' at application startup.",
+      "evidence": {
+        "snippet": "BouncyCastleFipsProvider provider = new BouncyCastleFipsProvider();",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13",
+          "NIST FIPS 140-3",
+          "NIST CMVP #4743"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "src/CryptoService.java:6"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-49cc991e0836019f",
+      "rule_id": "fips-cfg:java-bcfips-approved-only-unverified",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "NEEDS_REVIEW",
+      "subject": {
+        "kind": "config_setting",
+        "name": "java.security:security.provider.1"
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/KotlinCrypto.kt",
+        "line_start": 3
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Java BouncyCastleFipsProvider detected without static approved-only mode evidence",
+      "message": "Bouncy Castle FIPS provider 'BouncyCastleFipsProvider' is configured in 'src/KotlinCrypto.kt', but no static approved-only mode enforcement (org.bouncycastle.fips.approved_only=true or CryptoServicesRegistrar.setApprovedOnlyMode(true)) was detected in scope. Under the BC-FJA v2 (NIST CMVP #4743) security policy, BouncyCastleFipsProvider operates in general non-approved mode unless approved-only mode is explicitly enabled.",
+      "determination_detail": "NEEDS_CONTEXT_REVIEW",
+      "severity": "INFO",
+      "remediation": "Enable BC-FIPS approved-only mode via JVM property '-Dorg.bouncycastle.fips.approved_only=true' (Dockerfile/YAML/JVM args) or 'CryptoServicesRegistrar.setApprovedOnlyMode(true)' at application startup.",
+      "evidence": {
+        "snippet": "import org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13",
+          "NIST FIPS 140-3",
+          "NIST CMVP #4743"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "src/KotlinCrypto.kt:3"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-0082a7f9d5218ae1",
+      "rule_id": "fips-cfg:java-bcfips-approved-only-unverified",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "NEEDS_REVIEW",
+      "subject": {
+        "kind": "config_setting",
+        "name": "java.security:security.provider.1"
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/KotlinCrypto.kt",
+        "line_start": 6
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Java BouncyCastleFipsProvider detected without static approved-only mode evidence",
+      "message": "Bouncy Castle FIPS provider 'BouncyCastleFipsProvider' is configured in 'src/KotlinCrypto.kt', but no static approved-only mode enforcement (org.bouncycastle.fips.approved_only=true or CryptoServicesRegistrar.setApprovedOnlyMode(true)) was detected in scope. Under the BC-FJA v2 (NIST CMVP #4743) security policy, BouncyCastleFipsProvider operates in general non-approved mode unless approved-only mode is explicitly enabled.",
+      "determination_detail": "NEEDS_CONTEXT_REVIEW",
+      "severity": "INFO",
+      "remediation": "Enable BC-FIPS approved-only mode via JVM property '-Dorg.bouncycastle.fips.approved_only=true' (Dockerfile/YAML/JVM args) or 'CryptoServicesRegistrar.setApprovedOnlyMode(true)' at application startup.",
+      "evidence": {
+        "snippet": "val p = BouncyCastleFipsProvider()",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13",
+          "NIST FIPS 140-3",
+          "NIST CMVP #4743"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "src/KotlinCrypto.kt:6"
+          ]
+        }
+      }
+    },
+    {
       "finding_id": "fipsdisc-cf4773928284aab4",
       "rule_id": "fips-alg:md5:context",
       "aoc": {
@@ -866,6 +1090,53 @@
           "NIST SP 800-140C",
           "FIPS 180-4"
         ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-b445e2859480754d",
+      "rule_id": "fips-cmvp:bc-fips-v2",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "IA-7"
+      ],
+      "determination": "CANNOT_DETERMINE_STATICALLY",
+      "subject": {
+        "kind": "module",
+        "name": "bc-fips",
+        "ecosystem": "java",
+        "version": "2.0.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "pom.xml"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Capable cryptographic dependency lacks static approved-mode evidence: bc-fips (2.0.0)",
+      "message": "'bc-fips' (2.0.0) can bind to BC-FJA (Bouncy Castle FIPS Java API) (cert #4743), but static source/manifests do not prove approved-mode activation. BC-FJA 2.x requires JVM provider registration and CryptoServicesRegistrar.setApprovedOnlyMode(true).",
+      "determination_detail": "CAPABLE_IF_CONFIGURED",
+      "severity": "INFO",
+      "evidence": {
+        "references": [
+          "NIST FIPS 140-3",
+          "NIST SP 800-53 Rev. 5 SC-13"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "fips_status": "CAPABLE_IF_CONFIGURED",
+          "module_name": "BC-FJA (Bouncy Castle FIPS Java API)",
+          "cmvp_cert": "4743",
+          "cert_standard": "FIPS 140-3",
+          "cert_status": "Active",
+          "operational_environment": "Java SE 11 / 17 / 21 on Linux x86_64 and ARM64"
+        }
       }
     },
     {
@@ -1321,45 +1592,6 @@
       }
     },
     {
-      "finding_id": "fipsdisc-76a4966fbe2bd454",
-      "rule_id": "fips-cfg:java-security-fips-provider",
-      "aoc": {
-        "id": "AOC-12",
-        "title": "Lack of FIPS Mode"
-      },
-      "controls": [
-        "SC-13",
-        "CM-6"
-      ],
-      "determination": "PASS",
-      "subject": {
-        "kind": "config_setting",
-        "name": "java.security:security.provider.1"
-      },
-      "location": {
-        "kind": "file",
-        "path": "etc/java/java.security",
-        "line_start": 1
-      },
-      "detection": {
-        "method": "config",
-        "confidence": "HIGH"
-      },
-      "title": "Java FIPS cryptographic provider configuration indicator detected",
-      "message": "FIPS provider or approved-only mode registration found in 'etc/java/java.security'.",
-      "determination_detail": "CONFORMANT_INDICATOR",
-      "evidence": {
-        "snippet": "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider"
-      },
-      "extensions": {
-        "fips": {
-          "approved_mode_evidence": [
-            "etc/java/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider"
-          ]
-        }
-      }
-    },
-    {
       "finding_id": "fipsdisc-438c0a41cf6be437",
       "rule_id": "fips-cfg:openssl-fips-activated",
       "aoc": {
@@ -1447,59 +1679,6 @@
             "etc/ssl/openssl.cnf:fips_activated",
             "Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal",
             "Dockerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal"
-          ]
-        }
-      }
-    },
-    {
-      "finding_id": "fipsdisc-b445e2859480754d",
-      "rule_id": "fips-cmvp:bc-fips-v2",
-      "aoc": {
-        "id": "AOC-12",
-        "title": "Lack of FIPS Mode"
-      },
-      "controls": [
-        "SC-13",
-        "IA-7"
-      ],
-      "determination": "PASS",
-      "subject": {
-        "kind": "module",
-        "name": "bc-fips",
-        "ecosystem": "java",
-        "version": "2.0.0"
-      },
-      "location": {
-        "kind": "manifest",
-        "path": "pom.xml"
-      },
-      "detection": {
-        "method": "manifest",
-        "confidence": "HIGH"
-      },
-      "title": "CMVP-validated module alignment & approved-mode intent: bc-fips (2.0.0)",
-      "message": "'bc-fips' (2.0.0) aligns with Active FIPS 140-3 cert #4743 (BC-FJA (Bouncy Castle FIPS Java API)) with static approved-mode configuration evidence (etc/java/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider, src/CryptoService.java:3, src/CryptoService.java:6, src/KotlinCrypto.kt:3, src/KotlinCrypto.kt:6). Runtime Operational Environment verification remains required.",
-      "determination_detail": "CONFORMANT_INDICATOR",
-      "evidence": {
-        "references": [
-          "NIST FIPS 140-3",
-          "NIST SP 800-53 Rev. 5 SC-13"
-        ]
-      },
-      "extensions": {
-        "fips": {
-          "fips_status": "VALIDATED_MODULE",
-          "module_name": "BC-FJA (Bouncy Castle FIPS Java API)",
-          "cmvp_cert": "4743",
-          "cert_standard": "FIPS 140-3",
-          "cert_status": "Active",
-          "operational_environment": "Java SE 11 / 17 / 21 on Linux x86_64 and ARM64",
-          "approved_mode_evidence": [
-            "etc/java/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
-            "src/CryptoService.java:3",
-            "src/CryptoService.java:6",
-            "src/KotlinCrypto.kt:3",
-            "src/KotlinCrypto.kt:6"
           ]
         }
       }
@@ -1676,84 +1855,6 @@
       }
     },
     {
-      "finding_id": "fipsdisc-ef1b74af24f841c9",
-      "rule_id": "fips-cfg:java-security-fips-provider",
-      "aoc": {
-        "id": "AOC-12",
-        "title": "Lack of FIPS Mode"
-      },
-      "controls": [
-        "SC-13",
-        "CM-6"
-      ],
-      "determination": "PASS",
-      "subject": {
-        "kind": "config_setting",
-        "name": "java.security:security.provider.1"
-      },
-      "location": {
-        "kind": "file",
-        "path": "src/CryptoService.java",
-        "line_start": 3
-      },
-      "detection": {
-        "method": "config",
-        "confidence": "HIGH"
-      },
-      "title": "Java FIPS cryptographic provider configuration indicator detected",
-      "message": "FIPS provider or approved-only mode registration found in 'src/CryptoService.java'.",
-      "determination_detail": "CONFORMANT_INDICATOR",
-      "evidence": {
-        "snippet": "import org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider;"
-      },
-      "extensions": {
-        "fips": {
-          "approved_mode_evidence": [
-            "src/CryptoService.java:3"
-          ]
-        }
-      }
-    },
-    {
-      "finding_id": "fipsdisc-2cbe807731ff9e96",
-      "rule_id": "fips-cfg:java-security-fips-provider",
-      "aoc": {
-        "id": "AOC-12",
-        "title": "Lack of FIPS Mode"
-      },
-      "controls": [
-        "SC-13",
-        "CM-6"
-      ],
-      "determination": "PASS",
-      "subject": {
-        "kind": "config_setting",
-        "name": "java.security:security.provider.1"
-      },
-      "location": {
-        "kind": "file",
-        "path": "src/CryptoService.java",
-        "line_start": 6
-      },
-      "detection": {
-        "method": "config",
-        "confidence": "HIGH"
-      },
-      "title": "Java FIPS cryptographic provider configuration indicator detected",
-      "message": "FIPS provider or approved-only mode registration found in 'src/CryptoService.java'.",
-      "determination_detail": "CONFORMANT_INDICATOR",
-      "evidence": {
-        "snippet": "BouncyCastleFipsProvider provider = new BouncyCastleFipsProvider();"
-      },
-      "extensions": {
-        "fips": {
-          "approved_mode_evidence": [
-            "src/CryptoService.java:6"
-          ]
-        }
-      }
-    },
-    {
       "finding_id": "fipsdisc-44611952b430d662",
       "rule_id": "fips-alg:aes",
       "aoc": {
@@ -1791,84 +1892,6 @@
           "FIPS 197",
           "NIST SP 800-38D"
         ]
-      }
-    },
-    {
-      "finding_id": "fipsdisc-26d0dd64255de184",
-      "rule_id": "fips-cfg:java-security-fips-provider",
-      "aoc": {
-        "id": "AOC-12",
-        "title": "Lack of FIPS Mode"
-      },
-      "controls": [
-        "SC-13",
-        "CM-6"
-      ],
-      "determination": "PASS",
-      "subject": {
-        "kind": "config_setting",
-        "name": "java.security:security.provider.1"
-      },
-      "location": {
-        "kind": "file",
-        "path": "src/KotlinCrypto.kt",
-        "line_start": 3
-      },
-      "detection": {
-        "method": "config",
-        "confidence": "HIGH"
-      },
-      "title": "Java FIPS cryptographic provider configuration indicator detected",
-      "message": "FIPS provider or approved-only mode registration found in 'src/KotlinCrypto.kt'.",
-      "determination_detail": "CONFORMANT_INDICATOR",
-      "evidence": {
-        "snippet": "import org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider"
-      },
-      "extensions": {
-        "fips": {
-          "approved_mode_evidence": [
-            "src/KotlinCrypto.kt:3"
-          ]
-        }
-      }
-    },
-    {
-      "finding_id": "fipsdisc-90326b54e445d958",
-      "rule_id": "fips-cfg:java-security-fips-provider",
-      "aoc": {
-        "id": "AOC-12",
-        "title": "Lack of FIPS Mode"
-      },
-      "controls": [
-        "SC-13",
-        "CM-6"
-      ],
-      "determination": "PASS",
-      "subject": {
-        "kind": "config_setting",
-        "name": "java.security:security.provider.1"
-      },
-      "location": {
-        "kind": "file",
-        "path": "src/KotlinCrypto.kt",
-        "line_start": 6
-      },
-      "detection": {
-        "method": "config",
-        "confidence": "HIGH"
-      },
-      "title": "Java FIPS cryptographic provider configuration indicator detected",
-      "message": "FIPS provider or approved-only mode registration found in 'src/KotlinCrypto.kt'.",
-      "determination_detail": "CONFORMANT_INDICATOR",
-      "evidence": {
-        "snippet": "val p = BouncyCastleFipsProvider()"
-      },
-      "extensions": {
-        "fips": {
-          "approved_mode_evidence": [
-            "src/KotlinCrypto.kt:6"
-          ]
-        }
       }
     },
     {

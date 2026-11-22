@@ -81,7 +81,11 @@ EXPECTED_SYNTHETIC_DEDUP_TUPLES: List[
 ]
 
 EXPECTED_SYNTHETIC_VERIFICATION_TUPLES: List[Tuple[str, str, str, str, str]] = [
-    ("VERIFY-001", "md5", "src/app.py:13", "N/A", "FIPSDiscovery"),
+    ("VERIFY-001", "bc-fips", "pom.xml", "2.0.0", "FIPSDiscovery"),
+    ("VERIFY-002", "java.security:security.provider.1", "etc/java/java.security:1", "N/A", "FIPSDiscovery"),
+    ("VERIFY-003", "java.security:security.provider.1", "src/CryptoService.java:3", "N/A", "FIPSDiscovery"),
+    ("VERIFY-004", "java.security:security.provider.1", "src/KotlinCrypto.kt:3", "N/A", "FIPSDiscovery"),
+    ("VERIFY-005", "md5", "src/app.py:13", "N/A", "FIPSDiscovery"),
 ]
 
 

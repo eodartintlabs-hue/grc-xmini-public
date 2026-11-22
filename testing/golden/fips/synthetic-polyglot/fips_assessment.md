@@ -28,9 +28,9 @@
 | :--- | :---: | :--- |
 | **`FAIL` (Assessment Findings)** | **15** | Disallowed algorithm/mode/parameter, disabled FIPS configuration, unvalidated library, or Historical 140-2 module |
 | **`WARN` (Assessment Warnings)** | **0** | Sub-baseline cryptographic configuration or library warning |
-| **`NEEDS_REVIEW`** | **1** | Context-dependent primitive or unpinned dependency version requiring human disposition |
-| **`CANNOT_DETERMINE_STATICALLY`** | **0** | Capable module detected, but runtime linkage/OE/approved mode cannot be proven statically |
-| **`PASS` (Conformance Indicators)** | **42** | Approved algorithm/parameter or explicit approved-mode configuration indicator |
+| **`NEEDS_REVIEW`** | **6** | Context-dependent primitive or unpinned dependency version requiring human disposition |
+| **`CANNOT_DETERMINE_STATICALLY`** | **1** | Capable module detected, but runtime linkage/OE/approved mode cannot be proven statically |
+| **`PASS` (Conformance Indicators)** | **36** | Approved algorithm/parameter or explicit approved-mode configuration indicator |
 
 ### Languages Assessed
 
@@ -38,7 +38,7 @@
 | :--- | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | `python` | `3` | `Dockerfile:system-openssl-linked`, `etc/crypto-policies/config:FIPS`, `etc/ssl/openssl.cnf:fips_activated`, `src/native.c:4`, `Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal`, `Dockerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal` | cryptography 42.0.5 -> #4282 (FIPS 140-3 Active) | `2` | `0` | `1` | `0` | `7` |
 | `go` | `1` | `Containerfile:2`, `Dockerfile:4`, `src/service.go:1` | golang.org/x/crypto 0.28.0 (NOT_VALIDATED) | `2` | `0` | `0` | `0` | `4` |
-| `java` | `2` | `etc/java/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider`, `src/CryptoService.java:3`, `src/CryptoService.java:6`, `src/KotlinCrypto.kt:3`, `src/KotlinCrypto.kt:6` | bc-fips 2.0.0 -> #4743 (FIPS 140-3 Active) | `2` | `0` | `0` | `0` | `8` |
+| `java` | `2` | *None* | bc-fips 2.0.0 -> #4743 (FIPS 140-3 Active) | `2` | `0` | `5` | `1` | `2` |
 | `node` | `2` | `Dockerfile:5`, `src/crypto.ts:2`, `src/index.js:2` | crypto-js 4.2.0 (NOT_VALIDATED) | `3` | `0` | `0` | `0` | `5` |
 | `native` | `1` | `etc/default/grub:fips=1`, `etc/crypto-policies/config:FIPS`, `etc/ssl/openssl.cnf:fips_activated`, `Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal`, `Dockerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal` | libcrypto.so.3 3 -> #4282 (FIPS 140-3 Active) | `0` | `0` | `0` | `0` | `4` |
 | `rust` | `1` | `Cargo.toml:aws-lc-rs[fips]`, `Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal`, `Dockerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal` | aws-lc-rs 1.7.0 -> #4759 (FIPS 140-3 Active) | `1` | `0` | `0` | `0` | `4` |
@@ -53,7 +53,7 @@
 | **aws-lc-rs** | `1.7.0` | `PASS` | `#4759` (FIPS 140-3 · Active) | `Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal`, `Dockerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal`, `Cargo.toml:aws-lc-rs[fips]` |
 | **golang.org/x/crypto** | `0.28.0` | `FAIL` | None | None |
 | **crypto-js** | `4.2.0` | `FAIL` | None | None |
-| **bc-fips** | `2.0.0` | `PASS` | `#4743` (FIPS 140-3 · Active) | `etc/java/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider`, `src/CryptoService.java:3`, `src/CryptoService.java:6`, `src/KotlinCrypto.kt:3`, `src/KotlinCrypto.kt:6` |
+| **bc-fips** | `2.0.0` | `CANNOT_DETERMINE_STATICALLY` | `#4743` (FIPS 140-3 · Active) | None |
 | **cryptography** | `42.0.5` | `PASS` | `#4282` (FIPS 140-3 · Active), `#4985` (FIPS 140-3 · Active), `#4857` (FIPS 140-3 · Active), `#4794` (FIPS 140-3 · Active) | `etc/crypto-policies/config:FIPS`, `etc/ssl/openssl.cnf:fips_activated`, `src/native.c:4`, `Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal`, `Dockerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal`, `Dockerfile:system-openssl-linked` |
 | **libcrypto.so.3** | `3` | `PASS` | `#4282` (FIPS 140-3 · Active), `#4985` (FIPS 140-3 · Active), `#4857` (FIPS 140-3 · Active), `#4794` (FIPS 140-3 · Active) | `etc/default/grub:fips=1`, `etc/crypto-policies/config:FIPS`, `etc/ssl/openssl.cnf:fips_activated`, `Containerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal`, `Dockerfile:FROM registry.access.redhat.com/ubi9/ubi-minimal` |
 
@@ -200,7 +200,13 @@
 
 | Finding ID | Determination | Location | Subject | Controls | Verification Requirement |
 | :--- | :---: | :--- | :--- | :---: | :--- |
+| `fipsdisc-2ac7d94db2628cca` | `NEEDS_REVIEW` | `etc/java/java.security:1` | `java.security:security.provider.1` | `SC-13, CM-6` | Bouncy Castle FIPS provider 'org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider' is configured in 'etc/java/java.security', but no static approved-only mode enforcement (org.bouncycastle.fips.approved_only=true or CryptoServicesRegistrar.setApprovedOnlyMode(true)) was detected in scope. Under the BC-FJA v2 (NIST CMVP #4743) security policy, BouncyCastleFipsProvider operates in general non-approved mode unless approved-only mode is explicitly enabled. |
+| `fipsdisc-3fc9f09d4fe119b7` | `NEEDS_REVIEW` | `src/CryptoService.java:3` | `java.security:security.provider.1` | `SC-13, CM-6` | Bouncy Castle FIPS provider 'BouncyCastleFipsProvider' is configured in 'src/CryptoService.java', but no static approved-only mode enforcement (org.bouncycastle.fips.approved_only=true or CryptoServicesRegistrar.setApprovedOnlyMode(true)) was detected in scope. Under the BC-FJA v2 (NIST CMVP #4743) security policy, BouncyCastleFipsProvider operates in general non-approved mode unless approved-only mode is explicitly enabled. |
+| `fipsdisc-6ad4d6d3897b2764` | `NEEDS_REVIEW` | `src/CryptoService.java:6` | `java.security:security.provider.1` | `SC-13, CM-6` | Bouncy Castle FIPS provider 'BouncyCastleFipsProvider' is configured in 'src/CryptoService.java', but no static approved-only mode enforcement (org.bouncycastle.fips.approved_only=true or CryptoServicesRegistrar.setApprovedOnlyMode(true)) was detected in scope. Under the BC-FJA v2 (NIST CMVP #4743) security policy, BouncyCastleFipsProvider operates in general non-approved mode unless approved-only mode is explicitly enabled. |
+| `fipsdisc-49cc991e0836019f` | `NEEDS_REVIEW` | `src/KotlinCrypto.kt:3` | `java.security:security.provider.1` | `SC-13, CM-6` | Bouncy Castle FIPS provider 'BouncyCastleFipsProvider' is configured in 'src/KotlinCrypto.kt', but no static approved-only mode enforcement (org.bouncycastle.fips.approved_only=true or CryptoServicesRegistrar.setApprovedOnlyMode(true)) was detected in scope. Under the BC-FJA v2 (NIST CMVP #4743) security policy, BouncyCastleFipsProvider operates in general non-approved mode unless approved-only mode is explicitly enabled. |
+| `fipsdisc-0082a7f9d5218ae1` | `NEEDS_REVIEW` | `src/KotlinCrypto.kt:6` | `java.security:security.provider.1` | `SC-13, CM-6` | Bouncy Castle FIPS provider 'BouncyCastleFipsProvider' is configured in 'src/KotlinCrypto.kt', but no static approved-only mode enforcement (org.bouncycastle.fips.approved_only=true or CryptoServicesRegistrar.setApprovedOnlyMode(true)) was detected in scope. Under the BC-FJA v2 (NIST CMVP #4743) security policy, BouncyCastleFipsProvider operates in general non-approved mode unless approved-only mode is explicitly enabled. |
 | `fipsdisc-cf4773928284aab4` | `NEEDS_REVIEW` | `src/app.py:13` | `md5` | `SC-13` | hashlib.md5 invokes MD5 with non-security indicators; confirm digest is never used for integrity, authentication, or signatures. |
+| `fipsdisc-b445e2859480754d` | `CANNOT_DETERMINE_STATICALLY` | `pom.xml` | `bc-fips` | `SC-13, IA-7` | 'bc-fips' (2.0.0) can bind to BC-FJA (Bouncy Castle FIPS Java API) (cert #4743), but static source/manifests do not prove approved-mode activation. BC-FJA 2.x requires JVM provider registration and CryptoServicesRegistrar.setApprovedOnlyMode(true). |
 
 ---
 
@@ -219,19 +225,13 @@
 | `fipsdisc-80ba08a898f18be5` | `fips-cfg:dotnet-fips-enabled` | `deploy/web.config:3` | `dotnet:enforceFIPSPolicy` | .NET enforceFIPSPolicy enabled |
 | `fipsdisc-412bc03f3be5c08c` | `fips-cfg:crypto-policy-fips` | `etc/crypto-policies/config:1` | `crypto-policies:config` | System cryptographic policy set to FIPS profile |
 | `fipsdisc-0e2286e6638543e2` | `fips-cfg:kernel-fips-enabled` | `etc/default/grub:1` | `grub:fips` | Kernel FIPS boot parameter (fips=1) configured |
-| `fipsdisc-76a4966fbe2bd454` | `fips-cfg:java-security-fips-provider` | `etc/java/java.security:1` | `java.security:security.provider.1` | Java FIPS cryptographic provider configuration indicator detected |
 | `fipsdisc-438c0a41cf6be437` | `fips-cfg:openssl-fips-activated` | `etc/ssl/openssl.cnf:6` | `openssl.cnf:fips_sect` | OpenSSL 3 FIPS provider activation indicator detected |
 | `fipsdisc-17c8bb51a05272c2` | `fips-cmvp:openssl-3-fips` | `lib/libcrypto.so.3` | `libcrypto.so.3` | CMVP-validated module alignment & approved-mode intent: libcrypto.so.3 (3) |
-| `fipsdisc-b445e2859480754d` | `fips-cmvp:bc-fips-v2` | `pom.xml` | `bc-fips` | CMVP-validated module alignment & approved-mode intent: bc-fips (2.0.0) |
 | `fipsdisc-85acaad7f00c5f5b` | `fips-cmvp:cryptography-pyca` | `requirements.txt` | `cryptography` | CMVP-validated module alignment & approved-mode intent: cryptography (42.0.5) |
 | `fipsdisc-f8cf325d3574159b` | `fips-alg:sha256` | `src/Crypto.cs:4` | `sha256` | Approved hash function: SHA256 |
 | `fipsdisc-fc3ae8c6820bbd62` | `fips-alg:aes` | `src/Crypto.cs:5` | `aes` | Approved symmetric cipher: AES-GCM |
 | `fipsdisc-7ecfad7e63e6ef73` | `fips-alg:rsa` | `src/Crypto.cs:6` | `rsa` | Approved RSA modulus size (2048 bits) |
-| `fipsdisc-ef1b74af24f841c9` | `fips-cfg:java-security-fips-provider` | `src/CryptoService.java:3` | `java.security:security.provider.1` | Java FIPS cryptographic provider configuration indicator detected |
-| `fipsdisc-2cbe807731ff9e96` | `fips-cfg:java-security-fips-provider` | `src/CryptoService.java:6` | `java.security:security.provider.1` | Java FIPS cryptographic provider configuration indicator detected |
 | `fipsdisc-44611952b430d662` | `fips-alg:aes` | `src/CryptoService.java:8` | `aes` | Approved symmetric cipher: AES-GCM |
-| `fipsdisc-26d0dd64255de184` | `fips-cfg:java-security-fips-provider` | `src/KotlinCrypto.kt:3` | `java.security:security.provider.1` | Java FIPS cryptographic provider configuration indicator detected |
-| `fipsdisc-90326b54e445d958` | `fips-cfg:java-security-fips-provider` | `src/KotlinCrypto.kt:6` | `java.security:security.provider.1` | Java FIPS cryptographic provider configuration indicator detected |
 | `fipsdisc-78dcf9f4afbb22b2` | `fips-alg:aes` | `src/KotlinCrypto.kt:8` | `aes` | Approved symmetric cipher: AES-GCM |
 | `fipsdisc-c91242d8ab63bfa6` | `fips-alg:drbg` | `src/app.py:9` | `drbg` | CSPRNG / DRBG interface invoked (secrets.token_bytes) |
 | `fipsdisc-7ed403a8e712efa8` | `fips-alg:aes` | `src/app.py:10` | `aes` | Approved symmetric cipher: AES-GCM |

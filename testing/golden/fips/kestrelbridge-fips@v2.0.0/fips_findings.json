@@ -1158,8 +1158,8 @@
         "method": "config",
         "confidence": "HIGH"
       },
-      "title": "Java FIPS cryptographic provider configuration indicator detected",
-      "message": "FIPS provider or approved-only mode registration found in 'signer/conf/java.security'.",
+      "title": "Java FIPS cryptographic provider configuration indicator detected (BC-FIPS approved-only coupled)",
+      "message": "Bouncy Castle FIPS provider 'org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider' in 'signer/conf/java.security' is paired with approved-only mode evidence in scope, aligning with Active NIST FIPS 140-3 Certificate #4743 (BC-FJA 2.x). Verify runtime Operational Environment (OE) alignment.",
       "determination_detail": "CONFORMANT_INDICATOR",
       "evidence": {
         "snippet": "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider"
@@ -1168,7 +1168,11 @@
         "fips": {
           "approved_mode_evidence": [
             "signer/conf/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider"
-          ]
+          ],
+          "cmvp_cert": "4743",
+          "cert_standard": "FIPS 140-3",
+          "cert_status": "Active",
+          "module_name": "BC-FJA (Bouncy Castle FIPS Java API)"
         }
       }
     },
@@ -1247,8 +1251,8 @@
         "method": "config",
         "confidence": "HIGH"
       },
-      "title": "Java FIPS cryptographic provider configuration indicator detected",
-      "message": "FIPS provider or approved-only mode registration found in 'signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java'.",
+      "title": "Java BC-FIPS approved-only mode enabled",
+      "message": "BC-FJA approved-only mode enforcement detected in 'signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java', aligning with Active NIST FIPS 140-3 Certificate #4743 (BC-FJA 2.x). Verify runtime Operational Environment (OE) and JVM security provider precedence.",
       "determination_detail": "CONFORMANT_INDICATOR",
       "evidence": {
         "snippet": "CryptoServicesRegistrar.setApprovedOnlyMode(true);"
@@ -1257,7 +1261,11 @@
         "fips": {
           "approved_mode_evidence": [
             "signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:13"
-          ]
+          ],
+          "cmvp_cert": "4743",
+          "cert_standard": "FIPS 140-3",
+          "cert_status": "Active",
+          "module_name": "BC-FJA (Bouncy Castle FIPS Java API)"
         }
       }
     },

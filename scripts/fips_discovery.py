@@ -29,7 +29,7 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path, PurePosixPath
-from typing import Any, Collection, Dict, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Collection, Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tuple
 
 try:
     from crypto_lib_scan import (
@@ -197,6 +197,20 @@ _RULE_PREFIX_TO_LANGUAGE: Tuple[Tuple[str, str], ...] = (
     ("fips-cfg:rust-", "rust"),
     ("fips-cfg:dotnet-", "dotnet"),
 )
+
+_COMPONENT_SUBDIR_MARKERS: FrozenSet[str] = frozenset({
+    "src",
+    "conf",
+    "config",
+    "etc",
+    "deploy",
+    "k8s",
+    "helm",
+    "resources",
+    "cmd",
+    "pkg",
+    "internal",
+})
 
 
 # ==============================================================================
@@ -540,36 +554,145 @@ class WorkspaceCryptoScanner:
                 "evidence_tag": f"{rel}:missing_fips_activation",
             })
 
+    @staticmethod
+    def _classify_java_fips_provider(provider: str) -> Optional[str]:
+        p_lc = provider.lower()
+        if "bouncycastlefipsprovider" in p_lc or re.search(r'\bbcfips\b', p_lc):
+            return "bcfips"
+        if "sunpkcs11-nss-fips" in p_lc or ("sunpkcs11" in p_lc and "fips" in p_lc):
+            return "sunpkcs11-nss-fips"
+        if any(k in p_lc for k in ("openjceplusfips", "ibmjcefips")):
+            return "other_fips"
+        return None
+
+    @staticmethod
+    def _is_non_fips_bc_provider(provider: str) -> bool:
+        p_lc = provider.lower()
+        if ("bouncycastle" in p_lc and "fips" not in p_lc) or re.search(r'\bbcprov\b', p_lc):
+            return True
+        return False
+
     def _scan_java_security(self, fpath: Path, rel: str) -> None:
         text = self._read_text(fpath)
-        if text is None or "security.provider." not in text:
+        if text is None:
+            return
+        text_lc = text.lower()
+        if "security.provider." not in text_lc and "org.bouncycastle.fips.approved_only" not in text_lc:
             return
         providers: List[Tuple[int, str, int, str]] = []
         for idx, raw_line in enumerate(text.splitlines(), start=1):
             line = raw_line.split("#", 1)[0].strip()
+            if not line:
+                continue
+            if re.match(r'^org\.bouncycastle\.fips\.approved_only\s*=\s*true\b', line, re.IGNORECASE):
+                self.config_signals.append({
+                    "kind": SignalKind.JAVA_APPROVED_ONLY_ENABLED,
+                    "path": rel,
+                    "line": idx,
+                    "snippet": raw_line.strip(),
+                    "source": "java.security",
+                    "evidence_tag": f"{rel}:org.bouncycastle.fips.approved_only=true",
+                })
+                continue
             m = re.match(r'^security\.provider\.(\d+)\s*=\s*(.+)$', line)
             if m:
                 providers.append((int(m.group(1)), m.group(2).strip(), idx, raw_line.strip()))
         if not providers:
             return
-        providers.sort(key=lambda x: x[0])
-        fips_keywords = ("bouncycastlefipsprovider", "sunpkcs11-nss-fips", "openjceplusfips", "ibmjcefips", "bcfips")
+        providers.sort(key=lambda x: (x[0], x[2]))
+        ordered_providers = [
+            {"priority": prio, "provider": prov, "line": ln}
+            for prio, prov, ln, _ in providers
+        ]
         top_prio, top_prov, top_line, top_raw = providers[0]
-        if any(k in top_prov.lower() for k in fips_keywords):
+        top_fips_type = self._classify_java_fips_provider(top_prov)
+
+        fips_entries: List[Tuple[int, str, int, str, str]] = []
+        non_fips_bc_entries: List[Tuple[int, str, int, str]] = []
+        for prio, prov, ln, raw in providers:
+            ftype = self._classify_java_fips_provider(prov)
+            if ftype is not None:
+                fips_entries.append((prio, prov, ln, raw, ftype))
+            if self._is_non_fips_bc_provider(prov):
+                non_fips_bc_entries.append((prio, prov, ln, raw))
+
+        first_fips = fips_entries[0] if fips_entries else None
+        co_reg_non_fips_bc = bool(non_fips_bc_entries) and bool(fips_entries)
+
+        if top_prio == 1 and top_fips_type is not None:
             self.config_signals.append({
-                "kind": "java_fips_enabled",
-                "path": rel,
-                "line": top_line,
-                "snippet": top_raw,
-                "evidence_tag": f"{rel}:security.provider.{top_prio}={top_prov}",
-            })
-        else:
-            self.config_signals.append({
-                "kind": "java_fips_disabled",
+                "kind": SignalKind.JAVA_FIPS_ENABLED,
                 "path": rel,
                 "line": top_line,
                 "snippet": top_raw,
                 "provider": top_prov,
+                "top_provider": top_prov,
+                "top_priority": top_prio,
+                "bcfips_position": top_prio,
+                "provider_type": top_fips_type,
+                "co_registered_non_fips_bc": co_reg_non_fips_bc,
+                "providers": ordered_providers,
+                "source": "java.security",
+                "evidence_tag": f"{rel}:security.provider.{top_prio}={top_prov}",
+            })
+            if co_reg_non_fips_bc:
+                for bc_prio, bc_prov, bc_line, bc_raw in non_fips_bc_entries:
+                    self.config_signals.append({
+                        "kind": SignalKind.JAVA_NON_FIPS_BC_COREGISTERED,
+                        "path": rel,
+                        "line": bc_line,
+                        "snippet": bc_raw,
+                        "provider": bc_prov,
+                        "priority": bc_prio,
+                        "fips_provider": top_prov,
+                        "top_provider": top_prov,
+                        "top_priority": top_prio,
+                        "evidence_tag": f"{rel}:security.provider.{bc_prio}={bc_prov}",
+                    })
+        elif first_fips is not None:
+            fips_prio, fips_prov, fips_line, fips_raw, fips_type = first_fips
+            self.config_signals.append({
+                "kind": SignalKind.JAVA_FIPS_PROVIDER_NOT_FIRST,
+                "path": rel,
+                "line": fips_line,
+                "snippet": fips_raw,
+                "provider": fips_prov,
+                "fips_provider": fips_prov,
+                "top_provider": top_prov,
+                "top_priority": top_prio,
+                "bcfips_position": fips_prio,
+                "provider_type": fips_type,
+                "co_registered_non_fips_bc": co_reg_non_fips_bc,
+                "providers": ordered_providers,
+                "evidence_tag": f"{rel}:security.provider.{fips_prio}={fips_prov}",
+            })
+            if co_reg_non_fips_bc:
+                for bc_prio, bc_prov, bc_line, bc_raw in non_fips_bc_entries:
+                    self.config_signals.append({
+                        "kind": SignalKind.JAVA_NON_FIPS_BC_COREGISTERED,
+                        "path": rel,
+                        "line": bc_line,
+                        "snippet": bc_raw,
+                        "provider": bc_prov,
+                        "priority": bc_prio,
+                        "fips_provider": fips_prov,
+                        "top_provider": top_prov,
+                        "top_priority": top_prio,
+                        "evidence_tag": f"{rel}:security.provider.{bc_prio}={bc_prov}",
+                    })
+        else:
+            self.config_signals.append({
+                "kind": SignalKind.JAVA_FIPS_DISABLED,
+                "path": rel,
+                "line": top_line,
+                "snippet": top_raw,
+                "provider": top_prov,
+                "top_provider": top_prov,
+                "top_priority": top_prio,
+                "bcfips_position": None,
+                "provider_type": None,
+                "co_registered_non_fips_bc": False,
+                "providers": ordered_providers,
                 "evidence_tag": f"{rel}:security.provider.{top_prio}={top_prov}",
             })
 
@@ -780,6 +903,18 @@ class FIPSAssessmentEngine:
         scoped = self._scoped_signals_for_manifest(norm_path)
         return any(r["flag"] == flag for r in scoped)
 
+    @staticmethod
+    def _component_root(norm_path: str) -> PurePosixPath:
+        parent = PurePosixPath(norm_path).parent if norm_path else PurePosixPath(".")
+        if parent == PurePosixPath("."):
+            return parent
+        kept: List[str] = []
+        for part in parent.parts:
+            if part.lower() in _COMPONENT_SUBDIR_MARKERS:
+                break
+            kept.append(part)
+        return PurePosixPath(*kept) if kept else PurePosixPath(".")
+
     def _has_any_signal(self, kinds: Collection[str], path: str = "") -> bool:
         target_kinds = set(kinds)
         if not target_kinds:
@@ -787,18 +922,18 @@ class FIPSAssessmentEngine:
         if not path:
             return any(s.get("kind") in target_kinds for s in self.ws_scanner.config_signals)
         norm_path = path.replace("\\", "/").lstrip("./")
-        m_dir = PurePosixPath(norm_path).parent
+        m_root = self._component_root(norm_path)
         for s in self.ws_scanner.config_signals:
             if s.get("kind") not in target_kinds:
                 continue
             s_raw = str(s.get("path") or "").replace("\\", "/").lstrip("./")
-            s_dir = PurePosixPath(s_raw).parent if s_raw else PurePosixPath(".")
+            s_root = self._component_root(s_raw) if s_raw else PurePosixPath(".")
             if (
-                m_dir == PurePosixPath(".")
-                or s_dir == m_dir
-                or m_dir in s_dir.parents
-                or s_dir in m_dir.parents
-                or s_dir == PurePosixPath(".")
+                m_root == PurePosixPath(".")
+                or s_root == m_root
+                or m_root in s_root.parents
+                or s_root in m_root.parents
+                or s_root == PurePosixPath(".")
             ):
                 return True
         return False
@@ -1864,6 +1999,11 @@ class FIPSAssessmentEngine:
                 "(v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module "
                 "version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on "
                 "the deployed host."
+            )
+        if any(s.get("provider_type") == "sunpkcs11-nss-fips" for s in self.ws_scanner.config_signals):
+            lims.append(
+                "Java SunPKCS11-NSS-FIPS configuration cannot statically verify that the underlying NSS database "
+                "is initialized in FIPS mode."
             )
         if self.staleness_warning:
             lims.append(self.staleness_warning)

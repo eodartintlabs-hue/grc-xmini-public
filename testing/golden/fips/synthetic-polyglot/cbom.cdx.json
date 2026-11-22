@@ -1257,7 +1257,7 @@
         },
         {
           "name": "grc:fips_determination",
-          "value": "PASS"
+          "value": "CANNOT_DETERMINE_STATICALLY"
         },
         {
           "name": "grc:cmvp_cert",
