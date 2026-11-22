@@ -30,6 +30,7 @@ from .base import (
     _strip_c_style_comments,
 )
 from .go import GoProfile
+from .java import JavaProfile
 
 
 class _LegacyScannerAdapter(LanguageProfile):
@@ -73,13 +74,7 @@ PROFILES: Tuple[LanguageProfile, ...] = (
         legacy_method="_scan_python",
     ),
     GoProfile(),
-    _LegacyScannerAdapter(
-        name="java",
-        extensions=(".java", ".kt"),
-        ecosystem="maven",
-        surface="polyglot_source",
-        legacy_method="_scan_java",
-    ),
+    JavaProfile(),
     _LegacyScannerAdapter(
         name="node",
         extensions=(".js", ".mjs", ".cjs", ".ts", ".tsx"),
@@ -126,6 +121,7 @@ __all__ = [
     "CryptoAssetRecord",
     "EvaluationAPI",
     "GoProfile",
+    "JavaProfile",
     "LanguageProfile",
     "MAX_TEXT_READ_BYTES",
     "PROFILES",
