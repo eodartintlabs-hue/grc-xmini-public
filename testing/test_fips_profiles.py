@@ -1835,6 +1835,292 @@ class TestDeclarativeProfilePacks(BaseProfileTestCase):
 
 
 # ==============================================================================
+# 10. PROVENANCE HARDENING, --PROFILES-DIR & K3 STRICT CATALOG LOADING (Phase B2)
+# ==============================================================================
+
+class TestCatalogProvenanceAndStrictLoading(unittest.TestCase):
+    """
+    Validates Phase B Step B2 provenance integrity & strict catalog loading:
+      - K3 strict `crypto_catalog.json` loading (`FIPSAssessmentEngine` + CLI exit 1, 0 deliverables).
+      - Standalone `CryptoScan` (`strict=False`) fallback stderr warning & honest provenance.
+      - `--profiles-dir` fail-fast validation (missing dir, missing required pack, corrupt/bad regex).
+      - Custom external `--policy`, `--cmvp-catalog`, `--crypto-catalog`, and `--profiles-dir`
+        provenance path accuracy (`engine.catalogs[*]["path"]` & `sha256`) and engine isolation.
+    """
+
+    def tearDown(self) -> None:
+        reset_profile_packs_cache()
+
+    def test_k3_strict_crypto_catalog_loading_engine_and_cli(self) -> None:
+        """Asserts missing, corrupt, or wrong-shape crypto catalogs fail fast (exit 1, 0 files written)."""
+        fips_script = SCRIPTS_DIR / "fips_discovery.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ws = tmp_path / "ws"
+            ws.mkdir()
+            (ws / "main.go").write_text('package main\nimport "crypto/md5"\n', encoding="utf-8")
+
+            bad_cases: List[Tuple[str, Optional[str]]] = [
+                ("missing.json", None),
+                ("corrupt.json", "{not valid json"),
+                ("empty_obj.json", "{}"),
+                ("rules_list.json", json.dumps({"rules": []})),
+                ("rules_empty.json", json.dumps({"rules": {}})),
+                ("meta_only.json", json.dumps({"catalog_metadata": {"version": "1.0.0"}})),
+                (
+                    "bad_rule_regex.json",
+                    json.dumps({"rules": {"openssl": {"patterns": ["[unclosed"]}}}),
+                ),
+            ]
+
+            for idx, (fname, content) in enumerate(bad_cases):
+                cat_path = tmp_path / fname
+                if content is not None:
+                    cat_path.write_text(content, encoding="utf-8")
+
+                with self.assertRaises(ValueError, msg=f"Expected strict ValueError for {fname}"):
+                    crypto_lib_scan.load_crypto_catalog(cat_path, strict=True)
+
+                with self.assertRaises(ValueError, msg=f"Expected FIPSAssessmentEngine failure for {fname}"):
+                    fips_discovery.FIPSAssessmentEngine(
+                        workspace_root=ws,
+                        crypto_catalog_path=cat_path,
+                    )
+
+                ev_dir = tmp_path / f"ev_k3_{idx}"
+                res = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fips_script),
+                        "-w",
+                        str(ws),
+                        "-e",
+                        str(ev_dir),
+                        "--crypto-catalog",
+                        str(cat_path),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(
+                    res.returncode,
+                    1,
+                    f"CLI expected exit 1 for {fname}, got {res.returncode}: {res.stderr}",
+                )
+                self.assertIn("[FATAL]", res.stderr)
+                written_files = list(ev_dir.iterdir()) if ev_dir.exists() else []
+                self.assertEqual(
+                    written_files,
+                    [],
+                    f"Expected 0 deliverables written on strict failure ({fname}), got {written_files}",
+                )
+
+    def test_k3_standalone_cryptoscan_fallback_warning_and_honest_provenance(self) -> None:
+        """Asserts standalone CryptoScan warns on stderr and marks embedded fallback in JSON envelope."""
+        crypto_script = SCRIPTS_DIR / "crypto_lib_scan.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ws = tmp_path / "ws"
+            ws.mkdir()
+            (ws / "requirements.txt").write_text("pycrypto==2.6.1\n", encoding="utf-8")
+            corrupt_cat = tmp_path / "corrupt_crypto.json"
+            corrupt_cat.write_text("{corrupt", encoding="utf-8")
+
+            res = subprocess.run(
+                [
+                    sys.executable,
+                    str(crypto_script),
+                    "-w",
+                    str(ws),
+                    "-c",
+                    str(corrupt_cat),
+                    "-f",
+                    "json",
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, f"Standalone CryptoScan failed: {res.stderr}")
+            self.assertIn("[WARN]", res.stderr)
+            self.assertIn("Using embedded fallback catalog", res.stderr)
+            envelope = json.loads(res.stdout)
+            self.assertEqual(grc_common.validate_finding_envelope(envelope), [])
+            cats = envelope["engine"]["catalogs"]
+            self.assertEqual(len(cats), 1)
+            self.assertEqual(cats[0]["path"], "<embedded:EMBEDDED_CRYPTO_CATALOG>")
+            self.assertNotIn("sha256", cats[0])
+            self.assertTrue(
+                any("embedded fallback catalog" in lim for lim in envelope["scope"]["limitations"])
+            )
+
+    def test_profiles_dir_fail_fast_and_zero_deliverables_written(self) -> None:
+        """Asserts invalid --profiles-dir (missing dir, empty dir, corrupt pack) exits 1 with 0 deliverables."""
+        fips_script = SCRIPTS_DIR / "fips_discovery.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ws = tmp_path / "ws"
+            ws.mkdir()
+            (ws / "app.py").write_text("import hashlib\nhashlib.sha256(b'ok')\n", encoding="utf-8")
+
+            missing_dir = tmp_path / "nonexistent_profiles"
+            empty_dir = tmp_path / "empty_profiles"
+            empty_dir.mkdir()
+
+            corrupt_dir = tmp_path / "corrupt_profiles"
+            corrupt_dir.mkdir()
+            for pname in ("go.json", "java.json", "node.json"):
+                (corrupt_dir / pname).write_text(
+                    (DEFAULT_PROFILES_DIR / pname).read_text(encoding="utf-8"),
+                    encoding="utf-8",
+                )
+            (corrupt_dir / "go.json").write_text("{corrupt json", encoding="utf-8")
+
+            for idx, bad_dir in enumerate((missing_dir, empty_dir, corrupt_dir)):
+                ev_dir = tmp_path / f"ev_prof_{idx}"
+                res = subprocess.run(
+                    [
+                        sys.executable,
+                        str(fips_script),
+                        "-w",
+                        str(ws),
+                        "-e",
+                        str(ev_dir),
+                        "--profiles-dir",
+                        str(bad_dir),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(res.returncode, 1, f"Expected exit 1 for {bad_dir}: {res.stderr}")
+                self.assertIn("[FATAL]", res.stderr)
+                written_files = list(ev_dir.iterdir()) if ev_dir.exists() else []
+                self.assertEqual(written_files, [])
+
+    def test_custom_catalog_and_profiles_dir_real_path_provenance_and_isolation(self) -> None:
+        """
+        Verifies custom external --policy, --cmvp-catalog, --crypto-catalog, and --profiles-dir:
+          1. Record REAL resolved custom paths (never hardcoded 'rules/...') and exact SHA-256 hashes
+             in both `fips_findings.json` and `fips_provenance.json`.
+          2. Isolate custom `profiles_dir` per `FIPSAssessmentEngine` instance without polluting
+             the default in-repo profile packs.
+        """
+        fips_script = SCRIPTS_DIR / "fips_discovery.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp).resolve()
+            ws = tmp_path / "ws"
+            ws.mkdir()
+            (ws / "custom.go").write_text(
+                'package main\nfunc run() { CustomWeakMarker() }\n',
+                encoding="utf-8",
+            )
+
+            ext_dir = tmp_path / "custom_rules"
+            ext_profiles = ext_dir / "profiles"
+            ext_profiles.mkdir(parents=True)
+
+            # Copy & bump metadata versions so SHA-256 digests differ from in-repo defaults
+            custom_policy = ext_dir / "org_policy.json"
+            pol_data = json.loads((REPO_ROOT / "rules" / "fips_algorithm_policy.json").read_text(encoding="utf-8"))
+            pol_data.setdefault("catalog_metadata", {})["version"] = "9.1.0"
+            custom_policy.write_text(json.dumps(pol_data, indent=2), encoding="utf-8")
+
+            custom_cmvp = ext_dir / "org_cmvp.json"
+            cmvp_data = json.loads((REPO_ROOT / "rules" / "cmvp_catalog.json").read_text(encoding="utf-8"))
+            cmvp_data["catalog_metadata"]["version"] = "9.2.0"
+            custom_cmvp.write_text(json.dumps(cmvp_data, indent=2), encoding="utf-8")
+
+            custom_crypto = ext_dir / "org_crypto.json"
+            crypto_data = json.loads((REPO_ROOT / "rules" / "crypto_catalog.json").read_text(encoding="utf-8"))
+            crypto_data["catalog_metadata"]["version"] = "9.3.0"
+            custom_crypto.write_text(json.dumps(crypto_data, indent=2), encoding="utf-8")
+
+            for pname in ("go.json", "java.json", "node.json"):
+                pdata = json.loads((DEFAULT_PROFILES_DIR / pname).read_text(encoding="utf-8"))
+                pdata["catalog_metadata"]["version"] = "9.4.0"
+                if pname == "go.json":
+                    pdata["asset_patterns"].append({
+                        "id": "custom-weak-marker",
+                        "regex": "\\bCustomWeakMarker\\s*\\(",
+                        "asset_kind": "algorithm",
+                        "name": "md5",
+                        "api": "CustomWeakMarker",
+                        "detection_method": "lexical",
+                        "confidence": "HIGH",
+                        "purpose": "hashing",
+                    })
+                (ext_profiles / pname).write_text(json.dumps(pdata, indent=2), encoding="utf-8")
+
+            ev_dir = tmp_path / "ev_custom"
+            res = subprocess.run(
+                [
+                    sys.executable,
+                    str(fips_script),
+                    "-w",
+                    str(ws),
+                    "-e",
+                    str(ev_dir),
+                    "--policy",
+                    str(custom_policy),
+                    "--cmvp-catalog",
+                    str(custom_cmvp),
+                    "--crypto-catalog",
+                    str(custom_crypto),
+                    "--profiles-dir",
+                    str(ext_profiles),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, f"Custom catalog CLI run failed: {res.stderr}")
+
+            findings_env = json.loads((ev_dir / "fips_findings.json").read_text(encoding="utf-8"))
+            prov_env = json.loads((ev_dir / "fips_provenance.json").read_text(encoding="utf-8"))
+            self.assertEqual(grc_common.validate_finding_envelope(findings_env), [])
+
+            expected_files = [
+                custom_policy,
+                custom_cmvp,
+                custom_crypto,
+                ext_profiles / "go.json",
+                ext_profiles / "java.json",
+                ext_profiles / "node.json",
+            ]
+            expected_paths = [str(p.resolve()).replace("\\", "/") for p in expected_files]
+            expected_shas = [grc_common.sha256_file(p) for p in expected_files]
+
+            actual_cats = findings_env["engine"]["catalogs"]
+            self.assertEqual(prov_env["catalogs"], actual_cats)
+            self.assertEqual([c["path"] for c in actual_cats], expected_paths)
+            self.assertEqual([c["sha256"] for c in actual_cats], expected_shas)
+            self.assertTrue(all(not c["path"].startswith("rules/") for c in actual_cats))
+            # Custom Go rule fired
+            self.assertTrue(any(f["subject"]["name"] == "md5" for f in findings_env["findings"]))
+
+            # Concurrent isolation: default engine does NOT fire custom-weak-marker and keeps repo-relative labels
+            eng_custom = fips_discovery.FIPSAssessmentEngine(workspace_root=ws, profiles_dir=ext_profiles)
+            eng_default = fips_discovery.FIPSAssessmentEngine(workspace_root=ws)
+            env_custom = eng_custom.run()
+            env_default = eng_default.run()
+            self.assertEqual(len(env_custom["findings"]), 1)
+            self.assertEqual(len(env_default["findings"]), 0)
+            self.assertEqual(
+                [c["path"] for c in env_default["engine"]["catalogs"]],
+                [
+                    "rules/fips_algorithm_policy.json",
+                    "rules/cmvp_catalog.json",
+                    "rules/crypto_catalog.json",
+                    "rules/profiles/go.json",
+                    "rules/profiles/java.json",
+                    "rules/profiles/node.json",
+                ],
+            )
+
+
+# ==============================================================================
 # MAIN ENTRYPOINT
 # ==============================================================================
 

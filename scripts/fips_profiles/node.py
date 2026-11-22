@@ -23,7 +23,6 @@ from .base import (
     ScanContext,
     SignalKind,
     _strip_c_style_comments,
-    get_profile_pack,
     run_asset_patterns,
 )
 
@@ -61,7 +60,7 @@ class NodeProfile(LanguageProfile):
         raw_lines = text.splitlines()
         clean_lines = _strip_c_style_comments(text)
         start_idx = len(ctx.assets)
-        pack = get_profile_pack("node")
+        pack = ctx.get_profile_pack("node")
         run_asset_patterns(pack, "javascript", rel, raw_lines, clean_lines, ctx)
 
         for idx, line in enumerate(clean_lines, start=1):

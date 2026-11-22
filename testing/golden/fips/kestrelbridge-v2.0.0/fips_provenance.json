@@ -34,6 +34,24 @@
       "version": "1.1.0",
       "sha256": "587b6e9bbd38c7f354e374c3b161a36eeaec2a586b5f4fddc0b75816a89a7e51",
       "last_updated": "2026-11-15"
+    },
+    {
+      "path": "rules/profiles/go.json",
+      "version": "1.0.0",
+      "sha256": "11f281a16df6c700a0594f813a3d7d83348c45f743c37e3535cdae2792810406",
+      "last_updated": "2026-11-21"
+    },
+    {
+      "path": "rules/profiles/java.json",
+      "version": "1.0.0",
+      "sha256": "dbc9a2b7abe59eedce76e38ac2538df9e474600d14522c4939a87a032c3d6817",
+      "last_updated": "2026-11-21"
+    },
+    {
+      "path": "rules/profiles/node.json",
+      "version": "1.0.0",
+      "sha256": "1646fd73cfe5e35ce395a550db06de5a18c1c2cb61bf11d5232c56272c178ee6",
+      "last_updated": "2026-11-21"
     }
   ],
   "cmvp_authenticity": {

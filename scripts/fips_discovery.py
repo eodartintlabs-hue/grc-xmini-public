@@ -29,7 +29,7 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path, PurePosixPath
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 try:
     from crypto_lib_scan import (
@@ -40,13 +40,16 @@ try:
     )
     from fips_profiles import _PythonCryptoVisitor, profile_for_file
     from fips_profiles.base import (
+        DEFAULT_PROFILES_DIR,
         _NONSEC_HINT_RE,
         _SECRET_ASSIGN_REDACT_RE,
         _SECURITY_VAR_RE,
         CryptoAssetRecord,
+        LoadedProfilePack,
         ScanContext,
         _redact_snippet,
         _strip_c_style_comments,
+        load_profile_packs,
     )
     from grc_common import (
         CMVP_CATALOG_PATH,
@@ -75,13 +78,16 @@ except ImportError:
     )
     from fips_profiles import _PythonCryptoVisitor, profile_for_file
     from fips_profiles.base import (
+        DEFAULT_PROFILES_DIR,
         _NONSEC_HINT_RE,
         _SECRET_ASSIGN_REDACT_RE,
         _SECURITY_VAR_RE,
         CryptoAssetRecord,
+        LoadedProfilePack,
         ScanContext,
         _redact_snippet,
         _strip_c_style_comments,
+        load_profile_packs,
     )
     from grc_common import (
         CMVP_CATALOG_PATH,
@@ -129,14 +135,20 @@ ASSESSED_AOCS = ["AOC-03", "AOC-05", "AOC-09", "AOC-12"]
 def load_algorithm_policy(path: Optional[Path] = None) -> Dict[str, Any]:
     target = Path(path) if path else FIPS_ALGORITHM_POLICY_PATH
     if target.is_file():
-        return json.loads(target.read_text(encoding="utf-8"))
+        data = json.loads(target.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not data:
+            raise ValueError(f"Algorithm policy catalog must be a non-empty JSON object: {target}")
+        return data
     raise FileNotFoundError(f"Algorithm policy catalog not found: {target}")
 
 
 def load_cmvp_catalog(path: Optional[Path] = None) -> Dict[str, Any]:
     target = Path(path) if path else CMVP_CATALOG_PATH
     if target.is_file():
-        return json.loads(target.read_text(encoding="utf-8"))
+        data = json.loads(target.read_text(encoding="utf-8"))
+        if not isinstance(data, dict) or not data:
+            raise ValueError(f"CMVP reference catalog must be a non-empty JSON object: {target}")
+        return data
     raise FileNotFoundError(f"CMVP reference catalog not found: {target}")
 
 
@@ -210,7 +222,11 @@ def verify_catalog_authenticity(catalog_path: Path) -> Dict[str, str]:
 class WorkspaceCryptoScanner:
     """Scans source and infrastructure/configuration files across all target ecosystems."""
 
-    def __init__(self, workspace_root: Path):
+    def __init__(
+        self,
+        workspace_root: Path,
+        profile_packs: Optional[Mapping[str, LoadedProfilePack]] = None,
+    ):
         self.workspace_root = Path(workspace_root).resolve()
         self.assets: List[CryptoAssetRecord] = []
         self.config_signals: List[Dict[str, Any]] = []
@@ -228,6 +244,7 @@ class WorkspaceCryptoScanner:
             assets=self.assets,
             config_signals=self.config_signals,
             read_text_fn=self._read_text,
+            profile_packs=profile_packs,
         )
 
     def scan(self) -> None:
@@ -656,19 +673,25 @@ class FIPSAssessmentEngine:
         cmvp_path: Optional[Path] = None,
         crypto_catalog_path: Optional[Path] = None,
         staleness_days: Optional[int] = None,
+        profiles_dir: Optional[Path] = None,
     ):
         self.workspace_root = Path(workspace_root).resolve()
         self.policy_path = Path(policy_path) if policy_path else FIPS_ALGORITHM_POLICY_PATH
         self.cmvp_path = Path(cmvp_path) if cmvp_path else CMVP_CATALOG_PATH
         self.crypto_catalog_path = Path(crypto_catalog_path) if crypto_catalog_path else CRYPTO_CATALOG_PATH
+        self.profiles_dir = Path(profiles_dir) if profiles_dir else DEFAULT_PROFILES_DIR
 
         self.policy = load_algorithm_policy(self.policy_path)
         self.cmvp = load_cmvp_catalog(self.cmvp_path)
-        self.crypto_catalog = load_crypto_catalog(self.crypto_catalog_path)
+        self.crypto_catalog = load_crypto_catalog(self.crypto_catalog_path, strict=True)
+        self.profile_packs: Dict[str, LoadedProfilePack] = load_profile_packs(
+            self.profiles_dir,
+            required_languages=("go", "java", "node"),
+        )
         self.staleness_warning = check_cmvp_staleness(self.cmvp, threshold_days=staleness_days)
         self.cmvp_integrity = verify_catalog_authenticity(self.cmvp_path)
 
-        self.ws_scanner = WorkspaceCryptoScanner(self.workspace_root)
+        self.ws_scanner = WorkspaceCryptoScanner(self.workspace_root, profile_packs=self.profile_packs)
         self.dependencies: List[Tuple[str, str, str, str]] = []
         self.cargo_features: Dict[str, Set[str]] = {}
         self.findings: List[Dict[str, Any]] = []
@@ -1949,16 +1972,19 @@ class FIPSAssessmentEngine:
         }
 
     def build_envelope(self) -> Dict[str, Any]:
+        catalogs = [
+            get_catalog_descriptor(self.policy_path),
+            get_catalog_descriptor(self.cmvp_path),
+            get_catalog_descriptor(self.crypto_catalog_path),
+        ]
+        for lang in sorted(self.profile_packs.keys()):
+            catalogs.append(get_catalog_descriptor(self.profile_packs[lang].path))
         envelope: Dict[str, Any] = {
             "schema_version": "1.0.0",
             "engine": {
                 "name": ENGINE_NAME,
                 "version": ENGINE_VERSION,
-                "catalogs": [
-                    get_catalog_descriptor(self.policy_path, rel_label="rules/fips_algorithm_policy.json"),
-                    get_catalog_descriptor(self.cmvp_path, rel_label="rules/cmvp_catalog.json"),
-                    get_catalog_descriptor(self.crypto_catalog_path, rel_label="rules/crypto_catalog.json"),
-                ],
+                "catalogs": catalogs,
             },
             "generated_at": utc_now_iso(),
             "target": self._target_metadata(),
@@ -2458,6 +2484,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--cmvp-catalog", default=None, help="Custom path to cmvp_catalog.json")
     parser.add_argument("--crypto-catalog", default=None, help="Custom path to crypto_catalog.json")
     parser.add_argument(
+        "--profiles-dir",
+        default=None,
+        help="Custom directory containing declarative language profile rule packs (default: rules/profiles/).",
+    )
+    parser.add_argument(
         "--staleness-days",
         type=int,
         default=None,
@@ -2527,9 +2558,10 @@ def main() -> None:
             cmvp_path=Path(args.cmvp_catalog) if args.cmvp_catalog else None,
             crypto_catalog_path=Path(args.crypto_catalog) if args.crypto_catalog else None,
             staleness_days=args.staleness_days,
+            profiles_dir=Path(args.profiles_dir) if args.profiles_dir else None,
         )
         envelope = engine.run()
-    except ValueError as exc:
+    except (ValueError, OSError) as exc:
         print(f"[FATAL] {exc}", file=sys.stderr)
         sys.exit(1)
     fi_total = envelope["scope"]["files_inspected"]["total"]

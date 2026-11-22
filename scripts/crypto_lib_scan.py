@@ -388,25 +388,108 @@ EMBEDDED_CRYPTO_CATALOG: Dict[str, Any] = {
 }
 
 
-def load_crypto_catalog(catalog_path: Optional[Path] = None) -> Dict[str, Any]:
+def _extract_valid_crypto_rules(data: Any, target: Path) -> Dict[str, Any]:
     """
-    Loads rules from `catalog_path` (or `rules/crypto_catalog.json`), falling back to a
-    deep copy of `EMBEDDED_CRYPTO_CATALOG` so the embedded constant is never mutated.
+    Validates parsed JSON from `crypto_catalog.json` and returns the rules mapping.
+    Raises `ValueError` when the root payload, `rules` mapping, or rule entries are malformed.
+    """
+    if not isinstance(data, dict) or not data:
+        raise ValueError(f"Crypto catalog '{target}' must be a non-empty JSON object.")
+    if "rules" in data:
+        rules = data["rules"]
+        if not isinstance(rules, dict) or not rules:
+            raise ValueError(f"Crypto catalog '{target}' must contain a non-empty 'rules' object.")
+    elif "catalog_metadata" in data or "$schema" in data:
+        raise ValueError(f"Crypto catalog '{target}' is missing required 'rules' object.")
+    else:
+        rules = data
+
+    for key, rule in rules.items():
+        if not isinstance(key, str) or not key or not isinstance(rule, dict):
+            raise ValueError(f"Crypto catalog '{target}' contains invalid rule entry for key {key!r}.")
+        pats = rule.get("patterns")
+        if not isinstance(pats, list) or not pats or not all(isinstance(p, str) and p for p in pats):
+            raise ValueError(f"Crypto catalog '{target}' rule '{key}' must define a non-empty 'patterns' string list.")
+        for pat in pats:
+            try:
+                re.compile(pat, re.IGNORECASE)
+            except re.error as exc:
+                raise ValueError(f"Crypto catalog '{target}' rule '{key}' has invalid regex {pat!r}: {exc}") from exc
+    return rules
+
+
+def _load_crypto_catalog_internal(
+    catalog_path: Optional[Path] = None,
+    *,
+    strict: bool = False,
+) -> Tuple[Dict[str, Any], bool]:
+    """
+    Internal loader returning `(rules_dict, used_embedded_fallback)`.
+    When `strict=True`, raises `ValueError` on missing, unreadable, corrupt, or wrong-shape catalogs.
     """
     target = Path(catalog_path) if catalog_path else _CATALOG_FILE
-    if target.is_file():
-        try:
-            data = json.loads(target.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and isinstance(data.get("rules"), dict):
-                return data["rules"]
-            if isinstance(data, dict) and data:
-                return data
-        except Exception as exc:
-            print(
-                f"[WARN] Failed to load catalog from {target}: {exc}. Using embedded defaults.",
-                file=sys.stderr,
-            )
-    return copy.deepcopy(EMBEDDED_CRYPTO_CATALOG)
+    if not target.is_file():
+        msg = f"Crypto catalog file not found: {target}"
+        if strict:
+            raise ValueError(msg)
+        print(
+            f"[WARN] {msg}. Using embedded fallback catalog "
+            "(provenance disk hash does NOT reflect embedded fallback rules).",
+            file=sys.stderr,
+        )
+        return copy.deepcopy(EMBEDDED_CRYPTO_CATALOG), True
+
+    try:
+        raw_text = target.read_text(encoding="utf-8")
+    except OSError as exc:
+        msg = f"Failed to read crypto catalog '{target}': {exc}"
+        if strict:
+            raise ValueError(msg) from exc
+        print(
+            f"[WARN] {msg}. Using embedded fallback catalog "
+            "(provenance disk hash does NOT reflect embedded fallback rules).",
+            file=sys.stderr,
+        )
+        return copy.deepcopy(EMBEDDED_CRYPTO_CATALOG), True
+
+    try:
+        data = json.loads(raw_text)
+    except json.JSONDecodeError as exc:
+        msg = f"Malformed JSON in crypto catalog '{target}': {exc}"
+        if strict:
+            raise ValueError(msg) from exc
+        print(
+            f"[WARN] {msg}. Using embedded fallback catalog "
+            "(provenance disk hash does NOT reflect embedded fallback rules).",
+            file=sys.stderr,
+        )
+        return copy.deepcopy(EMBEDDED_CRYPTO_CATALOG), True
+
+    try:
+        rules = _extract_valid_crypto_rules(data, target)
+        return rules, False
+    except ValueError as exc:
+        if strict:
+            raise
+        print(
+            f"[WARN] {exc} Using embedded fallback catalog "
+            "(provenance disk hash does NOT reflect embedded fallback rules).",
+            file=sys.stderr,
+        )
+        return copy.deepcopy(EMBEDDED_CRYPTO_CATALOG), True
+
+
+def load_crypto_catalog(catalog_path: Optional[Path] = None, strict: bool = False) -> Dict[str, Any]:
+    """
+    Loads rules from `catalog_path` (or `rules/crypto_catalog.json`).
+
+    When `strict=True` (used by `FIPSDiscovery`), raises `ValueError` if the file is missing,
+    unreadable, malformed JSON, or lacks valid rule definitions.
+    When `strict=False` (standalone `CryptoScan` default), emits a `[WARN]` notice to stderr and
+    falls back to a deep copy of `EMBEDDED_CRYPTO_CATALOG` so the embedded constant is never mutated.
+    """
+    rules, _ = _load_crypto_catalog_internal(catalog_path, strict=strict)
+    return rules
 
 
 _DEFAULT_CRYPTO_CATALOG_CACHE: Optional[Dict[str, Any]] = None
@@ -1586,6 +1669,7 @@ class CryptoReporter:
         findings: List[CryptoFinding],
         workspace: str,
         catalog_path: Optional[Path] = None,
+        used_fallback: bool = False,
     ) -> str:
         cat_file = Path(catalog_path) if catalog_path else _CATALOG_FILE
         schema_findings = _to_schema_findings(findings)
@@ -1594,12 +1678,23 @@ class CryptoReporter:
             for f in findings
             if f.ecosystem
         })
+        limitations = [
+            "Assesses dependency manifests and shared-object lifecycle/CMVP validation status only; run './grc fips' to evaluate source algorithms, TLS settings, and approved-mode configuration.",
+            "Dependency manifests and shared-object filenames cannot prove runtime Operational Environment (OE) or dynamic FIPS provider activation without configuration/host inspection.",
+        ]
+        if used_fallback:
+            catalog_descriptors = [{"path": "<embedded:EMBEDDED_CRYPTO_CATALOG>", "version": "1.1.0"}]
+            limitations.append(
+                f"Disk catalog '{cat_file}' could not be loaded; evaluated against embedded fallback catalog rules."
+            )
+        else:
+            catalog_descriptors = [get_catalog_descriptor(cat_file)]
         envelope: Dict[str, Any] = {
             "schema_version": "1.0.0",
             "engine": {
                 "name": "CryptoScan",
                 "version": ENGINE_VERSION,
-                "catalogs": [get_catalog_descriptor(cat_file, rel_label="rules/crypto_catalog.json")],
+                "catalogs": catalog_descriptors,
             },
             "generated_at": utc_now_iso(),
             "target": _resolve_workspace_target(workspace),
@@ -1607,10 +1702,7 @@ class CryptoReporter:
                 "assessed_controls": ["SI-7", "SC-12", "SC-13"],
                 "assessed_aocs": ["AOC-09", "AOC-12"],
                 "ecosystems": ecosystems,
-                "limitations": [
-                    "Assesses dependency manifests and shared-object lifecycle/CMVP validation status only; run './grc fips' to evaluate source algorithms, TLS settings, and approved-mode configuration.",
-                    "Dependency manifests and shared-object filenames cannot prove runtime Operational Environment (OE) or dynamic FIPS provider activation without configuration/host inspection.",
-                ],
+                "limitations": limitations,
             },
             "findings": schema_findings,
         }
@@ -1708,7 +1800,7 @@ def main() -> None:
         sys.exit(1)
 
     cat_path = Path(args.catalog) if args.catalog else None
-    catalog = load_crypto_catalog(cat_path)
+    catalog, used_fallback = _load_crypto_catalog_internal(cat_path, strict=False)
 
     deps = DependencyExtractor.extract_from_workspace(workspace_path)
     scanner = CryptoScanner(catalog)
@@ -1722,7 +1814,12 @@ def main() -> None:
             fmt = "markdown"
 
     if fmt == "json":
-        out = CryptoReporter.to_json(findings, str(workspace_path), catalog_path=cat_path)
+        out = CryptoReporter.to_json(
+            findings,
+            str(workspace_path),
+            catalog_path=cat_path,
+            used_fallback=used_fallback,
+        )
     else:
         formatter = FORMATTERS.get(fmt, CryptoReporter.to_terminal)
         out = formatter(findings, str(workspace_path))

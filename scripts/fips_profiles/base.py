@@ -257,12 +257,25 @@ class ScanContext:
         config_signals: Optional[List[Dict[str, Any]]] = None,
         read_text_fn: Optional[Callable[[Path], Optional[str]]] = None,
         max_bytes: int = MAX_TEXT_READ_BYTES,
+        profile_packs: Optional[Mapping[str, "LoadedProfilePack"]] = None,
     ) -> None:
         self.workspace_root: Path = Path(workspace_root).resolve()
         self.assets: List[CryptoAssetRecord] = assets if assets is not None else []
         self.config_signals: List[Dict[str, Any]] = config_signals if config_signals is not None else []
         self._read_text_fn: Optional[Callable[[Path], Optional[str]]] = read_text_fn
         self._max_bytes: int = max_bytes
+        self.profile_packs: Optional[Mapping[str, "LoadedProfilePack"]] = (
+            MappingProxyType(dict(profile_packs)) if profile_packs is not None else None
+        )
+
+    def get_profile_pack(self, language: str) -> "LoadedProfilePack":
+        """Returns the bound profile pack for `language`, falling back to the default lazy loader."""
+        if self.profile_packs is not None:
+            pack = self.profile_packs.get(language)
+            if pack is None:
+                raise ProfilePackError(f"Required profile pack for language '{language}' is not loaded")
+            return pack
+        return get_profile_pack(language)
 
     def read_text(self, fpath: Path) -> Optional[str]:
         """Reads UTF-8 text from `fpath` while enforcing the 4 MB cap and ignoring decode errors."""
@@ -609,6 +622,7 @@ def load_profile_packs(
     *,
     valid_ecosystems: Optional[Collection[str]] = None,
     valid_manifests: Optional[Collection[str]] = None,
+    required_languages: Collection[str] = (),
 ) -> Dict[str, LoadedProfilePack]:
     """
     Loads, validates, and precompiles all `*.json` profile rule packs from `profiles_dir`
@@ -631,6 +645,12 @@ def load_profile_packs(
                 f"'{packs[pack.language].path}' and '{pack.path}'"
             )
         packs[pack.language] = pack
+    if required_languages:
+        missing = sorted(set(required_languages) - set(packs.keys()))
+        if missing:
+            raise ProfilePackError(
+                f"Missing required profile pack(s) in '{target_dir}': {', '.join(missing)}"
+            )
     return packs
 
 

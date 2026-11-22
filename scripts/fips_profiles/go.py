@@ -21,7 +21,6 @@ from .base import (
     ScanContext,
     SignalKind,
     _strip_c_style_comments,
-    get_profile_pack,
     run_asset_patterns,
 )
 
@@ -70,7 +69,7 @@ class GoProfile(LanguageProfile):
 
         clean_lines = _strip_c_style_comments(text)
         start_idx = len(ctx.assets)
-        pack = get_profile_pack("go")
+        pack = ctx.get_profile_pack("go")
         run_asset_patterns(pack, "go", rel, raw_lines, clean_lines, ctx)
 
         has_crypto_rand = "crypto/rand" in text

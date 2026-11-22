@@ -465,12 +465,16 @@ def get_catalog_descriptor(catalog_path: Union[Path, str], rel_label: Optional[s
     """Builds an `engine.catalogs[]` descriptor with version, sha256, and last_updated."""
     p = Path(catalog_path)
     desc: Dict[str, str] = {"path": p.name, "version": "1.0.0"}
+    try:
+        resolved = p.resolve()
+    except OSError:
+        resolved = p
     if rel_label:
         desc["path"] = rel_label
-    elif p.is_absolute() and REPO_ROOT in p.resolve().parents:
-        desc["path"] = str(p.resolve().relative_to(REPO_ROOT)).replace("\\", "/")
+    elif REPO_ROOT in resolved.parents:
+        desc["path"] = str(resolved.relative_to(REPO_ROOT)).replace("\\", "/")
     else:
-        desc["path"] = str(p).replace("\\", "/")
+        desc["path"] = str(resolved if p.exists() else p).replace("\\", "/")
 
     if p.is_file():
         desc["sha256"] = sha256_file(p)

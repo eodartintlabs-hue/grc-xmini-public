@@ -23,7 +23,6 @@ from .base import (
     ScanContext,
     SignalKind,
     _strip_c_style_comments,
-    get_profile_pack,
     run_asset_patterns,
 )
 
@@ -65,7 +64,7 @@ class JavaProfile(LanguageProfile):
         raw_lines = text.splitlines()
         clean_lines = _strip_c_style_comments(text)
         start_idx = len(ctx.assets)
-        pack = get_profile_pack("java")
+        pack = ctx.get_profile_pack("java")
         run_asset_patterns(pack, "java", rel, raw_lines, clean_lines, ctx)
 
         has_rsa_or_kpg = "RSA" in text or "KeyPairGenerator" in text
