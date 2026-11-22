@@ -14,8 +14,6 @@ artifacts/drop-off/*
 !artifacts/drop-off/.gitkeep
 artifacts/pick-up/*
 !artifacts/pick-up/.gitkeep
-scans/*
-!scans/.gitkeep
 
 # Release Bundles (never commit release bundles to the review engine repo)
 *.bundle

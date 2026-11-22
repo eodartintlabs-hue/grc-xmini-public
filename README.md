@@ -30,7 +30,7 @@
 ```text
 > ./grc fetch
         .--.          .--.          .--.                       
-  ,p#G*""TG#Gp, ,p#G*""TG#Gp, ,p#G*""TG#Gp,                  GRC-xMINI v1.6.1 (Zama Series)
+  ,p#G*""TG#Gp, ,p#G*""TG#Gp, ,p#G*""TG#Gp,                  GRC-xMINI v1.6.2 (Zama Series)
  {GGG'     `G# {GGG     `GGG {GGG'     `G#                   --------------------------------
  @GGG          @GGG     ,GGG @GGG          ,p#Gp,   ,p#Gp,   OS: Darwin ARM64 / Linux Bookworm
  'GGG   ,p#GG# @GGG#**#GGG"  'GGG           `GGG, ,GGG'      Model: Out-of-Band (OOB) / Fail-Open
@@ -51,7 +51,7 @@
 ```
 
 > **Classification**: Internal DevSecOps & Security Compliance Specification  
-> **Release Stage**: `v1.6.1 — Zama` (**Restricted Beta — Integration Testing Access Only**) · *Full GA Release (`v2.0.0 — Pearl Harbor`) transitions to the **Hawaiian Military Base Cities** series (see [Roadmap](hygiene/ROADMAP.md))*  
+> **Release Stage**: `v1.6.2 — Zama` (**Restricted Beta — Integration Testing Access Only**) · *Full GA Release (`v2.0.0 — Pearl Harbor`) transitions to the **Hawaiian Military Base Cities** series (see [Roadmap](hygiene/ROADMAP.md))*  
 > **Target Frameworks**: DISA STIG, NIST SP 800-53 Rev. 5, FedRAMP High, DoD Cloud Computing SRG, OWASP Top 10  
 > **Operational Model**: Out-of-Band (OOB), Fail-Open, Zero Untrusted Execution, Ephemeral Hygiene  
 > **Companion Repositories**: [`GRC-xTEST`](https://github.com/eodartintlabs-hue/grc-xtest) (`v1.6.0 — Zama`), [`GRC-xBOT`](https://github.com/eodartintlabs-hue/grc-xbot) (`v1.6.0 — Autopolis`) & [`GRC-xCLOUD`](https://github.com/eodartintlabs-hue/grc-xcloud) (`v0.2.x — Himawari` pre-beta compatibility)  
@@ -314,7 +314,7 @@ In high-assurance compliance automation, a scanner that outputs zero findings is
 
 | Active Milestone | Series Codename | Status | Summary of Active Capabilities | Full Roadmap & Release Docs |
 | :--- | :--- | :--- | :--- | :--- |
-| **`v1.6.1 — Zama`** | 🇯🇵 Japan *(Beta)* | **Active Release** | **FIPS Discovery Phase C Zero-Diff Module Extraction & Import Isolation**: Extracted non-core responsibilities into internal Engine #8 modules (`scripts/fips_catalogs.py`, `scripts/fips_deliverables.py`, `scripts/fips_workspace.py`, frozen `AssessmentResult`), reducing `fips_discovery.py` to 1,850 lines with zero golden drift; added fresh-interpreter import-isolation & zero-disk-I/O test suite (`TestPhaseCModuleIsolation`); `167/167` unit tests + all 7 engine suites passing with 0 diffs across all 9 goldens. | See **[`hygiene/`](hygiene/)** |
+| **`v1.6.2 — Zama`** | 🇯🇵 Japan *(Beta)* | **Active Release** | **FIPS Discovery Phase C Zero-Diff Module Extraction & Import Isolation**: Extracted non-core responsibilities into internal Engine #8 modules (`scripts/fips_catalogs.py`, `scripts/fips_deliverables.py`, `scripts/fips_workspace.py`, frozen `AssessmentResult`), reducing `fips_discovery.py` to 1,850 lines with zero golden drift; added fresh-interpreter import-isolation & zero-disk-I/O test suite (`TestPhaseCModuleIsolation`); `167/167` unit tests + all 7 engine suites passing with 0 diffs across all 9 goldens. | See **[`hygiene/`](hygiene/)** |
 | **`v1.6.0 — Zama`** | 🇯🇵 Japan *(Beta)* | *Prior Beta* | **FIPS Profile Packs, Declarative Provenance, Flagship Strictness & Triad Minor Sync**: Added declarative JSON rule packs (`rules/profiles/{go,java,node}.json`), `--profiles-dir`, `K3` strict catalog loading, Normalized Finding Schema `1.1.0` (`scope.languages` + `HISTORICAL`), `Languages Assessed` report section, mandatory `R2` empty-workspace refusal (`--allow-empty`), and `B5` flagship language strictness checks (Go `#5247` + `fips140=only`, coupled Java `BCFIPS` + `approved_only`, Node `--force-fips`, Python `pip.conf`/requirements H7 linkage); synchronized with `GRC-xTEST v1.6.0 — Zama` and `GRC-xBOT v1.6.0 — Autopolis`. | See **[`hygiene/`](hygiene/)** |
 | **`v1.5.4 — Iwakuni`** | 🇯🇵 Japan *(Beta)* | *Prior Beta* | **FIPS 140-3 Language Profiles Architecture, CMVP #5247 & Parity Harness**: Modularized static cryptographic discovery across 7 language profiles under `scripts/fips_profiles/` (`python`, `go`, `java`, `node`, `native`, `rust`, `dotnet`) with zero behavior change; added Go Cryptographic Module NIST FIPS 140-3 Active Certificate #5247 to `rules/cmvp_catalog.json` (v1.1.0); added comprehensive 67-test profile unit test suite (`127/127` unit tests passing) and expanded 9-deliverable golden parity gate (`GRC_REQUIRE_KB_GOLDENS=1`). | See **[`hygiene/`](hygiene/)** |
 | **`v1.5.3 — Iwakuni`** | 🇯🇵 Japan *(Beta)* | *Prior Beta* | **Git Bundle Hardening (`XC-H3`, `R8`, `DR-H2`) & Quartet `v0.2.1` Integration Patch**: Hardened `scripts/grc_bundle.py` (`GIT_HARDENING_FLAGS` with `-c core.hooksPath=/dev/null`, `-c protocol.file.allow=never`, `-c safe.directory=*`, and `GIT_LFS_SKIP_SMUDGE=1`); enabled container-safe `git bundle verify` inside a temporary bare repository (`DR-H2`); added `provenance_collision` detection & overwrite for spoofed in-bundle `bundle_provenance.json` (`R8`); added regression coverage in `testing/test_code_review_regressions.py`; synchronized `Priority 6` documentation & Quartet baselines (`GRC-xTEST v1.5.3`, `GRC-xBOT v1.5.3`, `GRC-xCLOUD v0.2.1`). | See **[`hygiene/`](hygiene/)** |
@@ -346,7 +346,6 @@ GRC-xMINI/
 │   ├── drop-off/                             # Drop-in intake folder for scan exports (.csv/.xlsx) & previous POA&Ms
 │   └── pick-up/                              # Timestamped output packages (SCR/SCN, FIPS/CBOM, and FedRAMP-POAM.xlsx)
 ├── assets/logo/                              # GRCx light-mode (grcx-logo-light.png) and dark-mode (grcx-logo-dark.png) lockups
-├── scans/                                    # Legacy scan intake directory retained for backward compatibility
 ├── demos/                                    # FedRAMP templates, demo-evidence & sample-scans
 │   ├── templates/                            # Official FedRAMP POA&M Excel templates (.xlsx)
 │   ├── sample-scans/                         # Sample Tenable & AWS Inspector CSVs and previous OPEN POA&M (.xlsx)

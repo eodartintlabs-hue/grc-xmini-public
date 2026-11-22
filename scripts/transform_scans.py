@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 GRCx (The GRC eXperience) — Standalone Scan-to-POA&M Transformation Engine
-Engine: scripts/transform_scans.py (v1.6.1 — Zama) [LEGACY match mode build]
+Engine: scripts/transform_scans.py (v1.6.2 — Zama) [LEGACY match mode build]
 
 Purpose:
   Standalone Continuous Monitoring (ConMon) engine for GRC analysts.
@@ -64,8 +64,6 @@ REPO_ROOT = os.path.dirname(SCRIPT_DIR)
 DEFAULT_DROPOFF_DIR = os.path.join(REPO_ROOT, "artifacts", "drop-off")
 DEFAULT_PICKUP_DIR = os.path.join(REPO_ROOT, "artifacts", "pick-up")
 DEFAULT_SCANS_DIR = DEFAULT_DROPOFF_DIR
-LEGACY_SCANS_DIR = os.path.join(REPO_ROOT, "scans")
-LEGACY_EVIDENCE_DIR = os.path.join(REPO_ROOT, "evidence")
 SAMPLE_SCANS_DIR = os.path.join(REPO_ROOT, "demos", "sample-scans")
 DEFAULT_OPEN_TEMPLATE = os.path.join(REPO_ROOT, "demos", "templates", "OPEN FedRAMP-POAM-Template.xlsx")
 DEFAULT_CLOSED_TEMPLATE = os.path.join(REPO_ROOT, "demos", "templates", "CLOSED LEGACY FedRAMP-POAM-Template.xlsx")
@@ -2728,7 +2726,7 @@ def analyze_and_report_sla(
 
     mode_banner = " [DRY-RUN PREVIEW — NO FILES WRITTEN]" if dry_run else ""
     print("\n" + "=" * 96)
-    print(f"  GRC-xMINI (v1.6.1 — Zama) · FEDRAMP POA&M TRANSFORMATION & SLA AGING REPORT{mode_banner}")
+    print(f"  GRC-xMINI (v1.6.2 — Zama) · FEDRAMP POA&M TRANSFORMATION & SLA AGING REPORT{mode_banner}")
     print("=" * 96)
     print(f"  Analysis Reference Date : {format_date_iso(today)}")
     if source_scan_paths:
@@ -2926,8 +2924,6 @@ def resolve_input_file(
     search_dirs = [scans_dir] + (fallback_dirs or [])
     if DEFAULT_DROPOFF_DIR not in search_dirs and os.path.isdir(DEFAULT_DROPOFF_DIR):
         search_dirs.append(DEFAULT_DROPOFF_DIR)
-    if LEGACY_SCANS_DIR not in search_dirs and os.path.isdir(LEGACY_SCANS_DIR):
-        search_dirs.append(LEGACY_SCANS_DIR)
     if SAMPLE_SCANS_DIR not in search_dirs and os.path.isdir(SAMPLE_SCANS_DIR):
         search_dirs.append(SAMPLE_SCANS_DIR)
     ext_lower = tuple(e.lower() for e in extensions)
@@ -3176,8 +3172,8 @@ def main() -> int:
 
     scans_dir = os.path.abspath(args.dropoff_dir)
     os.makedirs(scans_dir, exist_ok=True)
-    # Only search designated drop-off and legacy scans directories (never sample-scans or repo root)
-    fallback_dirs = [DEFAULT_DROPOFF_DIR, LEGACY_SCANS_DIR]
+    # Only search designated drop-off directory (never sample-scans or repo root)
+    fallback_dirs = [DEFAULT_DROPOFF_DIR]
 
     if args.reference_date:
         today = parse_any_date(args.reference_date)

@@ -17,7 +17,7 @@
 </p>
 
 > **Classification**: Internal DevSecOps & Security Compliance Architecture Specification  
-> **Active Release**: `v1.6.1 — Zama` (Restricted Beta)  
+> **Active Release**: `v1.6.2 — Zama` (Restricted Beta)  
 > **Target Workstation**: Apple Silicon (`arm64` / M-Series SoC)  
 > **Runtime Isolation**: Linux Kernel Namespace (`debian:bookworm-slim`, `--network none`, `:ro` Bind Mounts)  
 > **Host Python Footprint**: 100% Python 3 Standard Library (`0` Host Third-Party Packages; 8 Host-Native Engines + 7 Containerized OSS Scanners)  
@@ -162,7 +162,7 @@ GRC-xMINI implements **8 host-native Python 3 standard-library compliance and te
 
 #### Static Cryptographic Discovery, CBOM & FIPS 140-3 Assessment Engine (`scripts/fips_discovery.py` — Engine #8)
 * **Classification**: `[Custom-Made Tool]`
-* **General Purpose**: Evaluates static evidence of FIPS 140-3 module validation, approved-mode configuration intent, and algorithm/protocol conformance across application code, dependency manifests, container/IaC configs (`Dockerfile`, Kubernetes YAML, Terraform, Packer, `nginx.conf`), and OS rootfs configs (`/etc/default/grub`, `/etc/crypto-policies/config`, `openssl.cnf`, `java.security`). In `v1.6.1 — Zama` (Phase C), `fips_discovery.py` orchestrates through internal modular components:
+* **General Purpose**: Evaluates static evidence of FIPS 140-3 module validation, approved-mode configuration intent, and algorithm/protocol conformance across application code, dependency manifests, container/IaC configs (`Dockerfile`, Kubernetes YAML, Terraform, Packer, `nginx.conf`), and OS rootfs configs (`/etc/default/grub`, `/etc/crypto-policies/config`, `openssl.cnf`, `java.security`). In `v1.6.2 — Zama` (Phase C), `fips_discovery.py` orchestrates through internal modular components:
   * [`scripts/fips_workspace.py`](../scripts/fips_workspace.py): Workspace filesystem walking, dispatcher, and 10 host/OS/IaC/container configuration scanners.
   * [`scripts/fips_catalogs.py`](../scripts/fips_catalogs.py): Catalog loaders, staleness tracking, SHA-256 authenticity verification, and CMVP version-range mapping.
   * [`scripts/fips_deliverables.py`](../scripts/fips_deliverables.py): Frozen, read-only `AssessmentResult` snapshot and 7 deliverable generators sealed with `sha256sum`.

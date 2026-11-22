@@ -154,7 +154,7 @@ except ImportError:
     )
 
 ENGINE_NAME = "FIPSDiscovery"
-ENGINE_VERSION = "1.6.1"
+ENGINE_VERSION = "1.6.2"
 
 build_sarif_report = build_sarif
 build_cmvp_markdown = build_cmvp_mapping_markdown

@@ -18,7 +18,7 @@
 </p>
 
 > **Project**: GRCx — The GRC eXperience  
-> **Current release**: `v1.6.1 — Zama` (Restricted Beta / Integration Testing)  
+> **Current release**: `v1.6.2 — Zama` (Restricted Beta / Integration Testing)  
 > **Maintainer**: Byron Turner  
 > This file records **shipped** changes only. Commit and author accountability is tracked in [`PATCH_LOG.md`](PATCH_LOG.md). Planned work lives in [`ROADMAP.md`](ROADMAP.md). Versioning, codenames, and the release procedure live in [`RELEASING.md`](RELEASING.md).
 
@@ -28,6 +28,7 @@
 
 | Version | Codename | Date | Type | Commit | Summary |
 | :--- | :--- | :--- | :--- | :--- | :--- |
+| [`v1.6.2`](#v162--zama) | Zama | 2026-11-22 | Patch | `_TBD after tagging_` | Repo & docs hygiene: synced all 5 guides to v1.6.2/Schema 1.1.0/`artifacts/`, sorted `planning/`, merged `amplifying-info/` into `docs/`, consolidated `demos/`, and removed `evidence/` & `scans/` |
 | [`v1.6.1`](#v161--zama) | Zama | 2026-11-22 | Patch | `b82488e` | FIPS Discovery Phase C Zero-Diff Module Extraction & Fresh-Interpreter Isolation: Extracted non-core responsibilities into internal Engine #8 modules (`scripts/fips_catalogs.py`, `scripts/fips_deliverables.py`, `scripts/fips_workspace.py`) while preserving strictly 8 host-native engines (`R7`); introduced deeply frozen read-only `AssessmentResult` dataclass; added fresh-interpreter import-isolation and zero-disk-I/O test suite (`TestPhaseCModuleIsolation`) covering all 5 core modules; maintained 100% backward-compatible re-exports and delegates on `fips_discovery.py`; 170 unit tests + all 7 engines verified with 0 diffs across all 9 goldens |
 | [`v1.6.0`](#v160--zama) | Zama | 2026-11-22 | Minor | `91bcb6e` | Declarative Language Profiles, Finding Schema v1.1.0, B5 Flagship Language Checks & Triad Sync: Externalized declarative JSON rule packs under `rules/profiles/{go,java,node}.json` (`B1`–`B3`) with `--profiles-dir`; upgraded finding envelope schema to v1.1.0 (`rules/finding_schema.json`) with `scope.languages` and `Languages Assessed` reporting; implemented B5 flagship language profile checks (Go NIST CMVP #5247, `fips140=only` vs `on`, legacy `go.mod < 1.24`, `GOFIPS140`, BoringCrypto `cgo`; Java coupled `BCFIPS` + `approved_only`, priority 1, non-FIPS `BC` conflict, NSS caveat; Node `--force-fips` vs `--enable-fips`, `package.json`, `OPENSSL_CONF`; Python `requirements*.txt` / `pip.conf` H7 linkage); enforced K3 strict fail-fast catalog loading and R2 empty-workspace refusal; synchronized Triad companions GRC-xTEST (`v1.6.0 — Zama`) and GRC-xBOT (`v1.6.0 — Autopolis`) with GRC-xCLOUD pre-beta isolation; 166 unit tests + all 7 engines verified |
 | [`v1.5.4`](#v154--iwakuni) | Iwakuni | 2026-11-21 | Patch | `2a898f0` | FIPS 140-3 Language Profiles Architecture, CMVP #5247 & Parity Harness: Modularized static cryptographic discovery across 7 language profiles under `scripts/fips_profiles/` (`python`, `go`, `java`, `node`, `native`, `rust`, `dotnet`) with zero behavior change; added Go Cryptographic Module NIST FIPS 140-3 Active Certificate #5247 to `rules/cmvp_catalog.json` (v1.1.0); added comprehensive 67-test profile unit test suite (`127/127` unit tests passing) and expanded 9-deliverable golden parity gate (`GRC_REQUIRE_KB_GOLDENS=1`); reconciled `ARCHITECTURE.md` Engine #8 counts and cleaned stale `R8` roadmap entry |
@@ -54,6 +55,23 @@
 | [`v1.0.2`](#v102--yokosuka) | Yokosuka | 2026-10-18 | Docs | `3445ac6` | Docs reorganized into `amplifying-info/`, `testing/`, `hygiene/` |
 | [`v1.0.1`](#v101--yokosuka) | Yokosuka | 2026-10-18 | Docs | `d038e81` | Codename adoption, release tracking files, live demo runbook |
 | [`v1.0.0`](#v100--yokosuka) | Yokosuka | 2026-10-18 | Beta baseline | `9bc27c3` | Initial 5-phase bundle and AMI review pipeline |
+
+---
+
+## v1.6.2 — Zama
+
+**Repository Hygiene & Documentation Synchronization** · November 22, 2026 · Tag `v1.6.2`
+
+This maintenance and documentation patch release cleans up legacy directories and aligns all user-facing guides with the `v1.6.x` pipeline:
+
+1. **Guide Synchronization (`docs/`)**:
+   - Updated `docs/ami-review-workflow.md`, `docs/fips_discovery-guide.md`, `docs/grc-xtest-guide.md`, `docs/grc_bundle-guide.md`, and `docs/transform_scans-guide.md` for `v1.6.2`, Schema `1.1.0`, `artifacts/` output paths, and current engine/module layout.
+   - Merged `amplifying-info/` into `docs/` and removed `amplifying-info/`.
+
+2. **Repository Structure Cleanup**:
+   - Organized `planning/` documents into `planning/debate/`, `planning/implement/`, and `planning/security-reviews/`.
+   - Consolidated `templates/`, `testing/demo-evidence/`, and `testing/sample-scans/` into top-level `demos/`.
+   - Removed obsolete `evidence/` and `scans/` directories along with `LEGACY_SCANS_DIR` / `LEGACY_EVIDENCE_DIR` fallback paths in `scripts/transform_scans.py`, `.gitignore`, and `README.md`.
 
 ---
 

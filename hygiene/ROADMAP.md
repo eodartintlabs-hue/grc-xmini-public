@@ -17,7 +17,7 @@
   <a href="../docs/grc-xtest-guide.md"><b>🎯 GRC-xTEST Guide</b></a>
 </p>
 
-> **Current release**: `v1.6.1 — Zama` (Restricted Beta)  
+> **Current release**: `v1.6.2 — Zama` (Restricted Beta)  
 > This file covers **planned** work only. For what has already shipped, see [`RELEASE_NOTES.md`](RELEASE_NOTES.md) and [`PATCH_LOG.md`](PATCH_LOG.md). Versioning and codename rules are in [`RELEASING.md`](RELEASING.md).  
 > Plans may change. A feature is only considered delivered once it appears in the release notes.
 
@@ -25,11 +25,11 @@
 
 ## Where things stand
 
-GRC-xMINI `v1.6.1` provides the 5-phase bundle and AMI review pipeline across eight host-native Python stdlib compliance and testing engines (`transform_scans.py`, `grc_bundle.py`, `grc_ami.py`, `crypto_lib_scan.py`, `fips_discovery.py`, `sbom_analyzer.py`, `grc_reporter.py`, and `grc_test.py`) plus shared `grc_common.py` / `grc_fixtures.py` utilities, externalized `rules/` catalogs (`severity_policy.json`, `stig_catalog.json`, `crypto_catalog.json`, `fips_algorithm_policy.json`, `cmvp_catalog.json` with Go Cryptographic Module NIST FIPS 140-3 `#5247`, and `finding_schema.json` `v1.1.0`), declarative language profile rule packs under `rules/profiles/{go,java,node}.json`, and internal Engine #8 modular components (`fips_workspace.py`, `fips_catalogs.py`, `fips_deliverables.py`, `fips_profiles/`). In `v1.6.1`, non-core FIPS discovery responsibilities were cleanly extracted with zero behavior change and zero golden drift across all 9 baseline targets, backed by a fresh-interpreter import-isolation and zero-disk-I/O test suite (`TestPhaseCModuleIsolation`). Next up before `v2.0.0 — Pearl Harbor` general availability are **`v1.7.x`** workstation portability (`./grc doctor`, non-root UID/GID, Colima/Podman, hardened GitHub URL intake), and **`v2.0.0 — Pearl Harbor`** general availability.
+GRC-xMINI `v1.6.2` provides the 5-phase bundle and AMI review pipeline across eight host-native Python stdlib compliance and testing engines (`transform_scans.py`, `grc_bundle.py`, `grc_ami.py`, `crypto_lib_scan.py`, `fips_discovery.py`, `sbom_analyzer.py`, `grc_reporter.py`, and `grc_test.py`) plus shared `grc_common.py` / `grc_fixtures.py` utilities, externalized `rules/` catalogs (`severity_policy.json`, `stig_catalog.json`, `crypto_catalog.json`, `fips_algorithm_policy.json`, `cmvp_catalog.json` with Go Cryptographic Module NIST FIPS 140-3 `#5247`, and `finding_schema.json` `v1.1.0`), declarative language profile rule packs under `rules/profiles/{go,java,node}.json`, and internal Engine #8 modular components (`fips_workspace.py`, `fips_catalogs.py`, `fips_deliverables.py`, `fips_profiles/`). In `v1.6.1`, non-core FIPS discovery responsibilities were cleanly extracted with zero behavior change and zero golden drift across all 9 baseline targets, backed by a fresh-interpreter import-isolation and zero-disk-I/O test suite (`TestPhaseCModuleIsolation`). Next up before `v2.0.0 — Pearl Harbor` general availability are **`v1.7.x`** workstation portability (`./grc doctor`, non-root UID/GID, Colima/Podman, hardened GitHub URL intake), and **`v2.0.0 — Pearl Harbor`** general availability.
 
 ```mermaid
 flowchart LR
-    Z["v1.6.1 — Zama (Shipped)<br/>Phase C Module Extraction & Import Isolation"] --> P["v1.7.x — Pre-GA Follow-Ons<br/>Workstation Portability (./grc doctor) & GitHub Intake"]
+    Z["v1.6.2 — Zama (Shipped)<br/>Repo & Docs Hygiene + v1.6.1 Phase C"] --> P["v1.7.x — Pre-GA Follow-Ons<br/>Workstation Portability (./grc doctor) & GitHub Intake"]
     P --> B["v2.0.0 — Pearl Harbor<br/>GA + Helm auditing"]
     B --> C["v2.1.0 — Kaneohe<br/>Cloud lift, local LLM, OSCAL"]
     C --> D["v2.2.0 — Wahiawa<br/>Supply-chain attestation"]
@@ -37,6 +37,7 @@ flowchart LR
 
 | Version | Codename | Focus | Status |
 | :--- | :--- | :--- | :--- |
+| `v1.6.2` | Zama | Repository hygiene & documentation sync (`docs/`, `planning/`, `demos/`, removed `evidence/` & `scans/` + legacy fallbacks) | Shipped |
 | `v1.6.1` | Zama | FIPS Discovery Phase C zero-diff module extraction (`fips_catalogs.py`, `fips_deliverables.py`, `fips_workspace.py`, frozen `AssessmentResult`, fresh-interpreter import-isolation gate) | Shipped |
 | `v1.7.x` | *TBD (Japan series)* | Pre-`v2.0.0` follow-ons re-slotted from `v1.5.x`: workstation portability (`./grc doctor`, non-root UID/GID, pinned `Dockerfile.scanner`, Colima/Podman/SELinux), hardened GitHub URL intake (`GRC_GITHUB_HOSTS`), and optional CMVP signature / reporter wording refinements | Next |
 | `v2.0.0` | Pearl Harbor | General availability; Helm chart compliance engine | Planned |

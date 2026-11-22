@@ -49,7 +49,7 @@
    * [AOC-09: Unsupported Cryptographic Libraries (`SI-7`)](#-aoc-09-unsupported-cryptographic-libraries-nist-sp-800-53-si-7)
    * [AOC-10: CRITICAL Severity Vulnerabilities (`RA-5, SI-2`)](#-aoc-10-critical-severity-vulnerabilities-nist-sp-800-53-ra-5-si-2)
    * [AOC-11: Category I DISA STIG Violations (`SI-2`)](#️-aoc-11-category-i-disa-stig-violations-nist-sp-800-53-si-2)
-   * [AOC-12: Lack of FIPS Mode *(Active — `v1.6.1`)* (`SC-13`, `IA-7`)](#️-aoc-12-lack-of-fips-mode-nist-sp-800-53-sc-13-ia-7)
+   * [AOC-12: Lack of FIPS Mode *(Active — `v1.6.2`)* (`SC-13`, `IA-7`)](#️-aoc-12-lack-of-fips-mode-nist-sp-800-53-sc-13-ia-7)
    * [AOC-140: Organization-Specific Guardrails (`CM-6`)](#-aoc-140-organization-specific-guardrails-nist-sp-800-53-cm-6)
    * [AOC-Combo-4x: 4-in-1 Multi-Engine Combined Bundle (`02 + 04 + 07 + 09`)](#-aoc-combo-4x-4-in-1-multi-engine-combined-bundle-aoc-02--04--07--09)
 6. [Automated Batch Verification (Run All 12 Bundle Tests)](#6-automated-batch-verification-run-all-12-bundle-tests)
@@ -325,7 +325,7 @@ Use these copy-pasteable commands from the `GRC-xMINI` root to test any specific
 ---
 
 ### 🛡️ AOC-12: Lack of FIPS Mode (`NIST SP 800-53 SC-13`, `IA-7`)
-> **Status**: **Active (`v1.6.1 — Zama`)** — Evaluated host-natively via `scripts/fips_discovery.py` (`./grc fips` or `./grc scan --fips`).
+> **Status**: **Active (`v1.6.2 — Zama`)** — Evaluated host-natively via `scripts/fips_discovery.py` (`./grc fips` or `./grc scan --fips`).
 * **Target Flaws**: Linux kernel bootloader with `fips=0` in GRUB parameters, system-wide crypto policies set to `DEFAULT` instead of `FIPS`, OpenSSL 3.0 configuration missing `[fips_sect] activate = 1`, non-FIPS `java.security` provider, and Python `MD5` / `ssl.FIPS_mode` fallback.
 * **Commands**:
   ```bash
