@@ -29,9 +29,12 @@ from .base import (
     _redact_snippet,
     _strip_c_style_comments,
 )
+from .dotnet import DotNetProfile
 from .go import GoProfile
 from .java import JavaProfile
+from .native import NativeProfile
 from .node import NodeProfile
+from .rust import RustProfile
 
 
 class _LegacyScannerAdapter(LanguageProfile):
@@ -77,27 +80,9 @@ PROFILES: Tuple[LanguageProfile, ...] = (
     GoProfile(),
     JavaProfile(),
     NodeProfile(),
-    _LegacyScannerAdapter(
-        name="native",
-        extensions=(".c", ".cc", ".cpp", ".cxx", ".h", ".hpp"),
-        ecosystem="system",
-        surface="polyglot_source",
-        legacy_method="_scan_c_cpp",
-    ),
-    _LegacyScannerAdapter(
-        name="rust",
-        extensions=(".rs",),
-        ecosystem="cargo",
-        surface="polyglot_source",
-        legacy_method="_scan_rust",
-    ),
-    _LegacyScannerAdapter(
-        name="dotnet",
-        extensions=(".cs",),
-        ecosystem="nuget",
-        surface="polyglot_source",
-        legacy_method="_scan_csharp",
-    ),
+    NativeProfile(),
+    RustProfile(),
+    DotNetProfile(),
 )
 
 
@@ -114,13 +99,16 @@ __all__ = [
     "CONFLICTING_MODE_FLAGS",
     "CORE_SIGNAL_KINDS",
     "CryptoAssetRecord",
+    "DotNetProfile",
     "EvaluationAPI",
     "GoProfile",
     "JavaProfile",
     "LanguageProfile",
     "MAX_TEXT_READ_BYTES",
+    "NativeProfile",
     "NodeProfile",
     "PROFILES",
+    "RustProfile",
     "ScanContext",
     "SignalKind",
     "_NONSEC_HINT_RE",
