@@ -1647,7 +1647,14 @@ class FIPSAssessmentEngine:
             flg = r["flag"]
             s_path = PurePosixPath(r["path"]) if r["path"] else PurePosixPath(".")
             s_dir = s_path.parent
-            is_pip_conf_etc = s_path.name.lower() == "pip.conf" and "etc" in s_path.parts
+            s_parts_lc = tuple(p.lower() for p in s_path.parts)
+            is_pip_conf_etc = (
+                s_path.name.lower() == "pip.conf"
+                and (
+                    (len(s_parts_lc) >= 2 and s_parts_lc[0] == "etc")
+                    or ("etc" in s_parts_lc[:-1] and "rootfs" in s_parts_lc[:-1])
+                )
+            )
             is_container_sig = (
                 (
                     flg in ("os_fips_image", "dockerfile_python_system_openssl", "dockerfile_python_pypi_wheel")

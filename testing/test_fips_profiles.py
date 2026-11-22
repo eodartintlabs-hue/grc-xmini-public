@@ -2944,18 +2944,26 @@ class TestGoProfileB51StrictnessAndCMVP5247(unittest.TestCase):
     def test_go_mod_below_1_24_check_order_independent_and_scoped(self) -> None:
         """Verifies go.mod < 1.24 fails ONLY when paired with Go native fips140/GOFIPS140 in scope."""
         with tempfile.TemporaryDirectory() as tmp:
-            # 1. go 1.22 + //go:debug fips140=only (go.mod visited before z_cmd/main.go) -> FAIL
+            # 1. go 1.22 + //go:debug fips140=only + GOFIPS140=v1.0.0 -> FAIL, ZERO contradictory #5247 PASS
             ws1 = Path(tmp) / "ws_legacy_fips"
             (ws1 / "z_cmd").mkdir(parents=True)
             (ws1 / "go.mod").write_text("module example.com/legacy\n\ngo 1.22.4\n", encoding="utf-8")
             (ws1 / "z_cmd" / "main.go").write_text("//go:debug fips140=only\npackage main\n", encoding="utf-8")
-            env1 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws1).run()
+            (ws1 / "Dockerfile").write_text(
+                "FROM golang:1.22\nENV GOFIPS140=v1.0.0\nENV GODEBUG=fips140=only\n",
+                encoding="utf-8",
+            )
+            eng1 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws1)
+            env1 = eng1.run()
             self.assertEqual(grc_common.validate_finding_envelope(env1), [])
             mod_fails1 = [f for f in env1["findings"] if f["rule_id"] == "fips-cfg:go-mod-below-1-24"]
             self.assertEqual(len(mod_fails1), 1)
             self.assertEqual(mod_fails1[0]["determination"], "FAIL")
             self.assertEqual(mod_fails1[0]["severity"], "HIGH")
             self.assertEqual(mod_fails1[0]["location"]["path"], "go.mod")
+            self.assertEqual([f for f in env1["findings"] if f["determination"] == "PASS"], [])
+            self.assertNotIn(SignalKind.GO_FIPS_ENABLED, eng1.mode_flags)
+            self.assertNotIn(SignalKind.GO_FIPS140_BUILD_VALIDATED, eng1.mode_flags)
 
             # 2. Reverse order: a_cmd/main.go visited BEFORE z_mod/go.mod -> still FAIL (order-independent)
             ws2 = Path(tmp) / "ws_reverse_order"
@@ -3067,14 +3075,18 @@ class TestGoProfileB51StrictnessAndCMVP5247(unittest.TestCase):
                 "RUN GOEXPERIMENT=boringcrypto go build -o app ./...\n",
                 encoding="utf-8",
             )
-            env_bad = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_bad).run()
+            eng_bad = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_bad)
+            env_bad = eng_bad.run()
             self.assertEqual(grc_common.validate_finding_envelope(env_bad), [])
             cgo_fails = [f for f in env_bad["findings"] if f["rule_id"] == "fips-cfg:go-boringcrypto-cgo-disabled"]
             self.assertEqual(len(cgo_fails), 1)
             self.assertEqual(cgo_fails[0]["determination"], "FAIL")
             self.assertEqual(cgo_fails[0]["severity"], "HIGH")
+            # Conflicted stage must emit ZERO contradictory BoringCrypto PASS findings
+            self.assertEqual([f for f in env_bad["findings"] if f["determination"] == "PASS"], [])
+            self.assertNotIn(SignalKind.GO_BORINGCRYPTO_ENABLED, eng_bad.mode_flags)
 
-            # Separate stages & CGO_ENABLED=1 override -> NO conflict
+            # Separate stages & CGO_ENABLED=1 override -> NO conflict (emits PASS)
             ws_ok = Path(tmp) / "ws_ok"
             ws_ok.mkdir()
             (ws_ok / "Dockerfile").write_text(
@@ -3089,6 +3101,12 @@ class TestGoProfileB51StrictnessAndCMVP5247(unittest.TestCase):
             )
             env_ok = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_ok).run()
             self.assertFalse(any(f["rule_id"] == "fips-cfg:go-boringcrypto-cgo-disabled" for f in env_ok["findings"]))
+            self.assertTrue(
+                any(
+                    f["rule_id"] == "fips-cfg:go-fips-enabled" and f["determination"] == "PASS"
+                    for f in env_ok["findings"]
+                )
+            )
 
             # YAML same doc vs separate docs
             ws_yml = Path(tmp) / "ws_yml"
@@ -3108,6 +3126,12 @@ class TestGoProfileB51StrictnessAndCMVP5247(unittest.TestCase):
             yml_fails = [f for f in env_yml["findings"] if f["rule_id"] == "fips-cfg:go-boringcrypto-cgo-disabled"]
             self.assertEqual(len(yml_fails), 1)
             self.assertEqual(yml_fails[0]["location"]["path"], "bad.yaml")
+            self.assertFalse(
+                any(f["location"]["path"] == "bad.yaml" and f["determination"] == "PASS" for f in env_yml["findings"])
+            )
+            self.assertTrue(
+                any(f["location"]["path"] == "ok.yaml" and f["determination"] == "PASS" for f in env_yml["findings"])
+            )
 
 
 # ==============================================================================
@@ -3370,17 +3394,43 @@ class TestJavaProfileB52Strictness(unittest.TestCase):
             self.assertEqual(coreg[0]["location"]["line_start"], 2)
             self.assertIn("java_fips_disabled", eng_bad.mode_flags)
 
-            # Line 1 BCFIPS must NOT emit PASS when non-FIPS BC is co-registered
-            line1_hits = [
-                f for f in env_bad["findings"]
-                if f["location"]["path"] == "java.security" and f["location"].get("line_start") == 1
-            ]
-            self.assertEqual(line1_hits, [])
+            # Co-registered non-FIPS BC must suppress ALL contradictory PASS findings (including approved_only)
+            self.assertEqual([f for f in env_bad["findings"] if f["determination"] == "PASS"], [])
+            self.assertNotIn("java_fips_enabled", eng_bad.mode_flags)
 
             # pom.xml bc-fips fails due to explicit java_fips_disabled conflict
             cmvp_bad = [f for f in env_bad["findings"] if f["rule_id"] == "fips-cmvp:bc-fips-v2"]
             self.assertEqual(len(cmvp_bad), 1)
             self.assertEqual(cmvp_bad[0]["determination"], "FAIL")
+
+            # Misplaced BCFIPS (pos 2) or non-FIPS provider + setApprovedOnlyMode(true) -> ZERO PASS findings
+            for label, jsec in (
+                (
+                    "not_first",
+                    "security.provider.1=sun.security.provider.Sun\n"
+                    "security.provider.2=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider\n",
+                ),
+                (
+                    "disabled",
+                    "security.provider.1=sun.security.provider.Sun\n",
+                ),
+            ):
+                ws_conf = Path(tmp) / f"ws_conflict_{label}"
+                (ws_conf / "conf").mkdir(parents=True)
+                (ws_conf / "src").mkdir(parents=True)
+                (ws_conf / "conf" / "java.security").write_text(jsec, encoding="utf-8")
+                (ws_conf / "src" / "Init.java").write_text(
+                    "public class Init { void f() { CryptoServicesRegistrar.setApprovedOnlyMode(true); } }\n",
+                    encoding="utf-8",
+                )
+                eng_conf = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_conf)
+                env_conf = eng_conf.run()
+                self.assertEqual(
+                    [f for f in env_conf["findings"] if f["determination"] == "PASS"],
+                    [],
+                    msg=label,
+                )
+                self.assertNotIn("java_fips_enabled", eng_conf.mode_flags, msg=label)
 
             # Commented-out non-FIPS BC must NOT trigger co-registration fail
             ws_ok = Path(tmp) / "ws_commented_bc"
@@ -3844,7 +3894,45 @@ class TestPythonProfileB54ExtendedH7Linkage(unittest.TestCase):
                 )
             )
 
-            # 2. Non-Python workspace (Go-only) must NOT receive §11 Python limitation
+            # 2. Monorepo <service>/etc/pip.conf must NOT leak PASS across sibling services
+            ws_pip_mono = Path(tmp) / "ws_pip_mono"
+            (ws_pip_mono / "svc-a" / "etc").mkdir(parents=True)
+            (ws_pip_mono / "svc-b").mkdir(parents=True)
+            (ws_pip_mono / "etc" / "crypto-policies").mkdir(parents=True)
+            (ws_pip_mono / "etc" / "crypto-policies" / "config").write_text("FIPS\n", encoding="utf-8")
+            (ws_pip_mono / "Dockerfile").write_text(self._UBI9_PLAIN_PIP_DOCKERFILE, encoding="utf-8")
+            (ws_pip_mono / "svc-a" / "etc" / "pip.conf").write_text(
+                "[global]\nno-binary = cryptography\n",
+                encoding="utf-8",
+            )
+            (ws_pip_mono / "svc-a" / "requirements.txt").write_text("cryptography==42.0.5\n", encoding="utf-8")
+            (ws_pip_mono / "svc-b" / "requirements.txt").write_text("cryptography==42.0.5\n", encoding="utf-8")
+            env_pip_mono = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_pip_mono).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_pip_mono), [])
+            pip_by_path = {
+                f["location"]["path"]: f["determination"]
+                for f in env_pip_mono["findings"]
+                if f["rule_id"] == "fips-cmvp:cryptography-pyca"
+            }
+            self.assertEqual(pip_by_path["svc-a/requirements.txt"], "PASS")
+            self.assertEqual(pip_by_path["svc-b/requirements.txt"], "CANNOT_DETERMINE_STATICALLY")
+
+            # Root etc/pip.conf and appliance/rootfs/etc/pip.conf DO act as host-wide OS pip config
+            ws_host_pip = Path(tmp) / "ws_host_pip"
+            (ws_host_pip / "appliance" / "rootfs" / "etc").mkdir(parents=True)
+            (ws_host_pip / "svc-b").mkdir(parents=True)
+            (ws_host_pip / "Dockerfile").write_text(self._UBI9_PLAIN_PIP_DOCKERFILE, encoding="utf-8")
+            (ws_host_pip / "appliance" / "rootfs" / "etc" / "pip.conf").write_text(
+                "[global]\nno-binary = cryptography\n",
+                encoding="utf-8",
+            )
+            (ws_host_pip / "svc-b" / "requirements.txt").write_text("cryptography==42.0.5\n", encoding="utf-8")
+            env_host_pip = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_host_pip).run()
+            host_cmvp = [f for f in env_host_pip["findings"] if f["rule_id"] == "fips-cmvp:cryptography-pyca"]
+            self.assertEqual(len(host_cmvp), 1)
+            self.assertEqual(host_cmvp[0]["determination"], "PASS")
+
+            # 3. Non-Python workspace (Go-only) must NOT receive §11 Python limitation
             ws_go = Path(tmp) / "ws_go"
             ws_go.mkdir()
             (ws_go / "main.go").write_text(

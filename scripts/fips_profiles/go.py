@@ -16,7 +16,7 @@ Zero Disk I/O at Import Time.
 
 import re
 from pathlib import Path
-from typing import Any, Dict, FrozenSet, Optional, Sequence, Tuple
+from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 from .base import (
     _SECURITY_VAR_RE,
@@ -230,20 +230,32 @@ class GoProfile(LanguageProfile):
     ) -> None:
         if file_kind == "dockerfile":
             stage_cgo_disabled: Optional[Tuple[int, str]] = None
-            stage_boringcrypto: Optional[Tuple[int, str]] = None
+            stage_boringcrypto_hits: List[Tuple[int, str]] = []
+
+            def _flush_docker_stage() -> None:
+                if stage_cgo_disabled is not None and stage_boringcrypto_hits:
+                    b_idx, b_snip = stage_boringcrypto_hits[-1]
+                    ctx.config_signals.append({
+                        "kind": SignalKind.GO_BORINGCRYPTO_CGO_DISABLED,
+                        "path": rel,
+                        "line": b_idx,
+                        "snippet": b_snip,
+                        "cgo_line": stage_cgo_disabled[0],
+                    })
+                else:
+                    for b_idx, b_snip in stage_boringcrypto_hits:
+                        ctx.config_signals.append({
+                            "kind": SignalKind.GO_BORINGCRYPTO_ENABLED,
+                            "path": rel,
+                            "line": b_idx,
+                            "snippet": b_snip,
+                        })
 
             for idx, line in logical_lines:
                 if re.match(r"^FROM\s+", line, re.IGNORECASE):
-                    if stage_cgo_disabled is not None and stage_boringcrypto is not None:
-                        ctx.config_signals.append({
-                            "kind": SignalKind.GO_BORINGCRYPTO_CGO_DISABLED,
-                            "path": rel,
-                            "line": stage_boringcrypto[0],
-                            "snippet": stage_boringcrypto[1],
-                            "cgo_line": stage_cgo_disabled[0],
-                        })
+                    _flush_docker_stage()
                     stage_cgo_disabled = None
-                    stage_boringcrypto = None
+                    stage_boringcrypto_hits = []
 
                 m_godebug = re.search(r'GODEBUG\s*=\s*["\']?[^"\']*\bfips140=(only|on|off)\b', line)
                 if m_godebug:
@@ -305,42 +317,41 @@ class GoProfile(LanguageProfile):
                     stage_cgo_disabled = None
 
                 if "GOEXPERIMENT=boringcrypto" in line:
-                    ctx.config_signals.append({
-                        "kind": SignalKind.GO_BORINGCRYPTO_ENABLED,
-                        "path": rel,
-                        "line": idx,
-                        "snippet": line,
-                    })
-                    stage_boringcrypto = (idx, line)
+                    stage_boringcrypto_hits.append((idx, line))
 
-            if stage_cgo_disabled is not None and stage_boringcrypto is not None:
-                ctx.config_signals.append({
-                    "kind": SignalKind.GO_BORINGCRYPTO_CGO_DISABLED,
-                    "path": rel,
-                    "line": stage_boringcrypto[0],
-                    "snippet": stage_boringcrypto[1],
-                    "cgo_line": stage_cgo_disabled[0],
-                })
+            _flush_docker_stage()
 
         elif file_kind == "yaml":
             doc_cgo_disabled: Optional[Tuple[int, str]] = None
-            doc_boringcrypto: Optional[Tuple[int, str]] = None
+            doc_boringcrypto_hits: List[Tuple[int, str]] = []
+
+            def _flush_yaml_doc() -> None:
+                if doc_cgo_disabled is not None and doc_boringcrypto_hits:
+                    b_idx, b_snip = doc_boringcrypto_hits[-1]
+                    ctx.config_signals.append({
+                        "kind": SignalKind.GO_BORINGCRYPTO_CGO_DISABLED,
+                        "path": rel,
+                        "line": b_idx,
+                        "snippet": b_snip,
+                        "cgo_line": doc_cgo_disabled[0],
+                    })
+                else:
+                    for b_idx, b_snip in doc_boringcrypto_hits:
+                        ctx.config_signals.append({
+                            "kind": SignalKind.GO_BORINGCRYPTO_ENABLED,
+                            "path": rel,
+                            "line": b_idx,
+                            "snippet": b_snip,
+                        })
 
             for idx, raw_line in logical_lines:
                 line = raw_line.split("#", 1)[0].strip()
                 if not line:
                     continue
                 if line == "---":
-                    if doc_cgo_disabled is not None and doc_boringcrypto is not None:
-                        ctx.config_signals.append({
-                            "kind": SignalKind.GO_BORINGCRYPTO_CGO_DISABLED,
-                            "path": rel,
-                            "line": doc_boringcrypto[0],
-                            "snippet": doc_boringcrypto[1],
-                            "cgo_line": doc_cgo_disabled[0],
-                        })
+                    _flush_yaml_doc()
                     doc_cgo_disabled = None
-                    doc_boringcrypto = None
+                    doc_boringcrypto_hits = []
                     continue
 
                 m_godebug = re.search(r'GODEBUG.*\bfips140=(only|on|off)\b', line)
@@ -403,22 +414,9 @@ class GoProfile(LanguageProfile):
                     doc_cgo_disabled = None
 
                 if "GOEXPERIMENT=boringcrypto" in line:
-                    ctx.config_signals.append({
-                        "kind": SignalKind.GO_BORINGCRYPTO_ENABLED,
-                        "path": rel,
-                        "line": idx,
-                        "snippet": raw_line.strip(),
-                    })
-                    doc_boringcrypto = (idx, raw_line.strip())
+                    doc_boringcrypto_hits.append((idx, raw_line.strip()))
 
-            if doc_cgo_disabled is not None and doc_boringcrypto is not None:
-                ctx.config_signals.append({
-                    "kind": SignalKind.GO_BORINGCRYPTO_CGO_DISABLED,
-                    "path": rel,
-                    "line": doc_boringcrypto[0],
-                    "snippet": doc_boringcrypto[1],
-                    "cgo_line": doc_cgo_disabled[0],
-                })
+            _flush_yaml_doc()
 
     def evaluate_signal(self, api: EvaluationAPI, sig: Dict[str, Any]) -> None:
         kind = sig["kind"]
@@ -429,6 +427,10 @@ class GoProfile(LanguageProfile):
         certs_db = api.cmvp_catalog.get("certificates", {})
 
         if kind == SignalKind.GO_FIPS_ENABLED:
+            if api.has_any_signal((SignalKind.GO_MOD_VERSION_LEGACY,), path=path):
+                # go.mod < 1.24 emits HIGH FAIL (go-mod-below-1-24); suppress
+                # contradictory #5247 PASS and mode flag.
+                return
             api.record_mode_flag(kind, tag, path=path)
             cert_5247 = certs_db.get("5247", {})
             has_pinned_5247 = api.has_any_signal((SignalKind.GO_FIPS140_BUILD_VALIDATED,), path=path)
@@ -569,6 +571,10 @@ class GoProfile(LanguageProfile):
             is_validated = ver_lc == "certified" or ver_lc in validated_versions
 
             if is_validated:
+                if api.has_any_signal((SignalKind.GO_MOD_VERSION_LEGACY,), path=path):
+                    # go.mod < 1.24 emits HIGH FAIL (go-mod-below-1-24); suppress
+                    # contradictory #5247 PASS and mode flag.
+                    return
                 fips_ext = {"approved_mode_evidence": [tag]}
                 if cert_5247:
                     fips_ext["cmvp_cert"] = str(cert_5247.get("cert_number", "5247"))

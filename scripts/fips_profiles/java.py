@@ -280,6 +280,17 @@ class JavaProfile(LanguageProfile):
                 fips_ext={"approved_mode_evidence": [tag]},
             )
         elif kind == SignalKind.JAVA_APPROVED_ONLY_ENABLED:
+            if api.has_any_signal(
+                (
+                    SignalKind.JAVA_NON_FIPS_BC_COREGISTERED,
+                    SignalKind.JAVA_FIPS_PROVIDER_NOT_FIRST,
+                    SignalKind.JAVA_FIPS_DISABLED,
+                ),
+                path=path,
+            ):
+                # Conflicted/non-FIPS provider configuration emits HIGH FAIL;
+                # do not emit a contradictory PASS or record java_fips_enabled.
+                return
             api.record_mode_flag("java_fips_enabled", tag, path=path)
             api.add_finding(
                 rule_id="fips-cfg:java-security-fips-provider",
@@ -302,12 +313,16 @@ class JavaProfile(LanguageProfile):
         elif kind == SignalKind.JAVA_FIPS_ENABLED:
             provider_type = str(sig.get("provider_type") or "bcfips")
             provider = str(sig.get("provider") or "BouncyCastleFipsProvider")
-            co_reg_bc = bool(sig.get("co_registered_non_fips_bc")) or api.has_any_signal(
-                (SignalKind.JAVA_NON_FIPS_BC_COREGISTERED,),
+            has_provider_conflict = bool(sig.get("co_registered_non_fips_bc")) or api.has_any_signal(
+                (
+                    SignalKind.JAVA_NON_FIPS_BC_COREGISTERED,
+                    SignalKind.JAVA_FIPS_PROVIDER_NOT_FIRST,
+                    SignalKind.JAVA_FIPS_DISABLED,
+                ),
                 path=path,
             )
-            if co_reg_bc:
-                # Non-FIPS BC co-registration emits HIGH FAIL via JAVA_NON_FIPS_BC_COREGISTERED;
+            if has_provider_conflict:
+                # Conflicted/non-FIPS provider configuration emits HIGH FAIL;
                 # do not emit a contradictory PASS or record java_fips_enabled.
                 return
 
