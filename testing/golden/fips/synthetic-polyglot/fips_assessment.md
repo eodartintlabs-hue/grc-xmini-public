@@ -18,6 +18,7 @@
 ### Run-Specific Limitations
 * Static source, manifest, and configuration inspection demonstrates configuration intent only; runtime verification on the deployed host/container is required to confirm FIPS provider self-tests and Operational Environment (OE) alignment.
 * Python files are analyzed via the Python 'ast' module; Go, Java/Kotlin, JS/TS, C/C++, Rust, and C# files are analyzed with comment-stripping lexical detectors that do not resolve cross-file constants or dynamic reflection.
+* Go native Cryptographic Module (fips140=only) maps to Active NIST FIPS 140-3 Certificate #5247 (v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on the deployed host.
 
 ---
 
@@ -210,9 +211,9 @@
 | `fipsdisc-a37dbd5d37a7c572` | `fips-cmvp:aws-lc-fips` | `Cargo.toml` | `aws-lc-rs` | CMVP-validated module alignment & approved-mode intent: aws-lc-rs (1.7.0) |
 | `fipsdisc-69a2c7cbc4adac40` | `fips-cfg:rust-fips-feature` | `Cargo.toml:1` | `cargo:fips-feature` | Cargo 'fips' feature enabled for validated Rust cryptographic provider |
 | `fipsdisc-bf4bf854a43d088f` | `fips-cfg:container-fips-base-image` | `Containerfile:1` | `registry.access.redhat.com/ubi9/ubi-minimal` | Container base image ships CMVP-validated module (Red Hat, Inc.) |
-| `fipsdisc-726332d06f2f2232` | `fips-cfg:go-fips-enabled` | `Containerfile:2` | `go:fips140` | Go FIPS 140 cryptographic module mode indicator enabled |
+| `fipsdisc-726332d06f2f2232` | `fips-cfg:go-fips-enabled` | `Containerfile:2` | `go:fips140` | Go FIPS 140 cryptographic module strict mode enabled (fips140=only) |
 | `fipsdisc-80a97de1c7a69822` | `fips-cfg:container-fips-base-image` | `Dockerfile:1` | `registry.access.redhat.com/ubi9/ubi-minimal` | Container base image ships CMVP-validated module (Red Hat, Inc.) |
-| `fipsdisc-1235ce7f498e58ec` | `fips-cfg:go-fips-enabled` | `Dockerfile:4` | `go:fips140` | Go FIPS 140 cryptographic module mode indicator enabled |
+| `fipsdisc-1235ce7f498e58ec` | `fips-cfg:go-fips-enabled` | `Dockerfile:4` | `go:fips140` | Go FIPS 140 cryptographic module strict mode enabled (fips140=only) |
 | `fipsdisc-116be13a2db7e061` | `fips-cfg:node-fips-enabled` | `Dockerfile:5` | `node:fips` | Node.js FIPS mode flag enabled |
 | `fipsdisc-1a14f2727522d5af` | `fips-tls:tls1.2` | `deploy/nginx/nginx.conf:3` | `tls1.2` | Approved TLS protocol version configured: TLS1.2 |
 | `fipsdisc-80ba08a898f18be5` | `fips-cfg:dotnet-fips-enabled` | `deploy/web.config:3` | `dotnet:enforceFIPSPolicy` | .NET enforceFIPSPolicy enabled |
@@ -247,7 +248,7 @@
 | `fipsdisc-2a97666d33775453` | `fips-cfg:openssl-fips-activated` | `src/native.c:4` | `openssl.cnf:fips_sect` | OpenSSL 3 FIPS provider activation indicator detected |
 | `fipsdisc-05ca59f633c7ba45` | `fips-alg:sha256` | `src/native.c:5` | `sha256` | Approved hash function: SHA256 |
 | `fipsdisc-bda79d9994534a6a` | `fips-alg:aes` | `src/native.c:6` | `aes` | Approved symmetric cipher: AES-GCM |
-| `fipsdisc-81dad8047a946e1b` | `fips-cfg:go-fips-enabled` | `src/service.go:1` | `go:fips140` | Go FIPS 140 cryptographic module mode indicator enabled |
+| `fipsdisc-81dad8047a946e1b` | `fips-cfg:go-fips-enabled` | `src/service.go:1` | `go:fips140` | Go FIPS 140 cryptographic module strict mode enabled (fips140=only) |
 | `fipsdisc-fcaf1380d094487f` | `fips-alg:sha256` | `src/service.go:10` | `sha256` | Approved hash function: SHA256 |
 
 ---

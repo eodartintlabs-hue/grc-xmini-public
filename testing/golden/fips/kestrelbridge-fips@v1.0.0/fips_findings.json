@@ -77,7 +77,8 @@
     ],
     "limitations": [
       "Static source, manifest, and configuration inspection demonstrates configuration intent only; runtime verification on the deployed host/container is required to confirm FIPS provider self-tests and Operational Environment (OE) alignment.",
-      "Python files are analyzed via the Python 'ast' module; Go, Java/Kotlin, JS/TS, C/C++, Rust, and C# files are analyzed with comment-stripping lexical detectors that do not resolve cross-file constants or dynamic reflection."
+      "Python files are analyzed via the Python 'ast' module; Go, Java/Kotlin, JS/TS, C/C++, Rust, and C# files are analyzed with comment-stripping lexical detectors that do not resolve cross-file constants or dynamic reflection.",
+      "Go native Cryptographic Module (fips140=only) maps to Active NIST FIPS 140-3 Certificate #5247 (v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on the deployed host."
     ],
     "files_inspected": {
       "total": 22,
@@ -818,7 +819,7 @@
       "message": "Configuration in 'partner-client/cmd/kbclient/main.go' disables the Go FIPS 140 module.",
       "determination_detail": "APPROVED_MODE_DISABLED",
       "severity": "HIGH",
-      "remediation": "Set GODEBUG=fips140=only (or fips140=on) for Go >= 1.24.",
+      "remediation": "Set GODEBUG=fips140=only and GOFIPS140=v1.0.0 (or certified) for Go >= 1.24.",
       "evidence": {
         "snippet": "//go:debug fips140=off",
         "references": [

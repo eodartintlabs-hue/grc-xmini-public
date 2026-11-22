@@ -201,8 +201,13 @@ class SignalKind:
 
     # Go signals
     GO_FIPS_ENABLED: str = "go_fips_enabled"
+    GO_FIPS_PERMISSIVE_ON: str = "go_fips_permissive_on"
     GO_FIPS_DISABLED: str = "go_fips_disabled"
     GO_BORINGCRYPTO_ENABLED: str = "go_boringcrypto_enabled"
+    GO_MOD_VERSION_LEGACY: str = "go_mod_version_legacy"
+    GO_FIPS140_BUILD_VALIDATED: str = "go_fips140_build_validated"
+    GO_FIPS140_BUILD_UNVALIDATED: str = "go_fips140_build_unvalidated"
+    GO_BORINGCRYPTO_CGO_DISABLED: str = "go_boringcrypto_cgo_disabled"
 
     # Node.js / JS / TS signals
     NODE_FIPS_ENABLED: str = "node_fips_enabled"
@@ -305,6 +310,7 @@ class EvaluationAPI:
         record_mode_flag_fn: Optional[Callable[[str, str, str], None]] = None,
         add_finding_fn: Optional[Callable[..., None]] = None,
         has_mode_flag_fn: Optional[Callable[[str, str], bool]] = None,
+        has_any_signal_fn: Optional[Callable[[Collection[str], str], bool]] = None,
     ) -> None:
         self._policy: Mapping[str, Any] = (
             policy if isinstance(policy, MappingProxyType) else MappingProxyType(policy or {})
@@ -315,6 +321,7 @@ class EvaluationAPI:
         self._record_mode_flag_fn = record_mode_flag_fn
         self._add_finding_fn = add_finding_fn
         self._has_mode_flag_fn = has_mode_flag_fn
+        self._has_any_signal_fn = has_any_signal_fn
 
     @property
     def policy(self) -> Mapping[str, Any]:
@@ -343,6 +350,15 @@ class EvaluationAPI:
         if self._has_mode_flag_fn is None:
             raise NotImplementedError("EvaluationAPI.has_mode_flag is not bound")
         return bool(self._has_mode_flag_fn(flag, path))
+
+    def has_any_signal(self, kinds: Collection[str], path: str = "") -> bool:
+        """
+        Order-independent check for whether any scanned config signal matches `kinds`
+        (optionally scoped to the component subtree of `path`).
+        """
+        if self._has_any_signal_fn is None:
+            return False
+        return bool(self._has_any_signal_fn(kinds, path))
 
 
 class LanguageProfile:

@@ -213,7 +213,7 @@
                 "text": "Go FIPS 140 module explicitly disabled (fips140=off)"
               },
               "help": {
-                "text": "Set GODEBUG=fips140=only (or fips140=on) for Go >= 1.24."
+                "text": "Set GODEBUG=fips140=only and GOFIPS140=v1.0.0 (or certified) for Go >= 1.24."
               },
               "properties": {
                 "tags": [

@@ -2848,6 +2848,240 @@ class TestSchema110HistoricalLanguagesAndR2(unittest.TestCase):
 
 
 # ==============================================================================
+# 14. GO PROFILE B5.1 STRICTNESS, go.mod < 1.24, GOFIPS140 & CMVP #5247 TESTS
+# ==============================================================================
+
+class TestGoProfileB51StrictnessAndCMVP5247(unittest.TestCase):
+    """Validates Phase B Step B5.1 Go profile rules and NIST CMVP #5247 linkage."""
+
+    def test_fips140_on_downgraded_to_needs_review_while_only_passes_with_5247(self) -> None:
+        """Must-Fix False-PASS #1: fips140=on emits NEEDS_REVIEW (never PASS); fips140=only emits PASS + #5247."""
+        with tempfile.TemporaryDirectory() as tmp:
+            ws_on = Path(tmp) / "ws_on"
+            ws_on.mkdir()
+            (ws_on / "go.mod").write_text("module example.com/on\n\ngo 1.24\n", encoding="utf-8")
+            (ws_on / "main.go").write_text(
+                '//go:debug fips140=on\npackage main\nimport "crypto/sha256"\nvar _ = sha256.New\n',
+                encoding="utf-8",
+            )
+            (ws_on / "Dockerfile").write_text(
+                "FROM golang:1.24\nENV GODEBUG=fips140=on\n",
+                encoding="utf-8",
+            )
+            (ws_on / "deploy.yaml").write_text(
+                "env: GODEBUG=fips140=on\n",
+                encoding="utf-8",
+            )
+            eng_on = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_on)
+            env_on = eng_on.run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_on), [])
+
+            perm = [f for f in env_on["findings"] if f["rule_id"] == "fips-cfg:go-fips-permissive-on"]
+            self.assertEqual(len(perm), 3)
+            self.assertTrue(all(f["determination"] == "NEEDS_REVIEW" for f in perm))
+            self.assertFalse(any(f["rule_id"] == "fips-cfg:go-fips-enabled" for f in env_on["findings"]))
+            self.assertNotIn("go_fips_enabled", eng_on.mode_flags)
+
+            ws_only = Path(tmp) / "ws_only"
+            ws_only.mkdir()
+            (ws_only / "go.mod").write_text("module example.com/only\n\ngo 1.24\n", encoding="utf-8")
+            (ws_only / "main.go").write_text(
+                '//go:debug fips140=only\npackage main\nimport "crypto/sha256"\nvar _ = sha256.New\n',
+                encoding="utf-8",
+            )
+            eng_only = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_only)
+            env_only = eng_only.run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_only), [])
+
+            strict = [f for f in env_only["findings"] if f["rule_id"] == "fips-cfg:go-fips-enabled"]
+            self.assertEqual(len(strict), 1)
+            self.assertEqual(strict[0]["determination"], "PASS")
+            fips_ext = strict[0]["extensions"]["fips"]
+            self.assertEqual(fips_ext["cmvp_cert"], "5247")
+            self.assertEqual(fips_ext["cert_standard"], "FIPS 140-3")
+            self.assertEqual(fips_ext["cert_status"], "Active")
+            self.assertEqual(fips_ext["module_name"], "Go Cryptographic Module")
+            # Unpinned GOFIPS140 carries version/OE alignment caveat in finding & scope.limitations
+            self.assertIn("GOFIPS140=v1.0.0", strict[0]["message"])
+            self.assertTrue(any("#5247" in lim for lim in env_only["scope"]["limitations"]))
+
+            # Non-Go workspace should NOT receive the Go #5247 static limitation
+            ws_py = Path(tmp) / "ws_py"
+            ws_py.mkdir()
+            (ws_py / "app.py").write_text("import hashlib\nhashlib.sha256(b'ok')\n", encoding="utf-8")
+            env_py = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_py).run()
+            self.assertFalse(any("#5247" in lim for lim in env_py["scope"]["limitations"]))
+
+    def test_go_mod_below_1_24_check_order_independent_and_scoped(self) -> None:
+        """Verifies go.mod < 1.24 fails ONLY when paired with Go native fips140/GOFIPS140 in scope."""
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. go 1.22 + //go:debug fips140=only (go.mod visited before z_cmd/main.go) -> FAIL
+            ws1 = Path(tmp) / "ws_legacy_fips"
+            (ws1 / "z_cmd").mkdir(parents=True)
+            (ws1 / "go.mod").write_text("module example.com/legacy\n\ngo 1.22.4\n", encoding="utf-8")
+            (ws1 / "z_cmd" / "main.go").write_text("//go:debug fips140=only\npackage main\n", encoding="utf-8")
+            env1 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws1).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env1), [])
+            mod_fails1 = [f for f in env1["findings"] if f["rule_id"] == "fips-cfg:go-mod-below-1-24"]
+            self.assertEqual(len(mod_fails1), 1)
+            self.assertEqual(mod_fails1[0]["determination"], "FAIL")
+            self.assertEqual(mod_fails1[0]["severity"], "HIGH")
+            self.assertEqual(mod_fails1[0]["location"]["path"], "go.mod")
+
+            # 2. Reverse order: a_cmd/main.go visited BEFORE z_mod/go.mod -> still FAIL (order-independent)
+            ws2 = Path(tmp) / "ws_reverse_order"
+            (ws2 / "a_svc").mkdir(parents=True)
+            (ws2 / "a_svc" / "a_main.go").write_text("//go:debug fips140=on\npackage main\n", encoding="utf-8")
+            (ws2 / "a_svc" / "go.mod").write_text("module example.com/rev\n\ngo 1.23\n", encoding="utf-8")
+            env2 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws2).run()
+            self.assertTrue(any(f["rule_id"] == "fips-cfg:go-mod-below-1-24" for f in env2["findings"]))
+
+            # 3. go 1.22 WITHOUT any fips140 / GOFIPS140 setting -> NO spurious fail
+            ws3 = Path(tmp) / "ws_legacy_nofips"
+            ws3.mkdir()
+            (ws3 / "go.mod").write_text("module example.com/nofips\n\ngo 1.22\n", encoding="utf-8")
+            (ws3 / "main.go").write_text('package main\nimport "crypto/sha256"\nvar _ = sha256.New\n', encoding="utf-8")
+            env3 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws3).run()
+            self.assertFalse(any(f["rule_id"] == "fips-cfg:go-mod-below-1-24" for f in env3["findings"]))
+
+            # 4. go 1.24 (with commented-out // go 1.20 above it) + fips140=only -> NO fail
+            ws4 = Path(tmp) / "ws_124"
+            ws4.mkdir()
+            (ws4 / "go.mod").write_text("module example.com/ok\n// go 1.20\ngo 1.24\n", encoding="utf-8")
+            (ws4 / "main.go").write_text("//go:debug fips140=only\npackage main\n", encoding="utf-8")
+            env4 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws4).run()
+            self.assertFalse(any(f["rule_id"] == "fips-cfg:go-mod-below-1-24" for f in env4["findings"]))
+
+            # 5. Component isolation: sibling svc-b fips140=only must NOT trigger fail on svc-a/go.mod (1.22)
+            ws5 = Path(tmp) / "ws_monorepo"
+            (ws5 / "svc-a").mkdir(parents=True)
+            (ws5 / "svc-b").mkdir(parents=True)
+            (ws5 / "svc-a" / "go.mod").write_text("module example.com/a\n\ngo 1.22\n", encoding="utf-8")
+            (ws5 / "svc-b" / "go.mod").write_text("module example.com/b\n\ngo 1.24\n", encoding="utf-8")
+            (ws5 / "svc-b" / "main.go").write_text("//go:debug fips140=only\npackage main\n", encoding="utf-8")
+            env5 = fips_discovery.FIPSAssessmentEngine(workspace_root=ws5).run()
+            self.assertFalse(any(f["rule_id"] == "fips-cfg:go-mod-below-1-24" for f in env5["findings"]))
+
+    def test_gofips140_build_versions_in_dockerfile_and_yaml(self) -> None:
+        """Verifies GOFIPS140=v1.0.0/certified/latest/off handling with and without fips140=only."""
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. GOFIPS140=v1.0.0 + fips140=only -> PASS citing #5247
+            ws_pin = Path(tmp) / "ws_pin"
+            ws_pin.mkdir()
+            (ws_pin / "go.mod").write_text("module example.com/pin\n\ngo 1.24\n", encoding="utf-8")
+            (ws_pin / "Dockerfile").write_text(
+                "FROM golang:1.24\nENV GOFIPS140=v1.0.0\nENV GODEBUG=fips140=only\n",
+                encoding="utf-8",
+            )
+            env_pin = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_pin).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_pin), [])
+            pin_hits = [f for f in env_pin["findings"] if f["rule_id"] == "fips-cfg:go-fips140-build-validated"]
+            self.assertEqual(len(pin_hits), 1)
+            self.assertEqual(pin_hits[0]["determination"], "PASS")
+            self.assertEqual(pin_hits[0]["extensions"]["fips"]["cmvp_cert"], "5247")
+
+            # 2. GOFIPS140=certified in YAML + //go:debug fips140=only -> PASS citing #5247
+            ws_cert = Path(tmp) / "ws_cert"
+            ws_cert.mkdir()
+            (ws_cert / "build.yaml").write_text('env:\n  GOFIPS140: "certified"\n', encoding="utf-8")
+            (ws_cert / "main.go").write_text("//go:debug fips140=only\npackage main\n", encoding="utf-8")
+            env_cert = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_cert).run()
+            self.assertTrue(
+                any(
+                    f["rule_id"] == "fips-cfg:go-fips140-build-validated" and f["determination"] == "PASS"
+                    for f in env_cert["findings"]
+                )
+            )
+
+            # 3. GOFIPS140=v1.0.0 WITHOUT fips140=only -> NEEDS_REVIEW (build-time intent only)
+            ws_no_only = Path(tmp) / "ws_no_only"
+            ws_no_only.mkdir()
+            (ws_no_only / "Dockerfile").write_text("FROM golang:1.24\nENV GOFIPS140=v1.0.0\n", encoding="utf-8")
+            env_no_only = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_no_only).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_no_only), [])
+            no_only_hits = [f for f in env_no_only["findings"] if f["rule_id"] == "fips-cfg:go-fips140-without-only"]
+            self.assertEqual(len(no_only_hits), 1)
+            self.assertEqual(no_only_hits[0]["determination"], "NEEDS_REVIEW")
+
+            # 4. GOFIPS140=latest and GOFIPS140=v2.0.0-rc1 -> NEEDS_REVIEW even with fips140=only
+            ws_unval = Path(tmp) / "ws_unval"
+            ws_unval.mkdir()
+            (ws_unval / "Dockerfile").write_text(
+                "FROM golang:1.24\nENV GOFIPS140=latest\nENV GODEBUG=fips140=only\n",
+                encoding="utf-8",
+            )
+            (ws_unval / "ci.yaml").write_text("GOFIPS140: v2.0.0-rc1\n", encoding="utf-8")
+            env_unval = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_unval).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_unval), [])
+            unval_hits = [f for f in env_unval["findings"] if f["rule_id"] == "fips-cfg:go-fips140-build-unvalidated"]
+            self.assertEqual(len(unval_hits), 2)
+            self.assertTrue(all(f["determination"] == "NEEDS_REVIEW" for f in unval_hits))
+
+            # 5. GOFIPS140=off -> FAIL
+            ws_off = Path(tmp) / "ws_off"
+            ws_off.mkdir()
+            (ws_off / "Dockerfile").write_text("FROM golang:1.24\nENV GOFIPS140=off\n", encoding="utf-8")
+            env_off = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_off).run()
+            off_hits = [f for f in env_off["findings"] if f["rule_id"] == "fips-cfg:go-fips-disabled"]
+            self.assertEqual(len(off_hits), 1)
+            self.assertEqual(off_hits[0]["determination"], "FAIL")
+
+    def test_boringcrypto_cgo_disabled_conflict_stage_aware(self) -> None:
+        """Verifies CGO_ENABLED=0 + GOEXPERIMENT=boringcrypto emits FAIL in same stage, not across stages."""
+        with tempfile.TemporaryDirectory() as tmp:
+            # Same stage -> FAIL
+            ws_bad = Path(tmp) / "ws_bad"
+            ws_bad.mkdir()
+            (ws_bad / "Dockerfile").write_text(
+                "FROM golang:1.24 AS builder\n"
+                "ENV CGO_ENABLED=0\n"
+                "RUN GOEXPERIMENT=boringcrypto go build -o app ./...\n",
+                encoding="utf-8",
+            )
+            env_bad = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_bad).run()
+            self.assertEqual(grc_common.validate_finding_envelope(env_bad), [])
+            cgo_fails = [f for f in env_bad["findings"] if f["rule_id"] == "fips-cfg:go-boringcrypto-cgo-disabled"]
+            self.assertEqual(len(cgo_fails), 1)
+            self.assertEqual(cgo_fails[0]["determination"], "FAIL")
+            self.assertEqual(cgo_fails[0]["severity"], "HIGH")
+
+            # Separate stages & CGO_ENABLED=1 override -> NO conflict
+            ws_ok = Path(tmp) / "ws_ok"
+            ws_ok.mkdir()
+            (ws_ok / "Dockerfile").write_text(
+                "FROM golang:1.24 AS helper\n"
+                "ENV CGO_ENABLED=0\n"
+                "RUN go build -o helper ./cmd/helper\n"
+                "FROM golang:1.24 AS fips_builder\n"
+                "ENV CGO_ENABLED=0\n"
+                "ENV CGO_ENABLED=1\n"
+                "RUN GOEXPERIMENT=boringcrypto go build -o app ./cmd/app\n",
+                encoding="utf-8",
+            )
+            env_ok = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_ok).run()
+            self.assertFalse(any(f["rule_id"] == "fips-cfg:go-boringcrypto-cgo-disabled" for f in env_ok["findings"]))
+
+            # YAML same doc vs separate docs
+            ws_yml = Path(tmp) / "ws_yml"
+            ws_yml.mkdir()
+            (ws_yml / "bad.yaml").write_text(
+                "CGO_ENABLED: 0\n"
+                "cmd: GOEXPERIMENT=boringcrypto go build\n",
+                encoding="utf-8",
+            )
+            (ws_yml / "ok.yaml").write_text(
+                "CGO_ENABLED: 0\n"
+                "---\n"
+                "cmd: GOEXPERIMENT=boringcrypto go build\n",
+                encoding="utf-8",
+            )
+            env_yml = fips_discovery.FIPSAssessmentEngine(workspace_root=ws_yml).run()
+            yml_fails = [f for f in env_yml["findings"] if f["rule_id"] == "fips-cfg:go-boringcrypto-cgo-disabled"]
+            self.assertEqual(len(yml_fails), 1)
+            self.assertEqual(yml_fails[0]["location"]["path"], "bad.yaml")
+
+
+# ==============================================================================
 # MAIN ENTRYPOINT
 # ==============================================================================
 

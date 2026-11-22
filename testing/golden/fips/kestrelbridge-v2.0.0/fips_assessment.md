@@ -18,6 +18,7 @@
 ### Run-Specific Limitations
 * Static source, manifest, and configuration inspection demonstrates configuration intent only; runtime verification on the deployed host/container is required to confirm FIPS provider self-tests and Operational Environment (OE) alignment.
 * Python files are analyzed via the Python 'ast' module; Go, Java/Kotlin, JS/TS, C/C++, Rust, and C# files are analyzed with comment-stripping lexical detectors that do not resolve cross-file constants or dynamic reflection.
+* Go native Cryptographic Module (fips140=only) maps to Active NIST FIPS 140-3 Certificate #5247 (v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on the deployed host.
 
 ---
 
@@ -36,7 +37,7 @@
 | Language | Files Inspected | Approved-Mode Evidence | CMVP Status Note | `FAIL` | `WARN` | `NEEDS_REVIEW` | `CANNOT_DETERMINE_STATICALLY` | `PASS` |
 | :--- | :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
 | `python` | `7` | `gateway/Dockerfile:system-openssl-linked`, `appliance/rootfs/etc/crypto-policies/config:FIPS`, `appliance/rootfs/etc/pki/tls/openssl.cnf:fips_activated`, `gateway/Dockerfile:FROM registry.access.redhat.com/ubi9/python-312` | cryptography 42.0.5 -> #4282 (FIPS 140-3 Active) | `0` | `0` | `0` | `0` | `11` |
-| `go` | `1` | `partner-client/cmd/kbclient/main.go:1` | Go stdlib FIPS mode indicator detected; verify compiled Go Cryptographic Module version and OE at runtime. | `0` | `0` | `0` | `0` | `5` |
+| `go` | `1` | `partner-client/cmd/kbclient/main.go:1` | Go Cryptographic Module v1.0.0 -> #5247 (FIPS 140-3 Active; verify compiled GOFIPS140 version & runtime OE). | `0` | `0` | `0` | `0` | `5` |
 | `java` | `1` | `signer/conf/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider`, `signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:13` | bc-fips 2.0.0 -> #4743 (FIPS 140-3 Active) | `0` | `0` | `0` | `0` | `6` |
 | `node` | `1` | `portal/Dockerfile:5`, `portal/server.js:5` | No manifest cryptographic module mapped (source/config inspection only). | `0` | `0` | `0` | `0` | `4` |
 
@@ -82,7 +83,7 @@
 | `fipsdisc-6d898597294bf080` | `fips-tls:tls1.2` | `gateway/kestrelbridge/transport.py:6` | `tls1.2` | Approved TLS protocol version configured: TLS1.2 |
 | `fipsdisc-5470474e31f59f1e` | `fips-tls:tls1.2` | `gateway/kestrelbridge/transport.py:7` | `tls1.2` | Approved TLS protocol version configured: TLS1.2 |
 | `fipsdisc-0522921e5e976de5` | `fips-cmvp:cryptography-pyca` | `gateway/requirements.txt` | `cryptography` | CMVP-validated module alignment & approved-mode intent: cryptography (42.0.5) |
-| `fipsdisc-817e983e3fe87047` | `fips-cfg:go-fips-enabled` | `partner-client/cmd/kbclient/main.go:1` | `go:fips140` | Go FIPS 140 cryptographic module mode indicator enabled |
+| `fipsdisc-817e983e3fe87047` | `fips-cfg:go-fips-enabled` | `partner-client/cmd/kbclient/main.go:1` | `go:fips140` | Go FIPS 140 cryptographic module strict mode enabled (fips140=only) |
 | `fipsdisc-e8b55478142ad9c0` | `fips-alg:sha512` | `partner-client/cmd/kbclient/main.go:20` | `sha512` | Approved hash function: SHA512 |
 | `fipsdisc-8930d01712ff3896` | `fips-alg:aes` | `partner-client/cmd/kbclient/main.go:29` | `aes` | Approved symmetric cipher: AES-GCM |
 | `fipsdisc-d8b6a17da48e2a22` | `fips-alg:ecdsa` | `partner-client/cmd/kbclient/main.go:37` | `ecdsa` | Approved elliptic curve / EdDSA parameter: p-384 |

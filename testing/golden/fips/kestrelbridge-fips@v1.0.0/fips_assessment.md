@@ -18,6 +18,7 @@
 ### Run-Specific Limitations
 * Static source, manifest, and configuration inspection demonstrates configuration intent only; runtime verification on the deployed host/container is required to confirm FIPS provider self-tests and Operational Environment (OE) alignment.
 * Python files are analyzed via the Python 'ast' module; Go, Java/Kotlin, JS/TS, C/C++, Rust, and C# files are analyzed with comment-stripping lexical detectors that do not resolve cross-file constants or dynamic reflection.
+* Go native Cryptographic Module (fips140=only) maps to Active NIST FIPS 140-3 Certificate #5247 (v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on the deployed host.
 
 ---
 
@@ -204,7 +205,7 @@
 * **Normative Citation**: NIST SP 800-53 Rev. 5 SC-13
 * **Detail**: Configuration in 'partner-client/cmd/kbclient/main.go' disables the Go FIPS 140 module.
 * **Evidence Snippet**: `//go:debug fips140=off`
-* **Remediation**: Set GODEBUG=fips140=only (or fips140=on) for Go >= 1.24.
+* **Remediation**: Set GODEBUG=fips140=only and GOFIPS140=v1.0.0 (or certified) for Go >= 1.24.
 
 ### 4.18 [FAIL · HIGH] Non-approved hash algorithm: MD5
 * **Finding ID**: `fipsdisc-10cc8c6752c098f4` | **Rule**: `fips-alg:md5` | **Confidence**: `HIGH` (`lexical`)

@@ -29,7 +29,7 @@ import subprocess
 import sys
 import uuid
 from pathlib import Path, PurePosixPath
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
+from typing import Any, Collection, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 try:
     from crypto_lib_scan import (
@@ -177,7 +177,11 @@ _ECOSYSTEM_TO_PROFILE: Dict[str, str] = {
 
 _LANGUAGE_POSITIVE_MODE_FLAGS: Dict[str, Tuple[str, ...]] = {
     "python": (SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,),
-    "go": (SignalKind.GO_FIPS_ENABLED, SignalKind.GO_BORINGCRYPTO_ENABLED),
+    "go": (
+        SignalKind.GO_FIPS_ENABLED,
+        SignalKind.GO_BORINGCRYPTO_ENABLED,
+        SignalKind.GO_FIPS140_BUILD_VALIDATED,
+    ),
     "java": (SignalKind.JAVA_FIPS_ENABLED,),
     "node": (SignalKind.NODE_FIPS_ENABLED,),
     "native": (),
@@ -776,6 +780,29 @@ class FIPSAssessmentEngine:
         scoped = self._scoped_signals_for_manifest(norm_path)
         return any(r["flag"] == flag for r in scoped)
 
+    def _has_any_signal(self, kinds: Collection[str], path: str = "") -> bool:
+        target_kinds = set(kinds)
+        if not target_kinds:
+            return False
+        if not path:
+            return any(s.get("kind") in target_kinds for s in self.ws_scanner.config_signals)
+        norm_path = path.replace("\\", "/").lstrip("./")
+        m_dir = PurePosixPath(norm_path).parent
+        for s in self.ws_scanner.config_signals:
+            if s.get("kind") not in target_kinds:
+                continue
+            s_raw = str(s.get("path") or "").replace("\\", "/").lstrip("./")
+            s_dir = PurePosixPath(s_raw).parent if s_raw else PurePosixPath(".")
+            if (
+                m_dir == PurePosixPath(".")
+                or s_dir == m_dir
+                or m_dir in s_dir.parents
+                or s_dir in m_dir.parents
+                or s_dir == PurePosixPath(".")
+            ):
+                return True
+        return False
+
     # ------------------------------------------------------------------
     # Phase 4 Approved-Mode Config Evaluation (AOC-12)
     # ------------------------------------------------------------------
@@ -788,6 +815,7 @@ class FIPSAssessmentEngine:
             record_mode_flag_fn=self._record_mode_flag,
             add_finding_fn=self._add_finding,
             has_mode_flag_fn=self._has_mode_flag,
+            has_any_signal_fn=self._has_any_signal,
         )
 
         for sig in self.ws_scanner.config_signals:
@@ -1816,6 +1844,27 @@ class FIPSAssessmentEngine:
             "Static source, manifest, and configuration inspection demonstrates configuration intent only; runtime verification on the deployed host/container is required to confirm FIPS provider self-tests and Operational Environment (OE) alignment.",
             "Python files are analyzed via the Python 'ast' module; Go, Java/Kotlin, JS/TS, C/C++, Rust, and C# files are analyzed with comment-stripping lexical detectors that do not resolve cross-file constants or dynamic reflection.",
         ]
+        go_signal_kinds = (
+            SignalKind.GO_FIPS_ENABLED,
+            SignalKind.GO_FIPS_PERMISSIVE_ON,
+            SignalKind.GO_FIPS_DISABLED,
+            SignalKind.GO_BORINGCRYPTO_ENABLED,
+            SignalKind.GO_MOD_VERSION_LEGACY,
+            SignalKind.GO_FIPS140_BUILD_VALIDATED,
+            SignalKind.GO_FIPS140_BUILD_UNVALIDATED,
+            SignalKind.GO_BORINGCRYPTO_CGO_DISABLED,
+        )
+        if (
+            self.ws_scanner.profile_file_counts.get("go", 0) > 0
+            or "go" in self.ws_scanner.ecosystems_seen
+            or any(s.get("kind") in go_signal_kinds for s in self.ws_scanner.config_signals)
+        ):
+            lims.append(
+                "Go native Cryptographic Module (fips140=only) maps to Active NIST FIPS 140-3 Certificate #5247 "
+                "(v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module "
+                "version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on "
+                "the deployed host."
+            )
         if self.staleness_warning:
             lims.append(self.staleness_warning)
         return lims
@@ -1910,7 +1959,14 @@ class FIPSAssessmentEngine:
                         note_parts.append(part)
                 cmvp_note = "; ".join(note_parts)
             elif lang == "go" and mode_evid:
-                cmvp_note = "Go stdlib FIPS mode indicator detected; verify compiled Go Cryptographic Module version and OE at runtime."
+                if (
+                    SignalKind.GO_BORINGCRYPTO_ENABLED in self.mode_flags
+                    and SignalKind.GO_FIPS_ENABLED not in self.mode_flags
+                    and SignalKind.GO_FIPS140_BUILD_VALIDATED not in self.mode_flags
+                ):
+                    cmvp_note = "BoringCrypto -> #4735 (FIPS 140-3 Active; verify cgo build & runtime OE)."
+                else:
+                    cmvp_note = "Go Cryptographic Module v1.0.0 -> #5247 (FIPS 140-3 Active; verify compiled GOFIPS140 version & runtime OE)."
             else:
                 cmvp_note = "No manifest cryptographic module mapped (source/config inspection only)."
 
