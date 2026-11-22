@@ -2520,14 +2520,18 @@ def main() -> None:
             print(f"[FATAL] Workspace path is not a directory: {ws}", file=sys.stderr)
         sys.exit(1)
 
-    engine = FIPSAssessmentEngine(
-        workspace_root=ws,
-        policy_path=Path(args.policy) if args.policy else None,
-        cmvp_path=Path(args.cmvp_catalog) if args.cmvp_catalog else None,
-        crypto_catalog_path=Path(args.crypto_catalog) if args.crypto_catalog else None,
-        staleness_days=args.staleness_days,
-    )
-    envelope = engine.run()
+    try:
+        engine = FIPSAssessmentEngine(
+            workspace_root=ws,
+            policy_path=Path(args.policy) if args.policy else None,
+            cmvp_path=Path(args.cmvp_catalog) if args.cmvp_catalog else None,
+            crypto_catalog_path=Path(args.crypto_catalog) if args.crypto_catalog else None,
+            staleness_days=args.staleness_days,
+        )
+        envelope = engine.run()
+    except ValueError as exc:
+        print(f"[FATAL] {exc}", file=sys.stderr)
+        sys.exit(1)
     fi_total = envelope["scope"]["files_inspected"]["total"]
     if fi_total == 0:
         print(

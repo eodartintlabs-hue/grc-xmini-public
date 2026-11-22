@@ -33,13 +33,14 @@ Validates:
 Zero External Dependencies: 100% Python 3.9+ Standard Library.
 """
 
+import json
 import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -48,21 +49,27 @@ for _p in (str(SCRIPTS_DIR), str(TESTING_DIR)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import crypto_lib_scan  # noqa: E402
 import fips_discovery  # noqa: E402
 import fips_profiles  # noqa: E402
+import grc_common  # noqa: E402
 from fips_profiles import (  # noqa: E402
     CONFLICTING_MODE_FLAGS,
     CORE_SIGNAL_KINDS,
+    DEFAULT_PROFILES_DIR,
     MAX_TEXT_READ_BYTES,
     PROFILES,
+    CompiledPatternRule,
     CryptoAssetRecord,
     DotNetProfile,
     EvaluationAPI,
     GoProfile,
     JavaProfile,
     LanguageProfile,
+    LoadedProfilePack,
     NativeProfile,
     NodeProfile,
+    ProfilePackError,
     PythonProfile,
     RustProfile,
     ScanContext,
@@ -73,7 +80,14 @@ from fips_profiles import (  # noqa: E402
     _SECURITY_VAR_RE,
     _redact_snippet,
     _strip_c_style_comments,
+    get_loaded_profile_packs,
+    get_profile_pack,
+    load_profile_pack,
+    load_profile_packs,
     profile_for_file,
+    reset_profile_packs_cache,
+    run_asset_patterns,
+    set_profile_packs,
 )
 
 
@@ -1330,6 +1344,494 @@ class TestDotNetProfile(BaseProfileTestCase):
         )
         assets_safe, _ = self.scan_content(self.profile, "SafeTls.cs", code_safe)
         self.assertEqual(len(assets_safe), 0)
+
+
+# ==============================================================================
+# 9. DECLARATIVE PROFILE RULE PACKS, VALIDATOR, RUNNER & ZERO-I/O TESTS (Phase B1b)
+# ==============================================================================
+
+class TestDeclarativeProfilePacks(BaseProfileTestCase):
+    """
+    Validates Phase B Step B1b declarative rule packs (`rules/profiles/{go,java,node}.json`),
+    `grc_common.validate_profile_pack`, `fips_profiles.base` loader/runner, fail-fast error
+    handling, and zero import-time disk I/O across core modules.
+    """
+
+    def tearDown(self) -> None:
+        reset_profile_packs_cache()
+
+    def test_pack_inventory_and_no_hollow_python_pack(self) -> None:
+        """Asserts only go.json, java.json, node.json exist (no hollow python.json) and manifests match PARSERS."""
+        self.assertTrue(DEFAULT_PROFILES_DIR.is_dir())
+        pack_files = sorted(p.name for p in DEFAULT_PROFILES_DIR.glob("*.json"))
+        self.assertEqual(pack_files, ["go.json", "java.json", "node.json"])
+        self.assertFalse((DEFAULT_PROFILES_DIR / "python.json").exists())
+
+        self.assertEqual(
+            grc_common.KNOWN_MANIFEST_NAMES,
+            frozenset(crypto_lib_scan.DependencyExtractor.PARSERS.keys()),
+        )
+
+        packs = load_profile_packs()
+        self.assertEqual(set(packs.keys()), {"go", "java", "node"})
+        expected_ecos = {"go": "go", "java": "maven", "node": "npm"}
+        for lang, pack in packs.items():
+            self.assertIsInstance(pack, LoadedProfilePack)
+            self.assertEqual(pack.language, lang)
+            self.assertEqual(pack.version, "1.0.0")
+            self.assertEqual(pack.last_updated, "2026-11-21")
+            self.assertEqual(pack.ecosystem, expected_ecos[lang])
+            self.assertIn(pack.ecosystem, grc_common.ECOSYSTEM_ALIASES)
+            self.assertTrue(len(pack.manifests) > 0)
+            for m in pack.manifests:
+                self.assertIn(m, crypto_lib_scan.DependencyExtractor.PARSERS)
+            self.assertTrue(len(pack.patterns) > 0)
+            for rule in pack.patterns:
+                self.assertIsInstance(rule, CompiledPatternRule)
+
+    def test_every_declarative_pattern_should_match_and_should_not_match(self) -> None:
+        """
+        Verifies every single pattern ID across rules/profiles/{go,java,node}.json
+        has explicit should-match and should-not-match coverage and emits exact expected fields.
+        """
+        packs = load_profile_packs()
+        rules_by_id: Dict[str, Tuple[str, CompiledPatternRule]] = {}
+        for lang, pack in packs.items():
+            for rule in pack.patterns:
+                self.assertNotIn(rule.id, rules_by_id, f"Duplicate pattern id across packs: {rule.id}")
+                rules_by_id[rule.id] = (lang, rule)
+
+        # (pattern_id, should_match_samples[(line, expected_name, expected_api, expected_mode, expected_bits, expected_curve)], should_not_match_lines)
+        cases: List[
+            Tuple[
+                str,
+                List[Tuple[str, str, str, Optional[str], Optional[int], Optional[str]]],
+                List[str],
+            ]
+        ] = [
+            # Go patterns (14)
+            (
+                "go-md5",
+                [
+                    ('h := md5.New()', "md5", "crypto/md5", None, None, None),
+                    ('sum := md5.Sum(data)', "md5", "crypto/md5", None, None, None),
+                    ('import "crypto/md5"', "md5", "crypto/md5", None, None, None),
+                ],
+                ['h := sha256.New()', 'md5_var := "checksum"'],
+            ),
+            (
+                "go-sha256",
+                [
+                    ('h := sha256.New()', "sha256", "crypto/sha256", None, None, None),
+                    ('s := sha256.Sum256(buf)', "sha256", "crypto/sha256", None, None, None),
+                    ('s2 := sha256.Sum224(buf)', "sha256", "crypto/sha256", None, None, None),
+                ],
+                ['h := sha512.New()', 'sha256_label := "digest"'],
+            ),
+            (
+                "go-sha512",
+                [
+                    ('h := sha512.New()', "sha512", "crypto/sha512", None, None, None),
+                    ('s := sha512.Sum512(buf)', "sha512", "crypto/sha512", None, None, None),
+                    ('s2 := sha512.Sum384(buf)', "sha512", "crypto/sha512", None, None, None),
+                ],
+                ['h := sha256.New()', 'sha512_label := "digest"'],
+            ),
+            (
+                "go-rc4",
+                [
+                    ('c, _ := rc4.NewCipher(key)', "rc4", "crypto/rc4", None, None, None),
+                    ('import "crypto/rc4"', "rc4", "crypto/rc4", None, None, None),
+                ],
+                ['c, _ := aes.NewCipher(key)', 'rc4_name := "legacy"'],
+            ),
+            (
+                "go-chacha20",
+                [
+                    ('import "golang.org/x/crypto/chacha20poly1305"', "chacha20", "golang.org/x/crypto/chacha20poly1305", None, None, None),
+                    ('import "golang.org/x/crypto/chacha20"', "chacha20", "golang.org/x/crypto/chacha20poly1305", None, None, None),
+                    ('aead, _ := chacha20poly1305.New(key)', "chacha20", "golang.org/x/crypto/chacha20poly1305", None, None, None),
+                ],
+                ['import "crypto/cipher"', 'chacha_custom := 1'],
+            ),
+            (
+                "go-blowfish",
+                [
+                    ('import "golang.org/x/crypto/blowfish"', "blowfish", "golang.org/x/crypto/blowfish", None, None, None),
+                    ('c, _ := blowfish.NewCipher(key)', "blowfish", "golang.org/x/crypto/blowfish", None, None, None),
+                ],
+                ['import "crypto/aes"', 'blowfish_count := 0'],
+            ),
+            (
+                "go-salsa20",
+                [
+                    ('import "golang.org/x/crypto/salsa20"', "salsa20", "golang.org/x/crypto/salsa20", None, None, None),
+                    ('salsa20.XORKeyStream(out, in, &nonce, &key)', "salsa20", "golang.org/x/crypto/salsa20", None, None, None),
+                ],
+                ['import "crypto/aes"', 'salsa20_stream := nil'],
+            ),
+            (
+                "go-ripemd160",
+                [
+                    ('import "golang.org/x/crypto/ripemd160"', "ripemd160", "golang.org/x/crypto/ripemd160", None, None, None),
+                ],
+                ['import "crypto/sha256"', 'ripemd160_str := "unused"'],
+            ),
+            (
+                "go-md4",
+                [
+                    ('import "golang.org/x/crypto/md4"', "md4", "golang.org/x/crypto/md4", None, None, None),
+                ],
+                ['import "crypto/sha256"', 'md4_str := "unused"'],
+            ),
+            (
+                "go-aes-gcm",
+                [
+                    ('gcm, err := cipher.NewGCM(block)', "aes", "cipher.NewGCM", "GCM", None, None),
+                ],
+                ['cbc := cipher.NewCBCEncrypter(block, iv)', 'gcm_tag := "ok"'],
+            ),
+            (
+                "go-rsa-keygen",
+                [
+                    ('priv, err := rsa.GenerateKey(rand.Reader, 1024)', "rsa", "rsa.GenerateKey", None, 1024, None),
+                    ('priv, err := rsa.GenerateKey(rand.Reader, 2048)', "rsa", "rsa.GenerateKey", None, 2048, None),
+                ],
+                ['rsa.VerifyPKCS1v15(pub, crypto.SHA256, hashed, sig)', 'keygen := 2048'],
+            ),
+            (
+                "go-ecdsa-curve",
+                [
+                    ('c := elliptic.P224()', "ecdsa", "elliptic.P224", None, None, "p-224"),
+                    ('c := elliptic.P256()', "ecdsa", "elliptic.P256", None, None, "p-256"),
+                    ('c := elliptic.P384()', "ecdsa", "elliptic.P384", None, None, "p-384"),
+                    ('c := elliptic.P521()', "ecdsa", "elliptic.P521", None, None, "p-521"),
+                ],
+                ['elliptic.GenerateKey(curve, rand.Reader)', 'curve := "P256"'],
+            ),
+            (
+                "go-tls-insecure-skip-verify",
+                [
+                    ('cfg := &tls.Config{InsecureSkipVerify: true}', "tls-cert-verification-disabled", "tls.Config.InsecureSkipVerify", None, None, None),
+                ],
+                ['cfg := &tls.Config{InsecureSkipVerify: false}', 'skipVerify := true'],
+            ),
+            (
+                "go-tls-version",
+                [
+                    ('v := tls.VersionSSL30', "sslv3", "tls.VersionSSL30", None, None, None),
+                    ('v := tls.VersionTLS10', "tls1.0", "tls.VersionTLS10", None, None, None),
+                    ('v := tls.VersionTLS11', "tls1.1", "tls.VersionTLS11", None, None, None),
+                    ('v := tls.VersionTLS12', "tls1.2", "tls.VersionTLS12", None, None, None),
+                    ('v := tls.VersionTLS13', "tls1.3", "tls.VersionTLS13", None, None, None),
+                ],
+                ['cfg := &tls.Config{}', 'version := "TLS12"'],
+            ),
+            # Java patterns (4)
+            (
+                "java-digestutils-md5",
+                [
+                    ('byte[] d = DigestUtils.md5(data);', "md5", "DigestUtils.md5", None, None, None),
+                    ('String h = DigestUtils.md5Hex(data);', "md5", "DigestUtils.md5", None, None, None),
+                ],
+                ['String h = DigestUtils.sha256Hex(data);', 'String md5Hex = "abc";'],
+            ),
+            (
+                "java-digestutils-sha1",
+                [
+                    ('byte[] d = DigestUtils.sha1(data);', "sha1", "DigestUtils.sha1", None, None, None),
+                    ('String h = DigestUtils.sha1Hex(data);', "sha1", "DigestUtils.sha1", None, None, None),
+                ],
+                ['String h = DigestUtils.sha256Hex(data);', 'String sha1Hex = "abc";'],
+            ),
+            (
+                "java-ecgenparameterspec",
+                [
+                    ('ECGenParameterSpec spec = new ECGenParameterSpec("secp256k1");', "ecdsa", "ECGenParameterSpec", None, None, "secp256k1"),
+                    ('ECGenParameterSpec spec = new ECGenParameterSpec("secp384r1");', "ecdsa", "ECGenParameterSpec", None, None, "secp384r1"),
+                ],
+                ['RSAKeyGenParameterSpec spec = new RSAKeyGenParameterSpec(2048, RSAKeyGenParameterSpec.F4);'],
+            ),
+            (
+                "java-sslcontext-protocol",
+                [
+                    ('SSLContext.getInstance("SSL")', "sslv3", 'SSLContext.getInstance("SSL")', None, None, None),
+                    ('SSLContext.getInstance("SSLv3")', "sslv3", 'SSLContext.getInstance("SSLv3")', None, None, None),
+                    ('SSLContext.getInstance("TLSv1")', "tls1.0", 'SSLContext.getInstance("TLSv1")', None, None, None),
+                    ('SSLContext.getInstance("TLSv1.0")', "tls1.0", 'SSLContext.getInstance("TLSv1.0")', None, None, None),
+                    ('SSLContext.getInstance("TLSv1.1")', "tls1.1", 'SSLContext.getInstance("TLSv1.1")', None, None, None),
+                    ('SSLContext.getInstance("TLSv1.2")', "tls1.2", 'SSLContext.getInstance("TLSv1.2")', None, None, None),
+                    ('SSLContext.getInstance("TLSv1.3")', "tls1.3", 'SSLContext.getInstance("TLSv1.3")', None, None, None),
+                ],
+                ['SSLContext.getInstance("Default")', 'SSLContext.getDefault()'],
+            ),
+            # Node patterns (3)
+            (
+                "node-crypto-createcipher",
+                [
+                    ("const c = crypto.createCipher('aes192', password);", "md5", "crypto.createCipher", None, None, None),
+                ],
+                ["const c = crypto.createCipheriv('aes-256-gcm', key, iv);"],
+            ),
+            (
+                "node-cryptojs-primitive",
+                [
+                    ("CryptoJS.MD5(msg)", "md5", "CryptoJS.MD5", None, None, None),
+                    ("CryptoJS.SHA1(msg)", "sha1", "CryptoJS.SHA1", None, None, None),
+                    ("CryptoJS.DES.encrypt(msg, key)", "des", "CryptoJS.DES", None, None, None),
+                    ("CryptoJS.TripleDES.encrypt(msg, key)", "3des", "CryptoJS.TripleDES", None, None, None),
+                    ("CryptoJS.RC4.encrypt(msg, key)", "rc4", "CryptoJS.RC4", None, None, None),
+                    ("CryptoJS.SHA256(msg)", "sha256", "CryptoJS.SHA256", None, None, None),
+                    ("CryptoJS.AES.encrypt(msg, key)", "aes", "CryptoJS.AES", None, None, None),
+                ],
+                ["CryptoJS.enc.Utf8.parse(msg)", "const CryptoJS_MD5 = 1;"],
+            ),
+            (
+                "node-tls-reject-unauthorized-disabled",
+                [
+                    ("const a = new https.Agent({ rejectUnauthorized: false });", "tls-cert-verification-disabled", "rejectUnauthorized: false", None, None, None),
+                    ("process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';", "tls-cert-verification-disabled", "rejectUnauthorized: false", None, None, None),
+                    ('process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";', "tls-cert-verification-disabled", "rejectUnauthorized: false", None, None, None),
+                ],
+                [
+                    "const a = new https.Agent({ rejectUnauthorized: true });",
+                    "process.env.NODE_TLS_REJECT_UNAUTHORIZED = '1';",
+                ],
+            ),
+        ]
+
+        tested_ids: Set[str] = set()
+        for pat_id, match_samples, non_match_lines in cases:
+            self.assertIn(pat_id, rules_by_id, f"Test case references unknown pattern id: {pat_id}")
+            tested_ids.add(pat_id)
+            lang, rule = rules_by_id[pat_id]
+            asset_lang = "javascript" if lang == "node" else lang
+
+            for sample_line, exp_name, exp_api, exp_mode, exp_bits, exp_curve in match_samples:
+                rec = rule.match_line(
+                    language=asset_lang,
+                    file_path=f"sample.{lang}",
+                    line_no=1,
+                    clean_line=sample_line,
+                    raw_line=sample_line,
+                )
+                self.assertIsNotNone(rec, f"Pattern '{pat_id}' failed to match: {sample_line!r}")
+                assert rec is not None
+                self.assertEqual(rec.name, exp_name, f"Pattern '{pat_id}' name mismatch on {sample_line!r}")
+                self.assertEqual(rec.api, exp_api, f"Pattern '{pat_id}' api mismatch on {sample_line!r}")
+                self.assertEqual(rec.mode, exp_mode, f"Pattern '{pat_id}' mode mismatch on {sample_line!r}")
+                self.assertEqual(rec.key_bits, exp_bits, f"Pattern '{pat_id}' key_bits mismatch on {sample_line!r}")
+                self.assertEqual(rec.curve, exp_curve, f"Pattern '{pat_id}' curve mismatch on {sample_line!r}")
+                self.assertEqual(rec.language, asset_lang)
+                self.assertEqual(rec.detection_method, "lexical")
+
+            for non_match_line in non_match_lines:
+                rec_none = rule.match_line(
+                    language=asset_lang,
+                    file_path=f"sample.{lang}",
+                    line_no=1,
+                    clean_line=non_match_line,
+                    raw_line=non_match_line,
+                )
+                self.assertIsNone(
+                    rec_none,
+                    f"Pattern '{pat_id}' unexpectedly matched: {non_match_line!r}",
+                )
+
+        # Every single pattern in every loaded pack MUST be covered above
+        self.assertEqual(tested_ids, set(rules_by_id.keys()))
+
+    def test_same_line_and_interleaved_detector_ordering(self) -> None:
+        """Asserts pack and Python conditional detectors preserve exact order even on the same line."""
+        go_prof = GoProfile()
+        go_code = (
+            'package main\n'
+            'func f() {\n'
+            '\t_ = md5.New(); _ = sha1.New(); _ = sha256.New(); _ = des.NewCipher(k); _ = rc4.NewCipher(k)\n'
+            '}\n'
+        )
+        go_assets, _ = self.scan_content(go_prof, "order.go", go_code)
+        self.assertEqual([a.name for a in go_assets], ["md5", "sha1", "sha256", "des", "rc4"])
+
+        java_prof = JavaProfile()
+        java_code = (
+            'class Order {\n'
+            '  void f() throws Exception {\n'
+            '    MessageDigest.getInstance("MD5"); DigestUtils.md5Hex("a"); Cipher.getInstance("AES/ECB/PKCS5Padding"); SSLContext.getInstance("TLSv1");\n'
+            '  }\n'
+            '}\n'
+        )
+        java_assets, _ = self.scan_content(java_prof, "Order.java", java_code)
+        self.assertEqual([a.api for a in java_assets], [
+            "MessageDigest.getInstance",
+            "DigestUtils.md5",
+            'Cipher.getInstance("AES/ECB/PKCS5Padding")',
+            'SSLContext.getInstance("TLSv1")',
+        ])
+
+        node_prof = NodeProfile()
+        node_code = (
+            "crypto.createHash('md5'); crypto.createCipher('aes192', pw); crypto.createCipheriv('rc4', k, ''); CryptoJS.SHA1(m);\n"
+        )
+        node_assets, _ = self.scan_content(node_prof, "order.js", node_code)
+        self.assertEqual([a.api for a in node_assets], [
+            "crypto.createHash",
+            "crypto.createCipher",
+            "crypto.createCipheriv",
+            "CryptoJS.SHA1",
+        ])
+
+    def test_validator_and_loader_fail_fast_errors(self) -> None:
+        """
+        Tests fail-fast validation and loader errors:
+          - malformed JSON
+          - invalid regex
+          - unknown top-level / metadata / pattern key
+          - missing metadata
+          - unknown ecosystem name
+          - unknown manifest name
+          - out-of-range capture group & duplicate pattern ID
+        """
+        valid_base: Dict[str, Any] = {
+            "catalog_metadata": {
+                "title": "Test Go Pack",
+                "version": "1.0.0",
+                "last_updated": "2026-11-21",
+                "language": "go",
+                "ecosystem": "go",
+                "manifests": ["go.mod"],
+            },
+            "asset_patterns": [
+                {
+                    "id": "test-md5",
+                    "regex": "\\bmd5\\.New\\b",
+                    "asset_kind": "algorithm",
+                    "name": "md5",
+                    "api": "crypto/md5",
+                    "detection_method": "lexical",
+                    "confidence": "HIGH",
+                    "purpose": "hashing",
+                }
+            ],
+        }
+        self.assertEqual(grc_common.validate_profile_pack(valid_base), [])
+
+        # 1. Malformed JSON on disk
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            bad_json = Path(tmp_dir) / "bad.json"
+            bad_json.write_text("{not valid json", encoding="utf-8")
+            with self.assertRaises(ProfilePackError) as ctx_err:
+                load_profile_pack(bad_json)
+            self.assertIsInstance(ctx_err.exception, ValueError)
+            self.assertIn("Malformed JSON", str(ctx_err.exception))
+
+        # 2. Invalid regex
+        bad_regex_pack = json.loads(json.dumps(valid_base))
+        bad_regex_pack["asset_patterns"][0]["regex"] = "[unclosed_group"
+        errs = grc_common.validate_profile_pack(bad_regex_pack)
+        self.assertTrue(any("invalid regular expression" in e for e in errs), f"Got: {errs}")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            p = Path(tmp_dir) / "go.json"
+            p.write_text(json.dumps(bad_regex_pack), encoding="utf-8")
+            with self.assertRaises(ProfilePackError):
+                load_profile_pack(p)
+
+        # 3. Unknown top-level key
+        unknown_top = json.loads(json.dumps(valid_base))
+        unknown_top["unexpected_root_key"] = True
+        errs = grc_common.validate_profile_pack(unknown_top)
+        self.assertTrue(any("Unexpected root field: 'unexpected_root_key'" in e for e in errs), f"Got: {errs}")
+
+        # 4. Unknown metadata key
+        unknown_meta = json.loads(json.dumps(valid_base))
+        unknown_meta["catalog_metadata"]["unknown_meta_key"] = "val"
+        errs = grc_common.validate_profile_pack(unknown_meta)
+        self.assertTrue(any("Unexpected catalog_metadata field: 'unknown_meta_key'" in e for e in errs), f"Got: {errs}")
+
+        # 5. Unknown pattern key
+        unknown_pat = json.loads(json.dumps(valid_base))
+        unknown_pat["asset_patterns"][0]["mini_dsl_when"] = "line.contains('x')"
+        errs = grc_common.validate_profile_pack(unknown_pat)
+        self.assertTrue(any("unexpected field 'mini_dsl_when'" in e for e in errs), f"Got: {errs}")
+
+        # 6. Missing metadata (root and sub-field)
+        missing_meta_root = {"asset_patterns": []}
+        errs = grc_common.validate_profile_pack(missing_meta_root)
+        self.assertTrue(any("Missing required root field: 'catalog_metadata'" in e for e in errs), f"Got: {errs}")
+
+        missing_meta_field = json.loads(json.dumps(valid_base))
+        del missing_meta_field["catalog_metadata"]["title"]
+        errs = grc_common.validate_profile_pack(missing_meta_field)
+        self.assertTrue(any("catalog_metadata missing required field: 'title'" in e for e in errs), f"Got: {errs}")
+
+        # 7. Unknown ecosystem name
+        bad_eco = json.loads(json.dumps(valid_base))
+        bad_eco["catalog_metadata"]["ecosystem"] = "fortran_cpan"
+        errs = grc_common.validate_profile_pack(bad_eco)
+        self.assertTrue(any("Unknown catalog_metadata.ecosystem" in e for e in errs), f"Got: {errs}")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            p = Path(tmp_dir) / "go.json"
+            p.write_text(json.dumps(bad_eco), encoding="utf-8")
+            with self.assertRaises(ProfilePackError):
+                load_profile_pack(p)
+
+        # 8. Unknown manifest name (in catalog_metadata and root)
+        bad_manifest = json.loads(json.dumps(valid_base))
+        bad_manifest["catalog_metadata"]["manifests"] = ["go.mod", "BogusManifest.lock"]
+        errs = grc_common.validate_profile_pack(bad_manifest)
+        self.assertTrue(any("Unknown manifest name" in e for e in errs), f"Got: {errs}")
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            p = Path(tmp_dir) / "go.json"
+            p.write_text(json.dumps(bad_manifest), encoding="utf-8")
+            with self.assertRaises(ProfilePackError):
+                load_profile_pack(p)
+
+        # 9. Out-of-range group placeholder & duplicate pattern ID
+        bad_group = json.loads(json.dumps(valid_base))
+        bad_group["asset_patterns"][0]["api"] = "crypto/{group2}"
+        errs = grc_common.validate_profile_pack(bad_group)
+        self.assertTrue(any("exceeds regex group count" in e for e in errs), f"Got: {errs}")
+
+        dup_id = json.loads(json.dumps(valid_base))
+        dup_id["asset_patterns"].append(dict(dup_id["asset_patterns"][0]))
+        errs = grc_common.validate_profile_pack(dup_id)
+        self.assertTrue(any("duplicate pattern id" in e for e in errs), f"Got: {errs}")
+
+    def test_zero_import_time_disk_io(self) -> None:
+        """
+        Asserts importing grc_common, crypto_lib_scan, fips_profiles, and fips_discovery
+        in a clean Python interpreter opens 0 files on disk.
+        """
+        script = (
+            "import sys, builtins, io\n"
+            f"sys.path.insert(0, {str(SCRIPTS_DIR)!r})\n"
+            "opened = []\n"
+            "orig_open = builtins.open\n"
+            "def tracking_open(file, *args, **kwargs):\n"
+            "    s = str(file)\n"
+            "    if not s.endswith('.pyc') and '__pycache__' not in s:\n"
+            "        opened.append(s)\n"
+            "    return orig_open(file, *args, **kwargs)\n"
+            "builtins.open = tracking_open\n"
+            "io.open = tracking_open\n"
+            "import grc_common, crypto_lib_scan, fips_profiles, fips_discovery\n"
+            "import fips_profiles.base as fb\n"
+            "assert fb._LOADED_PROFILE_PACKS is None, 'Packs should not load at import time'\n"
+            "assert len(opened) == 0, f'Unexpected import-time disk I/O: {opened}'\n"
+            "print('ZERO_IMPORT_IO_OK')\n"
+        )
+        res = subprocess.run(
+            [sys.executable, "-c", script],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"Zero import-time disk I/O check failed:\nStderr: {res.stderr}\nStdout: {res.stdout}",
+        )
+        self.assertIn("ZERO_IMPORT_IO_OK", res.stdout)
 
 
 # ==============================================================================

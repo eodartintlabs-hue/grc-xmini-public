@@ -27,7 +27,7 @@ import re
 import shutil
 import stat
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import Any, Collection, Dict, FrozenSet, List, Optional, Sequence, Set, Tuple, Union
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 REPO_ROOT = SCRIPT_DIR.parent
@@ -746,5 +746,259 @@ def validate_finding_envelope(payload: Any) -> List[str]:
                             errors.append(f"{pfx}.extensions.fips.cert_standard invalid")
                         if "cert_status" in fips_ext and fips_ext["cert_status"] not in VALID_CERT_STATUSES:
                             errors.append(f"{pfx}.extensions.fips.cert_status invalid")
+
+    return errors
+
+
+# ==============================================================================
+# DECLARATIVE LANGUAGE PROFILE RULE PACK VALIDATOR (Phase B Step B1)
+# ==============================================================================
+
+_PACK_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
+_PACK_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_GROUP_PLACEHOLDER_RE = re.compile(r"\{group(\d+)\}")
+
+VALID_PROFILE_LANGUAGES: FrozenSet[str] = frozenset({
+    "python",
+    "go",
+    "java",
+    "node",
+    "native",
+    "rust",
+    "dotnet",
+})
+VALID_PACK_ASSET_KINDS: FrozenSet[str] = frozenset({"algorithm", "protocol"})
+VALID_PACK_CONFIDENCES: FrozenSet[str] = frozenset({"HIGH", "MEDIUM"})
+KNOWN_MANIFEST_NAMES: FrozenSet[str] = frozenset({
+    "requirements.txt",
+    "pyproject.toml",
+    "poetry.lock",
+    "package.json",
+    "package-lock.json",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "go.mod",
+    "go.sum",
+    "Cargo.toml",
+    "Cargo.lock",
+    "packages.lock.json",
+})
+
+
+def validate_profile_pack(
+    payload: Any,
+    *,
+    valid_ecosystems: Optional[Collection[str]] = None,
+    valid_manifests: Optional[Collection[str]] = None,
+) -> List[str]:
+    """
+    Validates a declarative language profile rule pack (`rules/profiles/*.json`)
+    using 100% Python 3.9+ stdlib. Returns a list of validation error messages
+    (empty if valid).
+    """
+    errors: List[str] = []
+    if not isinstance(payload, dict):
+        return ["Root profile pack payload must be a JSON object."]
+
+    allowed_ecosystems: Set[str] = (
+        {str(e) for e in valid_ecosystems}
+        if valid_ecosystems is not None
+        else set(ECOSYSTEM_ALIASES.keys())
+    )
+    allowed_manifests: Set[str] = (
+        {str(m) for m in valid_manifests}
+        if valid_manifests is not None
+        else set(KNOWN_MANIFEST_NAMES)
+    )
+
+    req_top = {"catalog_metadata", "asset_patterns"}
+    allowed_top = {"$schema", "catalog_metadata", "manifests", "asset_patterns"}
+    for rk in sorted(req_top - set(payload.keys())):
+        errors.append(f"Missing required root field: '{rk}'")
+    for uk in sorted(set(payload.keys()) - allowed_top):
+        errors.append(f"Unexpected root field: '{uk}'")
+
+    def _validate_manifests_list(raw_manifests: Any, field_label: str) -> None:
+        if not isinstance(raw_manifests, list):
+            errors.append(f"{field_label} must be an array")
+            return
+        for m_idx, m_name in enumerate(raw_manifests):
+            if not isinstance(m_name, str) or not m_name.strip():
+                errors.append(f"{field_label}[{m_idx}] must be a non-empty string")
+            elif m_name not in allowed_manifests:
+                errors.append(f"Unknown manifest name in {field_label}[{m_idx}]: {m_name!r}")
+
+    if "manifests" in payload:
+        _validate_manifests_list(payload["manifests"], "manifests")
+
+    meta = payload.get("catalog_metadata")
+    if not isinstance(meta, dict):
+        if "catalog_metadata" in payload:
+            errors.append("catalog_metadata must be an object")
+    else:
+        req_meta = {"title", "version", "last_updated", "language", "ecosystem"}
+        allowed_meta = req_meta | {"manifests", "description"}
+        for rk in sorted(req_meta - set(meta.keys())):
+            errors.append(f"catalog_metadata missing required field: '{rk}'")
+        for uk in sorted(set(meta.keys()) - allowed_meta):
+            errors.append(f"Unexpected catalog_metadata field: '{uk}'")
+
+        for str_key in ("title", "version", "last_updated", "language", "ecosystem"):
+            if str_key in meta and (not isinstance(meta[str_key], str) or not meta[str_key].strip()):
+                errors.append(f"catalog_metadata.{str_key} must be a non-empty string")
+
+        ver = meta.get("version")
+        if isinstance(ver, str) and ver.strip() and not _PACK_VERSION_RE.match(ver):
+            errors.append(f"Invalid catalog_metadata.version: {ver!r}")
+
+        last_upd = meta.get("last_updated")
+        if isinstance(last_upd, str) and last_upd.strip() and not _PACK_DATE_RE.match(last_upd):
+            errors.append(f"Invalid catalog_metadata.last_updated: {last_upd!r}")
+
+        lang = meta.get("language")
+        if isinstance(lang, str) and lang.strip() and lang not in VALID_PROFILE_LANGUAGES:
+            errors.append(f"Invalid catalog_metadata.language: {lang!r}")
+
+        eco = meta.get("ecosystem")
+        if isinstance(eco, str) and eco.strip() and eco not in allowed_ecosystems:
+            errors.append(f"Unknown catalog_metadata.ecosystem: {eco!r}")
+
+        if "manifests" in meta:
+            _validate_manifests_list(meta["manifests"], "catalog_metadata.manifests")
+
+    patterns = payload.get("asset_patterns")
+    if not isinstance(patterns, list):
+        if "asset_patterns" in payload:
+            errors.append("asset_patterns must be an array")
+        return errors
+
+    req_pattern = {"id", "regex", "asset_kind", "api", "detection_method", "confidence"}
+    allowed_pattern = req_pattern | {
+        "name",
+        "name_map",
+        "name_group",
+        "name_prefix",
+        "mode",
+        "purpose",
+        "key_bits_group",
+        "curve_group",
+        "curve_prefix",
+        "extra",
+        "exclude_if_matched",
+        "group",
+    }
+    seen_ids: Set[str] = set()
+
+    for idx, entry in enumerate(patterns):
+        pfx = f"asset_patterns[{idx}]"
+        if not isinstance(entry, dict):
+            errors.append(f"{pfx} must be an object")
+            continue
+
+        for rk in sorted(req_pattern - set(entry.keys())):
+            errors.append(f"{pfx}: missing required field '{rk}'")
+        for uk in sorted(set(entry.keys()) - allowed_pattern):
+            errors.append(f"{pfx}: unexpected field '{uk}'")
+
+        pat_id = entry.get("id")
+        if "id" in entry:
+            if not isinstance(pat_id, str) or not pat_id.strip():
+                errors.append(f"{pfx}.id must be a non-empty string")
+            elif pat_id in seen_ids:
+                errors.append(f"{pfx}.id duplicate pattern id: {pat_id!r}")
+            else:
+                seen_ids.add(pat_id)
+
+        compiled_re: Optional[re.Pattern[str]] = None
+        raw_re = entry.get("regex")
+        if "regex" in entry:
+            if not isinstance(raw_re, str) or not raw_re:
+                errors.append(f"{pfx}.regex must be a non-empty string")
+            else:
+                try:
+                    compiled_re = re.compile(raw_re)
+                except re.error as exc:
+                    errors.append(f"{pfx}.regex invalid regular expression: {exc}")
+
+        akind = entry.get("asset_kind")
+        if "asset_kind" in entry and akind not in VALID_PACK_ASSET_KINDS:
+            errors.append(f"{pfx}.asset_kind invalid: {akind!r}")
+
+        has_name = "name" in entry
+        has_name_map = "name_map" in entry
+        has_name_prefix = "name_prefix" in entry
+        if not (has_name or has_name_map or has_name_prefix):
+            errors.append(f"{pfx}: must define 'name', 'name_map', or 'name_prefix'")
+        if has_name and (not isinstance(entry.get("name"), str) or not entry["name"].strip()):
+            errors.append(f"{pfx}.name must be a non-empty string")
+        if has_name_map:
+            nm = entry.get("name_map")
+            if not isinstance(nm, dict) or not nm:
+                errors.append(f"{pfx}.name_map must be a non-empty object")
+            else:
+                for mk, mv in nm.items():
+                    if not isinstance(mk, str) or not mk or not isinstance(mv, str) or not mv.strip():
+                        errors.append(f"{pfx}.name_map keys and values must be non-empty strings")
+                        break
+        if has_name_prefix and not isinstance(entry.get("name_prefix"), str):
+            errors.append(f"{pfx}.name_prefix must be a string")
+
+        api_val = entry.get("api")
+        if "api" in entry:
+            if not isinstance(api_val, str) or not api_val.strip():
+                errors.append(f"{pfx}.api must be a non-empty string")
+            elif compiled_re is not None:
+                for gm in _GROUP_PLACEHOLDER_RE.finditer(api_val):
+                    g_idx = int(gm.group(1))
+                    if g_idx < 1 or g_idx > compiled_re.groups:
+                        errors.append(
+                            f"{pfx}.api placeholder '{{group{g_idx}}}' exceeds regex group count ({compiled_re.groups})"
+                        )
+
+        d_method = entry.get("detection_method")
+        if "detection_method" in entry and d_method != "lexical":
+            errors.append(f"{pfx}.detection_method must be 'lexical', got {d_method!r}")
+
+        conf = entry.get("confidence")
+        if "confidence" in entry and conf not in VALID_PACK_CONFIDENCES:
+            errors.append(f"{pfx}.confidence invalid: {conf!r}")
+
+        if "mode" in entry and (not isinstance(entry.get("mode"), str) or not entry["mode"].strip()):
+            errors.append(f"{pfx}.mode must be a non-empty string")
+
+        if "purpose" in entry and entry.get("purpose") not in VALID_PURPOSES:
+            errors.append(f"{pfx}.purpose invalid: {entry.get('purpose')!r}")
+
+        for g_field in ("name_group", "key_bits_group", "curve_group"):
+            if g_field in entry:
+                g_val = entry.get(g_field)
+                if isinstance(g_val, bool) or not isinstance(g_val, int) or g_val < 1:
+                    errors.append(f"{pfx}.{g_field} must be an integer >= 1")
+                elif compiled_re is not None and g_val > compiled_re.groups:
+                    errors.append(
+                        f"{pfx}.{g_field} ({g_val}) exceeds regex group count ({compiled_re.groups})"
+                    )
+
+        if "curve_prefix" in entry and not isinstance(entry.get("curve_prefix"), str):
+            errors.append(f"{pfx}.curve_prefix must be a string")
+
+        if "extra" in entry:
+            ext_val = entry.get("extra")
+            if not isinstance(ext_val, dict) or not all(isinstance(k, str) for k in ext_val.keys()):
+                errors.append(f"{pfx}.extra must be a JSON object")
+
+        if "exclude_if_matched" in entry:
+            ex_re = entry.get("exclude_if_matched")
+            if not isinstance(ex_re, str) or not ex_re:
+                errors.append(f"{pfx}.exclude_if_matched must be a non-empty string")
+            else:
+                try:
+                    re.compile(ex_re)
+                except re.error as exc:
+                    errors.append(f"{pfx}.exclude_if_matched invalid regular expression: {exc}")
+
+        if "group" in entry and (not isinstance(entry.get("group"), str) or not entry["group"].strip()):
+            errors.append(f"{pfx}.group must be a non-empty string")
 
     return errors

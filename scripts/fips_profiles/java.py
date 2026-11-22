@@ -23,7 +23,31 @@ from .base import (
     ScanContext,
     SignalKind,
     _strip_c_style_comments,
+    get_profile_pack,
+    run_asset_patterns,
 )
+
+
+def _java_detector_rank(api: str) -> int:
+    if api == "MessageDigest.getInstance":
+        return 1
+    if api == "DigestUtils.md5":
+        return 2
+    if api == "DigestUtils.sha1":
+        return 3
+    if api.startswith("Cipher.getInstance"):
+        return 4
+    if api == "Mac.getInstance":
+        return 5
+    if api == "KeyPairGenerator.initialize":
+        return 6
+    if api == "ECGenParameterSpec":
+        return 7
+    if api.startswith("SSLContext.getInstance"):
+        return 8
+    if api == "java.util.Random":
+        return 9
+    return 10
 
 
 class JavaProfile(LanguageProfile):
@@ -40,6 +64,11 @@ class JavaProfile(LanguageProfile):
             return
         raw_lines = text.splitlines()
         clean_lines = _strip_c_style_comments(text)
+        start_idx = len(ctx.assets)
+        pack = get_profile_pack("java")
+        run_asset_patterns(pack, "java", rel, raw_lines, clean_lines, ctx)
+
+        has_rsa_or_kpg = "RSA" in text or "KeyPairGenerator" in text
         for idx, line in enumerate(clean_lines, start=1):
             raw = raw_lines[idx - 1]
             # MessageDigest.getInstance("...")
@@ -48,10 +77,6 @@ class JavaProfile(LanguageProfile):
                 alg = m_md.group(1).lower().replace("-", "")
                 alg = {"sha3256": "sha3-256", "sha3384": "sha3-384", "sha3512": "sha3-512"}.get(alg, alg)
                 ctx.assets.append(CryptoAssetRecord("algorithm", alg, "java", rel, idx, "MessageDigest.getInstance", "lexical", "HIGH", purpose="hashing", snippet=raw))
-            if re.search(r'DigestUtils\.(md5|md5Hex)\b', line):
-                ctx.assets.append(CryptoAssetRecord("algorithm", "md5", "java", rel, idx, "DigestUtils.md5", "lexical", "HIGH", purpose="hashing", snippet=raw))
-            if re.search(r'DigestUtils\.(sha1|sha1Hex)\b', line):
-                ctx.assets.append(CryptoAssetRecord("algorithm", "sha1", "java", rel, idx, "DigestUtils.sha1", "lexical", "HIGH", purpose="hashing", snippet=raw))
 
             # Cipher.getInstance("...")
             m_cip = re.search(r'Cipher\.getInstance\s*\(\s*"([^"]+)"', line)
@@ -74,21 +99,8 @@ class JavaProfile(LanguageProfile):
 
             # KeyPairGenerator + .initialize(bits)
             m_kpg = re.search(r'\.initialize\s*\(\s*(\d{3,4})\b', line)
-            if m_kpg and ("RSA" in text or "KeyPairGenerator" in text):
+            if m_kpg and has_rsa_or_kpg:
                 ctx.assets.append(CryptoAssetRecord("algorithm", "rsa", "java", rel, idx, "KeyPairGenerator.initialize", "lexical", "MEDIUM", key_bits=int(m_kpg.group(1)), purpose="signature", snippet=raw))
-
-            # ECGenParameterSpec
-            m_ec = re.search(r'ECGenParameterSpec\s*\(\s*"([^"]+)"', line)
-            if m_ec:
-                ctx.assets.append(CryptoAssetRecord("algorithm", "ecdsa", "java", rel, idx, "ECGenParameterSpec", "lexical", "HIGH", curve=m_ec.group(1).lower(), purpose="signature", snippet=raw))
-
-            # SSLContext.getInstance
-            m_ssl = re.search(r'SSLContext\.getInstance\s*\(\s*"([^"]+)"', line)
-            if m_ssl:
-                p_raw = m_ssl.group(1).lower()
-                pmap = {"ssl": "sslv3", "sslv3": "sslv3", "tlsv1": "tls1.0", "tlsv1.0": "tls1.0", "tlsv1.1": "tls1.1", "tlsv1.2": "tls1.2", "tlsv1.3": "tls1.3"}
-                if p_raw in pmap:
-                    ctx.assets.append(CryptoAssetRecord("protocol", pmap[p_raw], "java", rel, idx, f'SSLContext.getInstance("{m_ssl.group(1)}")', "lexical", "HIGH", snippet=raw))
 
             if re.search(r'\bnew\s+Random\s*\(', line) and _SECURITY_VAR_RE.search(line):
                 ctx.assets.append(CryptoAssetRecord("algorithm", "unapproved-prng", "java", rel, idx, "java.util.Random", "lexical", "MEDIUM", purpose="rng", snippet=raw))
@@ -100,3 +112,9 @@ class JavaProfile(LanguageProfile):
                     "line": idx,
                     "snippet": raw.strip(),
                 })
+
+        if len(ctx.assets) > start_idx + 1:
+            ctx.assets[start_idx:] = sorted(
+                ctx.assets[start_idx:],
+                key=lambda a: (a.line_start or 0, _java_detector_rank(a.api)),
+            )

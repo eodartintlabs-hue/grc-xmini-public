@@ -23,7 +23,27 @@ from .base import (
     ScanContext,
     SignalKind,
     _strip_c_style_comments,
+    get_profile_pack,
+    run_asset_patterns,
 )
+
+
+def _node_detector_rank(api: str) -> int:
+    if api == "crypto.createHash":
+        return 1
+    if api == "crypto.createHmac":
+        return 2
+    if api == "crypto.createCipher":
+        return 3
+    if api == "crypto.createCipheriv":
+        return 4
+    if api.startswith("CryptoJS."):
+        return 5
+    if api == "rejectUnauthorized: false":
+        return 6
+    if api == "Math.random":
+        return 7
+    return 10
 
 
 class NodeProfile(LanguageProfile):
@@ -40,6 +60,10 @@ class NodeProfile(LanguageProfile):
             return
         raw_lines = text.splitlines()
         clean_lines = _strip_c_style_comments(text)
+        start_idx = len(ctx.assets)
+        pack = get_profile_pack("node")
+        run_asset_patterns(pack, "javascript", rel, raw_lines, clean_lines, ctx)
+
         for idx, line in enumerate(clean_lines, start=1):
             raw = raw_lines[idx - 1]
             m_hash = re.search(r"""createHash\s*\(\s*['"]([^'"]+)['"]""", line)
@@ -52,9 +76,6 @@ class NodeProfile(LanguageProfile):
             if m_hmac:
                 h_alg = m_hmac.group(1).lower().replace("-", "")
                 ctx.assets.append(CryptoAssetRecord("algorithm", f"hmac-{h_alg}", "javascript", rel, idx, "crypto.createHmac", "lexical", "HIGH", purpose="hmac", snippet=raw))
-
-            if re.search(r"""\bcreateCipher\s*\(""", line):
-                ctx.assets.append(CryptoAssetRecord("algorithm", "md5", "javascript", rel, idx, "crypto.createCipher", "lexical", "HIGH", purpose="encryption", snippet=raw))
 
             m_civ = re.search(r"""createCipheriv\s*\(\s*['"]([^'"]+)['"]""", line)
             if m_civ:
@@ -74,14 +95,6 @@ class NodeProfile(LanguageProfile):
                 elif spec.startswith("aes") and "gcm" in spec:
                     ctx.assets.append(CryptoAssetRecord("algorithm", "aes", "javascript", rel, idx, "crypto.createCipheriv", "lexical", "HIGH", mode="GCM", purpose="encryption", snippet=raw))
 
-            m_cjs = re.search(r'\bCryptoJS\.(MD5|SHA1|DES|TripleDES|RC4|SHA256|AES)\b', line)
-            if m_cjs:
-                cmap = {"MD5": "md5", "SHA1": "sha1", "DES": "des", "TripleDES": "3des", "RC4": "rc4", "SHA256": "sha256", "AES": "aes"}
-                ctx.assets.append(CryptoAssetRecord("algorithm", cmap[m_cjs.group(1)], "javascript", rel, idx, f"CryptoJS.{m_cjs.group(1)}", "lexical", "HIGH", snippet=raw))
-
-            if re.search(r'rejectUnauthorized\s*:\s*false\b', line) or re.search(r"""NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['"]0['"]""", line):
-                ctx.assets.append(CryptoAssetRecord("protocol", "tls-cert-verification-disabled", "javascript", rel, idx, "rejectUnauthorized: false", "lexical", "HIGH", snippet=raw, extra={"tls_check": "cert_verification_disabled"}))
-
             m_set_fips = re.search(r'\bcrypto\.setFips\s*\(\s*(true|false|1|0)\s*\)', line)
             if m_set_fips:
                 enabled = m_set_fips.group(1) in ("true", "1")
@@ -94,3 +107,9 @@ class NodeProfile(LanguageProfile):
 
             if "Math.random()" in line and _SECURITY_VAR_RE.search(line):
                 ctx.assets.append(CryptoAssetRecord("algorithm", "unapproved-prng", "javascript", rel, idx, "Math.random", "lexical", "MEDIUM", purpose="rng", snippet=raw))
+
+        if len(ctx.assets) > start_idx + 1:
+            ctx.assets[start_idx:] = sorted(
+                ctx.assets[start_idx:],
+                key=lambda a: (a.line_start or 0, _node_detector_rank(a.api)),
+            )
