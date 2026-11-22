@@ -11,7 +11,6 @@ Zero External Dependencies: 100% Python 3.9+ Standard Library.
 Zero Disk I/O at Import Time.
 """
 
-from pathlib import Path
 from typing import Optional, Tuple
 
 from .base import (
@@ -34,49 +33,13 @@ from .go import GoProfile
 from .java import JavaProfile
 from .native import NativeProfile
 from .node import NodeProfile
+from .python import PythonProfile, _PythonCryptoVisitor
 from .rust import RustProfile
-
-
-class _LegacyScannerAdapter(LanguageProfile):
-    """
-    Temporary Phase A2 thin adapter delegating to `WorkspaceCryptoScanner._scan_*`.
-
-    Replaced one profile at a time during Phase A Steps A3-A7 as each scanner
-    moves into its dedicated `scripts/fips_profiles/<lang>.py` module.
-    """
-
-    def __init__(
-        self,
-        *,
-        name: str,
-        extensions: Tuple[str, ...],
-        ecosystem: str,
-        surface: str,
-        legacy_method: str,
-    ) -> None:
-        self.name = name
-        self.extensions = extensions
-        self.ecosystem = ecosystem
-        self.surface = surface
-        self.legacy_method = legacy_method
-
-    def scan_file(self, ctx: ScanContext, fpath: Path, rel: str) -> None:
-        raise NotImplementedError(
-            f"Profile '{self.name}' delegates to WorkspaceCryptoScanner.{self.legacy_method} "
-            "until migrated in Phase A Steps A3-A7."
-        )
-
 
 # Exact deterministic first-match dispatch order matching the pre-refactor
 # `_dispatch_file` source chain (python, go, java, node, native, rust, dotnet).
 PROFILES: Tuple[LanguageProfile, ...] = (
-    _LegacyScannerAdapter(
-        name="python",
-        extensions=(".py",),
-        ecosystem="pypi",
-        surface="python",
-        legacy_method="_scan_python",
-    ),
+    PythonProfile(),
     GoProfile(),
     JavaProfile(),
     NodeProfile(),
@@ -108,10 +71,12 @@ __all__ = [
     "NativeProfile",
     "NodeProfile",
     "PROFILES",
+    "PythonProfile",
     "RustProfile",
     "ScanContext",
     "SignalKind",
     "_NONSEC_HINT_RE",
+    "_PythonCryptoVisitor",
     "_SECRET_ASSIGN_REDACT_RE",
     "_SECURITY_VAR_RE",
     "_redact_snippet",
