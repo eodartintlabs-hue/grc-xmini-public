@@ -31,6 +31,7 @@ from .base import (
 )
 from .go import GoProfile
 from .java import JavaProfile
+from .node import NodeProfile
 
 
 class _LegacyScannerAdapter(LanguageProfile):
@@ -75,13 +76,7 @@ PROFILES: Tuple[LanguageProfile, ...] = (
     ),
     GoProfile(),
     JavaProfile(),
-    _LegacyScannerAdapter(
-        name="node",
-        extensions=(".js", ".mjs", ".cjs", ".ts", ".tsx"),
-        ecosystem="npm",
-        surface="polyglot_source",
-        legacy_method="_scan_js_ts",
-    ),
+    NodeProfile(),
     _LegacyScannerAdapter(
         name="native",
         extensions=(".c", ".cc", ".cpp", ".cxx", ".h", ".hpp"),
@@ -124,6 +119,7 @@ __all__ = [
     "JavaProfile",
     "LanguageProfile",
     "MAX_TEXT_READ_BYTES",
+    "NodeProfile",
     "PROFILES",
     "ScanContext",
     "SignalKind",
