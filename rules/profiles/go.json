@@ -1,0 +1,167 @@
+{
+  "catalog_metadata": {
+    "title": "FIPS 140-3 Go Language Profile Declarative Rule Pack",
+    "version": "1.0.0",
+    "last_updated": "2026-11-21",
+    "language": "go",
+    "ecosystem": "go",
+    "manifests": [
+      "go.mod",
+      "go.sum"
+    ]
+  },
+  "asset_patterns": [
+    {
+      "id": "go-md5",
+      "regex": "\\bmd5\\.(New|Sum)\\b|\"crypto/md5\"",
+      "asset_kind": "algorithm",
+      "name": "md5",
+      "api": "crypto/md5",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "purpose": "hashing"
+    },
+    {
+      "id": "go-sha256",
+      "regex": "\\bsha256\\.(New|Sum256|Sum224)\\b",
+      "asset_kind": "algorithm",
+      "name": "sha256",
+      "api": "crypto/sha256",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "purpose": "hashing"
+    },
+    {
+      "id": "go-sha512",
+      "regex": "\\bsha512\\.(New|Sum512|Sum384)\\b",
+      "asset_kind": "algorithm",
+      "name": "sha512",
+      "api": "crypto/sha512",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "purpose": "hashing"
+    },
+    {
+      "id": "go-rc4",
+      "regex": "\\brc4\\.NewCipher\\b|\"crypto/rc4\"",
+      "asset_kind": "algorithm",
+      "name": "rc4",
+      "api": "crypto/rc4",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "purpose": "encryption"
+    },
+    {
+      "id": "go-chacha20",
+      "regex": "\"golang\\.org/x/crypto/(chacha20poly1305|chacha20)\"|\\bchacha20poly1305\\.New",
+      "asset_kind": "algorithm",
+      "name": "chacha20",
+      "api": "golang.org/x/crypto/chacha20poly1305",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "purpose": "encryption"
+    },
+    {
+      "id": "go-blowfish",
+      "regex": "\"golang\\.org/x/crypto/blowfish\"|\\bblowfish\\.NewCipher",
+      "asset_kind": "algorithm",
+      "name": "blowfish",
+      "api": "golang.org/x/crypto/blowfish",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "purpose": "encryption"
+    },
+    {
+      "id": "go-salsa20",
+      "regex": "\"golang\\.org/x/crypto/salsa20\"|\\bsalsa20\\.XORKeyStream",
+      "asset_kind": "algorithm",
+      "name": "salsa20",
+      "api": "golang.org/x/crypto/salsa20",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "purpose": "encryption"
+    },
+    {
+      "id": "go-ripemd160",
+      "regex": "\"golang\\.org/x/crypto/ripemd160\"",
+      "asset_kind": "algorithm",
+      "name": "ripemd160",
+      "api": "golang.org/x/crypto/ripemd160",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "purpose": "hashing"
+    },
+    {
+      "id": "go-md4",
+      "regex": "\"golang\\.org/x/crypto/md4\"",
+      "asset_kind": "algorithm",
+      "name": "md4",
+      "api": "golang.org/x/crypto/md4",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "purpose": "hashing"
+    },
+    {
+      "id": "go-aes-gcm",
+      "regex": "\\bcipher\\.NewGCM\\b",
+      "asset_kind": "algorithm",
+      "name": "aes",
+      "api": "cipher.NewGCM",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "mode": "GCM",
+      "purpose": "encryption"
+    },
+    {
+      "id": "go-rsa-keygen",
+      "regex": "\\brsa\\.GenerateKey\\s*\\([^,]+,\\s*(\\d+)\\s*\\)",
+      "asset_kind": "algorithm",
+      "name": "rsa",
+      "api": "rsa.GenerateKey",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "key_bits_group": 1,
+      "purpose": "signature"
+    },
+    {
+      "id": "go-ecdsa-curve",
+      "regex": "\\belliptic\\.(P(224|256|384|521))\\s*\\(",
+      "asset_kind": "algorithm",
+      "name": "ecdsa",
+      "api": "elliptic.{group1}",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "curve_group": 2,
+      "curve_prefix": "p-",
+      "purpose": "signature"
+    },
+    {
+      "id": "go-tls-insecure-skip-verify",
+      "regex": "InsecureSkipVerify\\s*:\\s*true\\b",
+      "asset_kind": "protocol",
+      "name": "tls-cert-verification-disabled",
+      "api": "tls.Config.InsecureSkipVerify",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "extra": {
+        "tls_check": "cert_verification_disabled"
+      }
+    },
+    {
+      "id": "go-tls-version",
+      "regex": "\\btls\\.Version(SSL30|TLS10|TLS11|TLS12|TLS13)\\b",
+      "asset_kind": "protocol",
+      "name_group": 1,
+      "name_map": {
+        "SSL30": "sslv3",
+        "TLS10": "tls1.0",
+        "TLS11": "tls1.1",
+        "TLS12": "tls1.2",
+        "TLS13": "tls1.3"
+      },
+      "api": "tls.Version{group1}",
+      "detection_method": "lexical",
+      "confidence": "HIGH"
+    }
+  ]
+}

@@ -1,0 +1,222 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "catalog_metadata": {
+    "title": "Cryptographic Library Policy & EOL Database",
+    "version": "1.1.0",
+    "last_updated": "2026-11-15",
+    "target_frameworks": [
+      "DISA STIG Application Security and Development V5R1",
+      "NIST SP 800-53 Rev. 5 (SI-7, SC-12, SC-13)",
+      "NIST FIPS 140-3"
+    ],
+    "description": "Authoritative offline database of cryptographic libraries, EOL lifecycles, minimum supported versions, and FIPS 140-3 module validation capability classifications (AOC-09 & SC-13)."
+  },
+  "rules": {
+    "openssl": {
+      "display_name": "OpenSSL Cryptographic Library",
+      "ecosystems": ["c_cpp", "python", "pypi", "system", "deb", "rpm", "alpine"],
+      "patterns": ["^openssl$", "^libssl.*", "^libcrypto.*", "^pyopenssl$"],
+      "min_supported_version": "3.0.14",
+      "status": "ACTIVE",
+      "fips_status": "CAPABLE_IF_CONFIGURED",
+      "fips_note": "OpenSSL 3.x requires an explicitly configured and activated CMVP-validated FIPS provider (e.g., openssl.cnf [fips_sect] activate = 1); library version alone does not prove FIPS mode.",
+      "eol_versions": [
+        { "version": "1.1.1", "eol_date": "2023-09-11", "severity": "CRITICAL" },
+        { "version": "1.1.0", "eol_date": "2019-09-11", "severity": "CRITICAL" },
+        { "version": "1.0.2", "eol_date": "2019-12-31", "severity": "CRITICAL" },
+        { "version": "0.9.8", "eol_date": "2015-12-31", "severity": "CRITICAL" }
+      ],
+      "remediation": "Upgrade OpenSSL to >= 3.0.14 LTS (or 3.2+) and configure/activate a CMVP-validated FIPS 140-3 provider for SC-13 workloads.",
+      "fips_remediation": "Configure and activate a CMVP-validated OpenSSL 3 FIPS provider (e.g., openssl.cnf [fips_sect] activate = 1) for SC-13 workloads; run './grc fips' to inspect configuration.",
+      "nist_controls": ["SI-7", "SC-12", "SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    },
+    "pycrypto": {
+      "display_name": "Python PyCrypto",
+      "ecosystems": ["pypi", "python"],
+      "patterns": ["^pycrypto$"],
+      "status": "DEPRECATED_UNMAINTAINED",
+      "fips_status": "NOT_VALIDATED",
+      "eol_since": "2013-10-18",
+      "severity": "CRITICAL",
+      "description": "PyCrypto has been unmaintained since 2013, contains unpatched vulnerabilities, and is not FIPS 140-3 validated.",
+      "fips_note": "PyCrypto is unmaintained and holds no NIST CMVP FIPS 140 validation.",
+      "remediation": "Migrate all cryptographic operations to 'cryptography' (pyca/cryptography >= 41.0.0) linked against a CMVP-validated OpenSSL 3 FIPS provider.",
+      "nist_controls": ["SI-7", "SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    },
+    "pycryptodome": {
+      "display_name": "Python PyCryptodome / PyCryptodomex",
+      "ecosystems": ["pypi", "python"],
+      "patterns": ["^pycryptodome$", "^pycryptodomex$"],
+      "min_supported_version": "3.19.1",
+      "status": "ACTIVE",
+      "fips_status": "NOT_VALIDATED",
+      "fips_note": "PyCryptodome and PyCryptodomex are actively maintained Python packages, but neither holds a NIST CMVP FIPS 140-2/140-3 module validation certificate.",
+      "remediation": "For FIPS 140-3 / SC-13 regulated workloads, migrate to 'cryptography' (pyca/cryptography) dynamically linked against a CMVP-validated OpenSSL FIPS provider.",
+      "nist_controls": ["SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    },
+    "cryptography": {
+      "display_name": "PyCA Cryptography",
+      "ecosystems": ["pypi", "python"],
+      "patterns": ["^cryptography$"],
+      "min_supported_version": "41.0.0",
+      "status": "ACTIVE",
+      "fips_status": "CAPABLE_IF_CONFIGURED",
+      "fips_note": "Standard PyPI manylinux/macOS/Windows wheels statically bundle a non-validated OpenSSL build. FIPS 140-3 use requires building or dynamically linking against the host platform's CMVP-validated OpenSSL FIPS provider with FIPS mode enabled.",
+      "eol_versions": [
+        { "version": "36.", "eol_date": "2023-03-01", "severity": "HIGH" },
+        { "version": "3.", "eol_date": "2021-11-01", "severity": "CRITICAL" },
+        { "version": "2.", "eol_date": "2020-07-01", "severity": "CRITICAL" }
+      ],
+      "remediation": "Ensure version >= 41.0.0 (Rust memory-safety bindings) and verify dynamic linkage against a CMVP-validated OpenSSL 3 FIPS provider rather than default static PyPI wheels.",
+      "fips_remediation": "Verify dynamic linkage against a CMVP-validated OpenSSL 3 FIPS provider rather than default static PyPI wheels; run './grc fips' to evaluate container/OS linkage.",
+      "nist_controls": ["SI-7", "SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    },
+    "bouncycastle": {
+      "display_name": "Bouncy Castle Standard Provider (Non-FIPS)",
+      "ecosystems": ["maven", "gradle", "java"],
+      "patterns": ["^bcprov-.*", "^bcpkix-(?!fips).*", "^bcutil-.*", "^bctls-(?!fips).*", "^bouncycastle.*"],
+      "min_supported_version": "1.77",
+      "status": "ACTIVE",
+      "fips_status": "NOT_VALIDATED",
+      "fips_note": "Standard Bouncy Castle (bcprov-jdk18on / bcprov-jdk15on) is not FIPS 140 validated; use Bouncy Castle FIPS (bc-fips / bctls-fips) in approved-only mode for SC-13 workloads.",
+      "eol_versions": [
+        { "version": "<1.70", "eol_date": "2021-11-01", "severity": "HIGH" }
+      ],
+      "remediation": "Upgrade org.bouncycastle dependencies to >= 1.77, and replace standard bcprov-* with CMVP-validated bc-fips (>= 2.0.0) in approved mode for FIPS 140-3 / SC-13 workloads.",
+      "fips_remediation": "Replace standard non-FIPS bcprov-* with CMVP-validated bc-fips (>= 2.0.0, cert #4743) in approved-only mode for FIPS 140-3 / SC-13 workloads.",
+      "nist_controls": ["SI-7", "SC-12", "SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    },
+    "bouncycastle-fips": {
+      "display_name": "Bouncy Castle FIPS Provider (bc-fips)",
+      "ecosystems": ["maven", "gradle", "java"],
+      "patterns": ["^bc-fips.*", "^bctls-fips.*", "^bcpkix-fips.*"],
+      "min_supported_version": "1.0.2",
+      "status": "ACTIVE",
+      "fips_status": "CAPABLE_IF_CONFIGURED",
+      "historical_fips_versions": [
+        {
+          "version": "<2.0.0",
+          "cert_number": "3673",
+          "standard": "FIPS 140-2",
+          "sunset_date": "2026-09-21",
+          "severity": "MEDIUM",
+          "note": "BC-FJA 1.0.2.x holds only FIPS 140-2 certificate #3673, which moved to Historical status on 2026-09-21; upgrade to bc-fips >= 2.0.0 (FIPS 140-3 cert #4743)."
+        }
+      ],
+      "fips_note": "Bouncy Castle FIPS (bc-fips) holds CMVP FIPS 140-3 validation on 2.0.x (cert #4743; 1.0.2.x cert #3673 moved to Historical status on 2026-09-21) when JVM provider configuration and CryptoServicesRegistrar.setApprovedOnlyMode(true) enforce approved mode.",
+      "remediation": "Upgrade bc-fips to >= 2.0.0 (FIPS 140-3 cert #4743) and confirm JVM/application approved-only mode enforcement.",
+      "fips_remediation": "Confirm JVM security.provider priority and CryptoServicesRegistrar.setApprovedOnlyMode(true) enforce FIPS 140-3 approved-only mode (cert #4743); run './grc fips' to inspect provider configuration.",
+      "nist_controls": ["SI-7", "SC-12", "SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    },
+    "crypto-js": {
+      "display_name": "Node.js crypto-js",
+      "ecosystems": ["npm", "yarn", "javascript", "typescript"],
+      "patterns": ["^crypto-js$"],
+      "min_supported_version": "4.2.0",
+      "status": "UNRECOMMENDED",
+      "fips_status": "NOT_VALIDATED",
+      "severity": "MEDIUM",
+      "description": "Active development of crypto-js has been discontinued; pure JS crypto lacks constant-time side-channel resistance and has no FIPS 140-3 validation.",
+      "fips_note": "crypto-js is a pure JavaScript implementation with no NIST CMVP FIPS 140 validation.",
+      "remediation": "Migrate to Node.js built-in 'node:crypto' (compiled against a FIPS-validated OpenSSL provider) or Web Crypto API (SubtleCrypto).",
+      "nist_controls": ["SI-7", "SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    },
+    "node-forge": {
+      "display_name": "Node-Forge Cryptographic Provider",
+      "ecosystems": ["npm", "yarn", "javascript", "typescript"],
+      "patterns": ["^node-forge$"],
+      "min_supported_version": "1.3.1",
+      "status": "ACTIVE",
+      "fips_status": "NOT_VALIDATED",
+      "fips_note": "Pure-JavaScript node-forge is not a CMVP FIPS 140-3 validated cryptographic module.",
+      "remediation": "Upgrade node-forge >= 1.3.1 to remediate ASN.1 and signature verification bypass CVEs, and migrate SC-13 regulated crypto operations to Node.js 'node:crypto' backed by a FIPS-validated OpenSSL provider.",
+      "fips_remediation": "Migrate SC-13 regulated cryptographic operations from pure-JavaScript node-forge to Node.js built-in 'node:crypto' backed by a FIPS-validated OpenSSL provider.",
+      "nist_controls": ["SI-7", "SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    },
+    "golang-x-crypto": {
+      "display_name": "Go Supplementary Cryptography Libraries",
+      "ecosystems": ["golang", "go"],
+      "patterns": ["^golang\\.org/x/crypto($|/.*)"],
+      "min_supported_version": "0.17.0",
+      "status": "ACTIVE",
+      "fips_status": "NOT_VALIDATED",
+      "description": "Go supplementary cryptography packages outside the Go standard library cryptographic module boundary.",
+      "fips_note": "Packages under golang.org/x/crypto lie outside the Go Cryptographic Module boundary (GODEBUG=fips140=on / BoringCrypto) and are not FIPS 140-3 validated.",
+      "remediation": "Update golang.org/x/crypto >= v0.17.0 (mitigating Terrapin SSH CVE-2023-48795), and ensure FIPS-regulated primitives use Go standard library 'crypto/*' with GODEBUG=fips140=only (Go 1.24+) or BoringCrypto rather than golang.org/x/crypto.",
+      "fips_remediation": "Ensure FIPS-regulated primitives use Go standard library 'crypto/*' with GODEBUG=fips140=only (Go 1.24+) or BoringCrypto rather than unvalidated golang.org/x/crypto packages.",
+      "nist_controls": ["SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    },
+    "rust-ring": {
+      "display_name": "Rust ring Cryptography Crate",
+      "ecosystems": ["rust", "cargo", "crates"],
+      "patterns": ["^ring$"],
+      "min_supported_version": "0.17.0",
+      "status": "ACTIVE",
+      "fips_status": "NOT_VALIDATED",
+      "fips_note": "The 'ring' crate does not hold a NIST CMVP FIPS 140-3 validation certificate.",
+      "remediation": "For FIPS 140-3 / SC-13 workloads in Rust (including rustls), migrate from 'ring' to 'aws-lc-rs' with the 'fips' Cargo feature enabled.",
+      "nist_controls": ["SI-7", "SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    },
+    "rust-aws-lc": {
+      "display_name": "AWS-LC Rust Cryptographic Bindings",
+      "ecosystems": ["rust", "cargo", "crates"],
+      "patterns": ["^aws-lc-rs$", "^aws-lc-fips-sys$"],
+      "min_supported_version": "1.6.0",
+      "status": "ACTIVE",
+      "fips_status": "CAPABLE_IF_CONFIGURED",
+      "fips_note": "aws-lc-rs links the CMVP-validated AWS-LC FIPS module (cert #4759) only when compiled with the 'fips' feature (aws-lc-fips-sys).",
+      "remediation": "Enable the 'fips' Cargo feature on aws-lc-rs / rustls and verify tested Operational Environment alignment.",
+      "nist_controls": ["SI-7", "SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    },
+    "rustcrypto-crates": {
+      "display_name": "RustCrypto Pure-Rust Algorithm Crates",
+      "ecosystems": ["rust", "cargo", "crates"],
+      "patterns": ["^md-5$", "^sha-1$", "^sha1$", "^des$", "^chacha20poly1305$", "^salsa20$", "^blowfish$", "^rc4$"],
+      "status": "ACTIVE",
+      "fips_status": "NOT_VALIDATED",
+      "fips_note": "Pure-Rust RustCrypto algorithm crates hold no NIST CMVP FIPS 140-3 validation certificate.",
+      "remediation": "Route FIPS-scoped cryptographic operations through 'aws-lc-rs' (with 'fips' feature) or 'openssl' crate linked to an OpenSSL 3 FIPS provider.",
+      "nist_controls": ["SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    },
+    "rust-openssl": {
+      "display_name": "Rust OpenSSL Bindings",
+      "ecosystems": ["rust", "cargo", "crates"],
+      "patterns": ["^openssl$", "^openssl-sys$"],
+      "min_supported_version": "0.10.55",
+      "status": "ACTIVE",
+      "fips_status": "CAPABLE_IF_CONFIGURED",
+      "fips_note": "Rust 'openssl' crate delegates to the linked OpenSSL library; avoid 'vendored' builds unless explicitly building and activating the CMVP-validated FIPS provider.",
+      "remediation": "Ensure openssl crate >= 0.10.55 dynamically links against a host OpenSSL 3.x installation with the FIPS provider activated.",
+      "fips_remediation": "Confirm the openssl crate dynamically links against a host OpenSSL 3.x installation with the FIPS provider activated.",
+      "nist_controls": ["SI-7", "SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    },
+    "dotnet-bouncycastle": {
+      "display_name": ".NET BouncyCastle Standard Package (Non-FIPS)",
+      "ecosystems": ["nuget", "dotnet", "csharp"],
+      "patterns": ["^BouncyCastle\\.Cryptography$", "^Portable\\.BouncyCastle$", "^BouncyCastle\\.NetCore$", "^BouncyCastle$"],
+      "min_supported_version": "2.3.0",
+      "status": "ACTIVE",
+      "fips_status": "NOT_VALIDATED",
+      "eol_versions": [
+        { "version": "1.8.", "eol_date": "2022-12-01", "severity": "HIGH" }
+      ],
+      "fips_note": "Standard NuGet BouncyCastle packages are not FIPS 140-3 validated; .NET System.Security.Cryptography delegates to the OS validated module (CNG / OpenSSL FIPS).",
+      "remediation": "Use .NET built-in System.Security.Cryptography APIs backed by OS FIPS mode (Windows CNG FIPS policy or Linux OpenSSL 3 FIPS provider), or BC-FNA FIPS.",
+      "nist_controls": ["SI-7", "SC-13"],
+      "aoc": "AOC-09: Crypto Dependencies on Unsupported Libraries"
+    }
+  }
+}

@@ -1,0 +1,1854 @@
+#!/usr/bin/env python3
+"""
+fips_discovery.py - Static Cryptographic Discovery, CBOM & FIPS 140-3 Assessment Engine
+=======================================================================================
+
+Classification: Internal Security Assessment & Engineering Specification
+Pipeline Role: Engine #8 — Source/Config Crypto Discovery, Algorithm Policy, CMVP Mapping & CBOM
+Target Frameworks: NIST SP 800-53 Rev. 5 (SC-13, SC-12, SC-8(1), SC-28(1), IA-7, SC-23, CM-6),
+                   NIST FIPS 140-3 (SP 800-140C/D), NIST SP 800-131A Rev. 2, FIPS 186-5, SP 800-52 Rev. 2
+Zero External Dependencies: 100% Python 3 Standard Library (Python 3.9+).
+
+Framing:
+  FIPS 140-3 validates cryptographic modules through NIST CMVP; applications and source
+  repositories are not themselves validated or certified. This engine evaluates static
+  evidence of whether security-relevant cryptography is routed through a FIPS 140-3
+  validated module, configured for approved-mode intent, using approved algorithms and
+  parameters. Where static inspection cannot decide, findings emit
+  `CANNOT_DETERMINE_STATICALLY` or `NEEDS_REVIEW`, never `PASS`.
+"""
+
+import argparse
+import datetime
+import json
+import os
+import re
+import sys
+from pathlib import Path, PurePosixPath
+from typing import Any, Collection, Dict, FrozenSet, List, Mapping, Optional, Sequence, Set, Tuple
+
+try:
+    from crypto_lib_scan import (
+        CryptoScanner,
+        DependencyExtractor,
+        load_crypto_catalog,
+    )
+    from fips_catalogs import (
+        CRYPTO_CATALOG_PATH,
+        DEFAULT_PROFILES_DIR,
+        LoadedProfilePack,
+        check_cmvp_staleness,
+        load_algorithm_policy,
+        load_cmvp_catalog,
+        load_profile_packs,
+        match_cmvp_mapping,
+        verify_catalog_authenticity,
+    )
+    import fips_deliverables
+    from fips_deliverables import (
+        AssessmentResult,
+        build_assessment_markdown,
+        build_cbom_cyclonedx,
+        build_cmvp_mapping_markdown,
+        build_provenance,
+        build_sarif,
+        build_terminal_preview,
+        write_deliverables,
+    )
+    from fips_profiles import (
+        PROFILES,
+        _PythonCryptoVisitor,
+        profile_for_file,
+        profile_for_signal,
+    )
+    from fips_profiles.base import (
+        CONFLICTING_MODE_FLAGS,
+        CORE_SIGNAL_KINDS,
+        _NONSEC_HINT_RE,
+        _SECRET_ASSIGN_REDACT_RE,
+        _SECURITY_VAR_RE,
+        CryptoAssetRecord,
+        EvaluationAPI,
+        SignalKind,
+        _redact_snippet,
+        _strip_c_style_comments,
+    )
+    from fips_workspace import (
+        PROVENANCE_FILENAMES,
+        WorkspaceCryptoScanner,
+    )
+    from grc_common import (
+        CMVP_CATALOG_PATH,
+        FIPS_ALGORITHM_POLICY_PATH,
+        REPO_ROOT,
+        RULES_DIR,
+        SEVERITY_RANK,
+        get_catalog_descriptor,
+        make_finding_id,
+        split_aoc,
+        utc_now_iso,
+        validate_finding_envelope,
+    )
+except ImportError:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from crypto_lib_scan import (
+        CryptoScanner,
+        DependencyExtractor,
+        load_crypto_catalog,
+    )
+    from fips_catalogs import (
+        CRYPTO_CATALOG_PATH,
+        DEFAULT_PROFILES_DIR,
+        LoadedProfilePack,
+        check_cmvp_staleness,
+        load_algorithm_policy,
+        load_cmvp_catalog,
+        load_profile_packs,
+        match_cmvp_mapping,
+        verify_catalog_authenticity,
+    )
+    import fips_deliverables
+    from fips_deliverables import (
+        AssessmentResult,
+        build_assessment_markdown,
+        build_cbom_cyclonedx,
+        build_cmvp_mapping_markdown,
+        build_provenance,
+        build_sarif,
+        build_terminal_preview,
+        write_deliverables,
+    )
+    from fips_profiles import (
+        PROFILES,
+        _PythonCryptoVisitor,
+        profile_for_file,
+        profile_for_signal,
+    )
+    from fips_profiles.base import (
+        CONFLICTING_MODE_FLAGS,
+        CORE_SIGNAL_KINDS,
+        _NONSEC_HINT_RE,
+        _SECRET_ASSIGN_REDACT_RE,
+        _SECURITY_VAR_RE,
+        CryptoAssetRecord,
+        EvaluationAPI,
+        SignalKind,
+        _redact_snippet,
+        _strip_c_style_comments,
+    )
+    from fips_workspace import (
+        PROVENANCE_FILENAMES,
+        WorkspaceCryptoScanner,
+    )
+    from grc_common import (
+        CMVP_CATALOG_PATH,
+        FIPS_ALGORITHM_POLICY_PATH,
+        REPO_ROOT,
+        RULES_DIR,
+        SEVERITY_RANK,
+        get_catalog_descriptor,
+        make_finding_id,
+        split_aoc,
+        utc_now_iso,
+        validate_finding_envelope,
+    )
+
+ENGINE_NAME = "FIPSDiscovery"
+ENGINE_VERSION = "1.6.3"
+
+build_sarif_report = build_sarif
+build_cmvp_markdown = build_cmvp_mapping_markdown
+format_terminal_summary = build_terminal_preview
+
+ASSESSED_CONTROLS = [
+    "SC-13",
+    "SC-12",
+    "SC-8",
+    "SC-8(1)",
+    "SC-28",
+    "SC-28(1)",
+    "IA-7",
+    "SC-23",
+    "SI-7",
+    "SI-17",
+    "CM-6",
+]
+ASSESSED_AOCS = ["AOC-03", "AOC-05", "AOC-09", "AOC-12"]
+
+_ECOSYSTEM_TO_PROFILE: Dict[str, str] = {
+    "pypi": "python",
+    "python": "python",
+    "go": "go",
+    "golang": "go",
+    "maven": "java",
+    "gradle": "java",
+    "java": "java",
+    "kotlin": "java",
+    "npm": "node",
+    "node": "node",
+    "nodejs": "node",
+    "javascript": "node",
+    "typescript": "node",
+    "system": "native",
+    "c": "native",
+    "cpp": "native",
+    "c_cpp": "native",
+    "native": "native",
+    "cargo": "rust",
+    "rust": "rust",
+    "nuget": "dotnet",
+    "dotnet": "dotnet",
+    "csharp": "dotnet",
+}
+
+_LANGUAGE_POSITIVE_MODE_FLAGS: Dict[str, Tuple[str, ...]] = {
+    "python": (SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,),
+    "go": (
+        SignalKind.GO_FIPS_ENABLED,
+        SignalKind.GO_BORINGCRYPTO_ENABLED,
+        SignalKind.GO_FIPS140_BUILD_VALIDATED,
+    ),
+    "java": (SignalKind.JAVA_FIPS_ENABLED,),
+    "node": (SignalKind.NODE_FIPS_ENABLED,),
+    "native": (),
+    "rust": (SignalKind.RUST_FIPS_FEATURE,),
+    "dotnet": (SignalKind.DOTNET_FIPS_ENABLED,),
+}
+
+_RULE_PREFIX_TO_LANGUAGE: Tuple[Tuple[str, str], ...] = (
+    ("fips-cfg:python-", "python"),
+    ("fips-cfg:go-", "go"),
+    ("fips-cfg:java-", "java"),
+    ("fips-cfg:node-", "node"),
+    ("fips-cfg:rust-", "rust"),
+    ("fips-cfg:dotnet-", "dotnet"),
+)
+
+_COMPONENT_SUBDIR_MARKERS: FrozenSet[str] = frozenset({
+    "src",
+    "conf",
+    "config",
+    "etc",
+    "deploy",
+    "k8s",
+    "helm",
+    "resources",
+    "cmd",
+    "pkg",
+    "internal",
+})
+
+
+# ==============================================================================
+# PHASE 3 & 4 EVALUATION ENGINE (Policy + CMVP + Approved Mode)
+# ==============================================================================
+
+class FIPSAssessmentEngine:
+    """Evaluates discovered source/config assets and dependencies against NIST & CMVP catalogs."""
+
+    def __init__(
+        self,
+        workspace_root: Path,
+        policy_path: Optional[Path] = None,
+        cmvp_path: Optional[Path] = None,
+        crypto_catalog_path: Optional[Path] = None,
+        staleness_days: Optional[int] = None,
+        profiles_dir: Optional[Path] = None,
+    ):
+        self.workspace_root = Path(workspace_root).resolve()
+        self.policy_path = Path(policy_path) if policy_path else FIPS_ALGORITHM_POLICY_PATH
+        self.cmvp_path = Path(cmvp_path) if cmvp_path else CMVP_CATALOG_PATH
+        self.crypto_catalog_path = Path(crypto_catalog_path) if crypto_catalog_path else CRYPTO_CATALOG_PATH
+        self.profiles_dir = Path(profiles_dir) if profiles_dir else DEFAULT_PROFILES_DIR
+
+        self.policy = load_algorithm_policy(self.policy_path)
+        self.cmvp = load_cmvp_catalog(self.cmvp_path)
+        self.crypto_catalog = load_crypto_catalog(self.crypto_catalog_path, strict=True)
+        self.profile_packs: Dict[str, LoadedProfilePack] = load_profile_packs(
+            self.profiles_dir,
+            required_languages=("go", "java", "node"),
+        )
+        self.staleness_warning = check_cmvp_staleness(self.cmvp, threshold_days=staleness_days)
+        self.cmvp_integrity = verify_catalog_authenticity(self.cmvp_path)
+
+        self.ws_scanner = WorkspaceCryptoScanner(self.workspace_root, profile_packs=self.profile_packs)
+        self.dependencies: List[Tuple[str, str, str, str]] = []
+        self.cargo_features: Dict[str, Set[str]] = {}
+        self.findings: List[Dict[str, Any]] = []
+        self.cmvp_mappings: List[Dict[str, Any]] = []
+        self.mode_flags: Set[str] = set()
+        self.mode_evidence_by_flag: Dict[str, List[str]] = {}
+        self.mode_signal_records: List[Dict[str, str]] = []
+
+    def run(self) -> Dict[str, Any]:
+        self.ws_scanner.scan()
+        self.dependencies = DependencyExtractor.extract_from_workspace(self.workspace_root)
+        self.cargo_features = DependencyExtractor.extract_cargo_features(self.workspace_root)
+
+        self._evaluate_config_signals()
+        self._evaluate_assets()
+        self._evaluate_dependencies_and_cmvp()
+
+        # Sort findings deterministically by severity rank, determination, path, line
+        det_order = {"FAIL": 0, "WARN": 1, "NEEDS_REVIEW": 2, "CANNOT_DETERMINE_STATICALLY": 3, "PASS": 4}
+        self.findings.sort(
+            key=lambda f: (
+                det_order.get(f["determination"], 9),
+                SEVERITY_RANK.get(str(f.get("severity") or "INFO"), 9),
+                f["location"].get("path", ""),
+                f["location"].get("line_start") or 0,
+                f["rule_id"],
+            )
+        )
+        return self.build_envelope()
+
+    def _record_mode_flag(self, flag: str, tag: str, path: str = "") -> None:
+        self.mode_flags.add(flag)
+        self.mode_evidence_by_flag.setdefault(flag, []).append(tag)
+        self.mode_signal_records.append({
+            "flag": flag,
+            "tag": tag,
+            "path": path.replace("\\", "/").lstrip("./"),
+        })
+
+    def _has_mode_flag(self, flag: str, path: str = "") -> bool:
+        if not path:
+            return flag in self.mode_flags
+        norm_path = path.replace("\\", "/").lstrip("./")
+        scoped = self._scoped_signals_for_manifest(norm_path)
+        return any(r["flag"] == flag for r in scoped)
+
+    @staticmethod
+    def _component_root(norm_path: str) -> PurePosixPath:
+        parent = PurePosixPath(norm_path).parent if norm_path else PurePosixPath(".")
+        if parent == PurePosixPath("."):
+            return parent
+        kept: List[str] = []
+        for part in parent.parts:
+            if part.lower() in _COMPONENT_SUBDIR_MARKERS:
+                break
+            kept.append(part)
+        return PurePosixPath(*kept) if kept else PurePosixPath(".")
+
+    def _has_any_signal(self, kinds: Collection[str], path: str = "") -> bool:
+        target_kinds = set(kinds)
+        if not target_kinds:
+            return False
+        if not path:
+            return any(s.get("kind") in target_kinds for s in self.ws_scanner.config_signals)
+        norm_path = path.replace("\\", "/").lstrip("./")
+        m_root = self._component_root(norm_path)
+        for s in self.ws_scanner.config_signals:
+            if s.get("kind") not in target_kinds:
+                continue
+            s_raw = str(s.get("path") or "").replace("\\", "/").lstrip("./")
+            s_root = self._component_root(s_raw) if s_raw else PurePosixPath(".")
+            if (
+                m_root == PurePosixPath(".")
+                or s_root == m_root
+                or m_root in s_root.parents
+                or s_root in m_root.parents
+                or s_root == PurePosixPath(".")
+            ):
+                return True
+        return False
+
+    # ------------------------------------------------------------------
+    # Phase 4 Approved-Mode Config Evaluation (AOC-12)
+    # ------------------------------------------------------------------
+    def _evaluate_config_signals(self) -> None:
+        base_img_rules = self.cmvp.get("base_image_mappings", [])
+        certs_db = self.cmvp.get("certificates", {})
+        api = EvaluationAPI(
+            policy=self.policy,
+            cmvp_catalog=self.cmvp,
+            record_mode_flag_fn=self._record_mode_flag,
+            add_finding_fn=self._add_finding,
+            has_mode_flag_fn=self._has_mode_flag,
+            has_any_signal_fn=self._has_any_signal,
+        )
+
+        for sig in self.ws_scanner.config_signals:
+            kind = sig["kind"]
+            if kind not in CORE_SIGNAL_KINDS:
+                owner = profile_for_signal(kind)
+                if owner is not None:
+                    owner.evaluate_signal(api, sig)
+                    continue
+                raise ValueError(f"Unowned FIPS config signal kind: {kind!r}")
+
+            path = sig["path"]
+            line = sig.get("line", 1)
+            snippet = _redact_snippet(sig.get("snippet", ""))
+            tag = sig.get("evidence_tag", f"{path}:{line}")
+
+            if kind == SignalKind.KERNEL_FIPS_DISABLED:
+                self._record_mode_flag("kernel_fips_disabled", tag, path=path)
+                self._add_finding(
+                    rule_id="fips-cfg:kernel-fips-disabled",
+                    aoc_str="AOC-12: Lack of FIPS Mode",
+                    controls=["SC-13", "CM-6"],
+                    determination="FAIL",
+                    determination_detail="APPROVED_MODE_DISABLED",
+                    severity="HIGH",
+                    subject={"kind": "config_setting", "name": "grub:fips"},
+                    location={"kind": "file", "path": path, "line_start": line},
+                    detection={"method": "config", "confidence": "HIGH"},
+                    title="Kernel FIPS mode explicitly disabled (fips=0)",
+                    message=f"Bootloader/kernel configuration in '{path}' explicitly sets fips=0.",
+                    remediation="Configure kernel command line with fips=1 (e.g., fips-mode-setup --enable) and rebuild initramfs.",
+                    snippet=snippet,
+                    references=["NIST SP 800-53 Rev. 5 SC-13", "NIST FIPS 140-3"],
+                    fips_ext={"approved_mode_evidence": [tag]},
+                )
+            elif kind == SignalKind.KERNEL_FIPS_MISSING:
+                self._record_mode_flag("kernel_fips_disabled", tag, path=path)
+                self._add_finding(
+                    rule_id="fips-cfg:kernel-fips-missing",
+                    aoc_str="AOC-12: Lack of FIPS Mode",
+                    controls=["SC-13", "CM-6"],
+                    determination="FAIL",
+                    determination_detail="APPROVED_MODE_MISSING",
+                    severity="HIGH",
+                    subject={"kind": "config_setting", "name": "grub:fips"},
+                    location={"kind": "file", "path": path, "line_start": line},
+                    detection={"method": "config", "confidence": "HIGH"},
+                    title="Kernel command line omits fips=1 boot parameter",
+                    message=f"GRUB bootloader configuration in '{path}' does not enable kernel FIPS mode (fips=1).",
+                    remediation="Enable OS kernel FIPS mode via 'fips-mode-setup --enable' so GRUB_CMDLINE_LINUX includes fips=1.",
+                    snippet=snippet,
+                    references=["NIST SP 800-53 Rev. 5 SC-13"],
+                    fips_ext={"approved_mode_evidence": [tag]},
+                )
+            elif kind == SignalKind.KERNEL_FIPS_ENABLED:
+                self._record_mode_flag("kernel_fips_enabled", tag, path=path)
+                self._add_finding(
+                    rule_id="fips-cfg:kernel-fips-enabled",
+                    aoc_str="AOC-12: Lack of FIPS Mode",
+                    controls=["SC-13", "CM-6"],
+                    determination="PASS",
+                    determination_detail="CONFORMANT_INDICATOR",
+                    subject={"kind": "config_setting", "name": "grub:fips"},
+                    location={"kind": "file", "path": path, "line_start": line},
+                    detection={"method": "config", "confidence": "HIGH"},
+                    title="Kernel FIPS boot parameter (fips=1) configured",
+                    message=f"Bootloader configuration in '{path}' includes fips=1.",
+                    snippet=snippet,
+                    fips_ext={"approved_mode_evidence": [tag]},
+                )
+
+            elif kind == SignalKind.CRYPTO_POLICY_NON_FIPS:
+                pol = sig.get("policy", "DEFAULT")
+                self._record_mode_flag("crypto_policy_disabled", tag, path=path)
+                self._add_finding(
+                    rule_id="fips-cfg:crypto-policy-non-fips",
+                    aoc_str="AOC-12: Lack of FIPS Mode",
+                    controls=["SC-13", "CM-6"],
+                    determination="FAIL",
+                    determination_detail="APPROVED_MODE_DISABLED",
+                    severity="HIGH",
+                    subject={"kind": "config_setting", "name": "crypto-policies:config"},
+                    location={"kind": "file", "path": path, "line_start": line},
+                    detection={"method": "config", "confidence": "HIGH"},
+                    title=f"System cryptographic policy set to non-FIPS profile ({pol})",
+                    message=f"System-wide crypto-policies configuration in '{path}' is set to '{pol}' instead of 'FIPS'.",
+                    remediation="Set system-wide crypto policy to 'FIPS' (or 'FIPS:OSPP') using 'update-crypto-policies --set FIPS'.",
+                    snippet=snippet,
+                    references=["NIST SP 800-53 Rev. 5 SC-13", "NIST SP 800-52 Rev. 2"],
+                    fips_ext={"approved_mode_evidence": [tag]},
+                )
+            elif kind == SignalKind.CRYPTO_POLICY_FIPS:
+                self._record_mode_flag("openssl_fips_enabled", tag, path=path)
+                self._add_finding(
+                    rule_id="fips-cfg:crypto-policy-fips",
+                    aoc_str="AOC-12: Lack of FIPS Mode",
+                    controls=["SC-13", "CM-6"],
+                    determination="PASS",
+                    determination_detail="CONFORMANT_INDICATOR",
+                    subject={"kind": "config_setting", "name": "crypto-policies:config"},
+                    location={"kind": "file", "path": path, "line_start": line},
+                    detection={"method": "config", "confidence": "HIGH"},
+                    title="System cryptographic policy set to FIPS profile",
+                    message=f"System-wide crypto-policies configuration in '{path}' enforces FIPS profile.",
+                    snippet=snippet,
+                    fips_ext={"approved_mode_evidence": [tag]},
+                )
+
+            elif kind == SignalKind.OPENSSL_FIPS_DISABLED:
+                self._record_mode_flag("openssl_fips_disabled", tag, path=path)
+                self._add_finding(
+                    rule_id="fips-cfg:openssl-fips-not-activated",
+                    aoc_str="AOC-12: Lack of FIPS Mode",
+                    controls=["SC-13", "CM-6"],
+                    determination="FAIL",
+                    determination_detail="APPROVED_MODE_DISABLED",
+                    severity="HIGH",
+                    subject={"kind": "config_setting", "name": "openssl.cnf:fips_sect"},
+                    location={"kind": "file", "path": path, "line_start": line},
+                    detection={"method": "config", "confidence": "HIGH"},
+                    title="OpenSSL FIPS provider not activated in configuration",
+                    message=f"OpenSSL configuration in '{path}' does not activate [fips_sect] (activate = 1) or set default_properties = fips=yes.",
+                    remediation="Include fipsmodule.cnf, enable 'fips = fips_sect' under [provider_sect], set '[fips_sect] activate = 1', and enforce 'default_properties = fips=yes'.",
+                    snippet=snippet,
+                    references=["NIST SP 800-53 Rev. 5 SC-13", "NIST FIPS 140-3"],
+                    fips_ext={"approved_mode_evidence": [tag]},
+                )
+            elif kind == SignalKind.OPENSSL_FIPS_ENABLED:
+                self._record_mode_flag("openssl_fips_enabled", tag, path=path)
+                self._add_finding(
+                    rule_id="fips-cfg:openssl-fips-activated",
+                    aoc_str="AOC-12: Lack of FIPS Mode",
+                    controls=["SC-13", "CM-6"],
+                    determination="PASS",
+                    determination_detail="CONFORMANT_INDICATOR",
+                    subject={"kind": "config_setting", "name": "openssl.cnf:fips_sect"},
+                    location={"kind": "file", "path": path, "line_start": line},
+                    detection={"method": "config", "confidence": "HIGH"},
+                    title="OpenSSL 3 FIPS provider activation indicator detected",
+                    message=f"OpenSSL FIPS provider activation configured in '{path}'.",
+                    snippet=snippet,
+                    fips_ext={"approved_mode_evidence": [tag]},
+                )
+            elif kind == SignalKind.OPENSSL_1X_FIPS_API:
+                self._add_finding(
+                    rule_id="fips-cfg:openssl-1x-historical-api",
+                    aoc_str="AOC-12: Lack of FIPS Mode",
+                    controls=["SC-13"],
+                    determination="FAIL",
+                    determination_detail="FAIL_HISTORICAL_CERT",
+                    severity="HIGH",
+                    subject={"kind": "code_pattern", "name": "fips_mode_set"},
+                    location={"kind": "file", "path": path, "line_start": line},
+                    detection={"method": "lexical", "confidence": "HIGH"},
+                    title="Legacy OpenSSL 1.x FIPS_mode_set() API detected (Historical 140-2)",
+                    message="FIPS_mode_set(1) belongs to the End-of-Life OpenSSL 1.0.2 FIPS Object Module, whose FIPS 140-2 certificate (#1747) is Historical.",
+                    remediation="Migrate to OpenSSL 3.x provider APIs: OSSL_PROVIDER_load(NULL, \"fips\") and EVP_default_properties_enable_fips(NULL, 1).",
+                    snippet=snippet,
+                    references=["NIST CMVP FIPS 140-2 Sunset (2026-09-21)", "NIST SP 800-53 Rev. 5 SC-13"],
+                    fips_ext={"cmvp_cert": "1747", "cert_standard": "FIPS 140-2", "cert_status": "Historical"},
+                )
+
+            elif kind == SignalKind.DOCKERFILE_BASE_IMAGE:
+                img = sig.get("image", "")
+                matched_img = None
+                for bm in base_img_rules:
+                    if re.search(bm["pattern"], img, re.IGNORECASE):
+                        matched_img = bm
+                        break
+                if matched_img:
+                    cert_no = matched_img["cert_number"]
+                    cert = certs_db.get(cert_no, {})
+                    self._record_mode_flag("os_fips_image", f"{path}:FROM {img}", path=path)
+                    self._add_finding(
+                        rule_id="fips-cfg:container-fips-base-image",
+                        aoc_str="AOC-12: Lack of FIPS Mode",
+                        controls=["SC-13", "CM-6"],
+                        determination="PASS",
+                        determination_detail="CONFORMANT_INDICATOR",
+                        subject={"kind": "module", "name": img.lower()},
+                        location={"kind": "file", "path": path, "line_start": line},
+                        detection={"method": "config", "confidence": "MEDIUM"},
+                        title=f"Container base image ships CMVP-validated module ({matched_img['vendor']})",
+                        message=matched_img["note"],
+                        snippet=snippet,
+                        fips_ext={
+                            "fips_status": "VALIDATED_MODULE",
+                            "module_name": cert.get("module_name", matched_img["vendor"]),
+                            "cmvp_cert": cert_no,
+                            "cert_standard": cert.get("standard", "FIPS 140-3"),
+                            "cert_status": cert.get("status", "Active"),
+                            "approved_mode_evidence": [f"{path}:FROM {img}"],
+                        },
+                    )
+            else:
+                raise ValueError(f"Unhandled core FIPS config signal kind: {kind!r}")
+
+    # ------------------------------------------------------------------
+    # Phase 3 Algorithm, Parameter & TLS Policy Evaluation
+    # ------------------------------------------------------------------
+    def _evaluate_assets(self) -> None:
+        hashes = self.policy.get("hash_algorithms", {})
+        approved_hashes = set(hashes.get("approved", []))
+        macs = self.policy.get("mac_algorithms", {})
+        approved_macs = set(macs.get("approved", []))
+        disallowed_macs = macs.get("disallowed", {})
+        ciphers = self.policy.get("symmetric_ciphers", {})
+        params = self.policy.get("parameter_rules", {})
+        tls_rules = self.policy.get("tls_rules", {})
+
+        for asset in self.ws_scanner.assets:
+            loc: Dict[str, Any] = {"kind": "file", "path": asset.file_path}
+            if asset.line_start:
+                loc["line_start"] = asset.line_start
+            det = {"method": asset.detection_method, "confidence": asset.confidence}
+            subj_params: Dict[str, Any] = {}
+            if asset.mode:
+                subj_params["mode"] = asset.mode
+            if asset.key_bits is not None:
+                subj_params["key_bits"] = asset.key_bits
+            if asset.curve:
+                subj_params["curve"] = asset.curve
+            if asset.purpose:
+                subj_params["purpose"] = asset.purpose
+
+            # 1. TLS / Protocol checks
+            if asset.asset_type == "protocol":
+                tchk = asset.extra.get("tls_check")
+                if tchk == "cert_verification_disabled":
+                    r = tls_rules["cert_verification_disabled"]
+                    self._add_finding(
+                        rule_id=r["rule_id"],
+                        aoc_str=r["aoc"],
+                        controls=r["controls"],
+                        determination="FAIL",
+                        severity=r["severity"],
+                        subject={"kind": "protocol", "name": asset.name},
+                        location=loc,
+                        detection=det,
+                        title=r["title"],
+                        message=f"{r['message']} ({asset.api})",
+                        remediation=r["remediation"],
+                        snippet=asset.snippet,
+                        references=r["references"],
+                    )
+                elif tchk == "non_approved_cipher_suite":
+                    r = tls_rules["non_approved_cipher_suite"]
+                    self._add_finding(
+                        rule_id=r["rule_id"],
+                        aoc_str=r["aoc"],
+                        controls=r["controls"],
+                        determination="FAIL",
+                        severity=r["severity"],
+                        subject={"kind": "protocol", "name": asset.name},
+                        location=loc,
+                        detection=det,
+                        title=r["title"],
+                        message=r["message"],
+                        remediation=r["remediation"],
+                        snippet=asset.snippet,
+                        references=r["references"],
+                    )
+                elif asset.name in tls_rules["deprecated_protocol"]["disallowed_versions"]:
+                    r = tls_rules["deprecated_protocol"]
+                    self._add_finding(
+                        rule_id=r["rule_id"],
+                        aoc_str=r["aoc"],
+                        controls=r["controls"],
+                        determination="FAIL",
+                        severity=r["severity"],
+                        subject={"kind": "protocol", "name": asset.name},
+                        location=loc,
+                        detection=det,
+                        title=f"{r['title']}: {asset.name.upper()}",
+                        message=r["message"],
+                        remediation=r["remediation"],
+                        snippet=asset.snippet,
+                        references=r["references"],
+                    )
+                elif asset.name in tls_rules["deprecated_protocol"]["approved_versions"]:
+                    self._add_finding(
+                        rule_id=f"fips-tls:{asset.name}",
+                        aoc_str="AOC-05: Unencrypted Traffic / Deprecated TLS",
+                        controls=["SC-8", "SC-8(1)", "SC-13"],
+                        determination="PASS",
+                        determination_detail="CONFORMANT_INDICATOR",
+                        subject={"kind": "protocol", "name": asset.name},
+                        location=loc,
+                        detection=det,
+                        title=f"Approved TLS protocol version configured: {asset.name.upper()}",
+                        message=f"{asset.api} negotiates {asset.name.upper()} per NIST SP 800-52 Rev. 2.",
+                        snippet=asset.snippet,
+                        references=["NIST SP 800-52 Rev. 2 §3.1"],
+                    )
+                continue
+
+            subj: Dict[str, Any] = {"kind": "algorithm", "name": asset.name}
+            if subj_params:
+                subj["parameters"] = subj_params
+
+            # 2. Hash algorithms
+            if asset.name in hashes and isinstance(hashes[asset.name], dict):
+                r = hashes[asset.name]
+                if asset.purpose == "non_security":
+                    self._add_finding(
+                        rule_id=f"{r['rule_id']}:context",
+                        aoc_str=r["aoc"],
+                        controls=r["controls"],
+                        determination="NEEDS_REVIEW",
+                        severity="INFO",
+                        subject=subj,
+                        location=loc,
+                        detection=det,
+                        title=f"Non-approved hash in non-security context requires review: {asset.name.upper()}",
+                        message=(
+                            f"{asset.api} invokes {asset.name.upper()} with non-security indicators; "
+                            "confirm digest is never used for integrity, authentication, or signatures."
+                        ),
+                        remediation=r["remediation"],
+                        snippet=asset.snippet,
+                        references=r["references"],
+                    )
+                else:
+                    self._add_finding(
+                        rule_id=r["rule_id"],
+                        aoc_str=r["aoc"],
+                        controls=r["controls"],
+                        determination="FAIL",
+                        severity=r["severity"],
+                        subject=subj,
+                        location=loc,
+                        detection=det,
+                        title=r["title"],
+                        message=r["message"],
+                        remediation=r["remediation"],
+                        snippet=asset.snippet,
+                        references=r["references"],
+                    )
+                continue
+
+            if asset.name in approved_hashes:
+                self._add_finding(
+                    rule_id=f"fips-alg:{asset.name}",
+                    aoc_str="AOC-03: Weak Encryption Check",
+                    controls=["SC-13"],
+                    determination="PASS",
+                    determination_detail="CONFORMANT_INDICATOR",
+                    subject=subj,
+                    location=loc,
+                    detection=det,
+                    title=f"Approved hash function: {asset.name.upper()}",
+                    message=f"{asset.api} uses NIST-approved hash function {asset.name.upper()}.",
+                    snippet=asset.snippet,
+                    references=["NIST SP 800-140C", "FIPS 180-4 / FIPS 202"],
+                )
+                continue
+
+            # 3. MAC algorithms (HMAC-SHA-1 approved vs HMAC-MD5 disallowed)
+            if asset.name in disallowed_macs:
+                r = disallowed_macs[asset.name]
+                self._add_finding(
+                    rule_id=r["rule_id"],
+                    aoc_str=r["aoc"],
+                    controls=r["controls"],
+                    determination="FAIL",
+                    severity=r["severity"],
+                    subject=subj,
+                    location=loc,
+                    detection=det,
+                    title=r["title"],
+                    message=r["message"],
+                    remediation=r["remediation"],
+                    snippet=asset.snippet,
+                    references=r["references"],
+                )
+                continue
+            if asset.name in approved_macs:
+                self._add_finding(
+                    rule_id=f"fips-alg:{asset.name}",
+                    aoc_str="AOC-03: Weak Encryption Check",
+                    controls=["SC-13"],
+                    determination="PASS",
+                    determination_detail="CONFORMANT_INDICATOR",
+                    subject=subj,
+                    location=loc,
+                    detection=det,
+                    title=f"Approved MAC algorithm: {asset.name.upper()}",
+                    message=f"{asset.api} uses approved HMAC construction (FIPS 198-1 / SP 800-140C).",
+                    snippet=asset.snippet,
+                    references=["FIPS 198-1", "NIST SP 800-131A Rev. 2 §10"],
+                )
+                continue
+
+            # 4. Symmetric ciphers & AES modes / static IVs
+            if asset.name == "aes":
+                aes_pol = ciphers["aes"]
+                if asset.mode in aes_pol["disallowed_modes"]:
+                    r = aes_pol["disallowed_modes"][asset.mode]
+                    self._add_finding(
+                        rule_id=r["rule_id"],
+                        aoc_str=r["aoc"],
+                        controls=r["controls"],
+                        determination="FAIL",
+                        severity=r["severity"],
+                        subject=subj,
+                        location=loc,
+                        detection=det,
+                        title=r["title"],
+                        message=r["message"],
+                        remediation=r["remediation"],
+                        snippet=asset.snippet,
+                        references=r["references"],
+                    )
+                elif asset.extra.get("static_iv"):
+                    r = params["static_iv_or_nonce"]
+                    self._add_finding(
+                        rule_id=r["rule_id"],
+                        aoc_str=r["aoc"],
+                        controls=r["controls"],
+                        determination="FAIL",
+                        severity=r["severity"],
+                        subject=subj,
+                        location=loc,
+                        detection=det,
+                        title=r["title"],
+                        message=r["message"],
+                        remediation=r["remediation"],
+                        snippet=asset.snippet,
+                        references=r["references"],
+                    )
+                else:
+                    mode_lbl = f"-{asset.mode}" if asset.mode else ""
+                    self._add_finding(
+                        rule_id="fips-alg:aes",
+                        aoc_str="AOC-03: Weak Encryption Check",
+                        controls=["SC-13", "SC-28(1)"],
+                        determination="PASS",
+                        determination_detail="CONFORMANT_INDICATOR",
+                        subject=subj,
+                        location=loc,
+                        detection=det,
+                        title=f"Approved symmetric cipher: AES{mode_lbl}",
+                        message=f"{asset.api} invokes AES{mode_lbl} (FIPS 197 / SP 800-38).",
+                        snippet=asset.snippet,
+                        references=["FIPS 197", "NIST SP 800-38D"],
+                    )
+                continue
+
+            if asset.name in ciphers and asset.name != "aes":
+                r = ciphers[asset.name]
+                self._add_finding(
+                    rule_id=r["rule_id"],
+                    aoc_str=r["aoc"],
+                    controls=r["controls"],
+                    determination="FAIL",
+                    severity=r["severity"],
+                    subject=subj,
+                    location=loc,
+                    detection=det,
+                    title=r["title"],
+                    message=r["message"],
+                    remediation=r["remediation"],
+                    snippet=asset.snippet,
+                    references=r["references"],
+                )
+                continue
+
+            # 5. Asymmetric & parameter checks (RSA, DSA, DH, EC, PBKDF2, PRNG)
+            if asset.name == "rsa":
+                r = params["rsa_min_bits"]
+                if asset.key_bits is not None and asset.key_bits < r["min_bits"]:
+                    self._add_finding(
+                        rule_id=r["rule_id"],
+                        aoc_str=r["aoc"],
+                        controls=r["controls"],
+                        determination="FAIL",
+                        severity=r["severity"],
+                        subject=subj,
+                        location=loc,
+                        detection=det,
+                        title=f"{r['title']} ({asset.key_bits} bits)",
+                        message=r["message"],
+                        remediation=r["remediation"],
+                        snippet=asset.snippet,
+                        references=r["references"],
+                    )
+                elif asset.key_bits is not None:
+                    self._add_finding(
+                        rule_id="fips-alg:rsa",
+                        aoc_str="AOC-03: Weak Encryption Check",
+                        controls=["SC-12", "SC-13"],
+                        determination="PASS",
+                        determination_detail="CONFORMANT_INDICATOR",
+                        subject=subj,
+                        location=loc,
+                        detection=det,
+                        title=f"Approved RSA modulus size ({asset.key_bits} bits)",
+                        message=f"{asset.api} generates {asset.key_bits}-bit RSA key (>= 2048 bits).",
+                        snippet=asset.snippet,
+                        references=["FIPS 186-5 §5.1"],
+                    )
+                continue
+
+            if asset.name == "dh":
+                r = params["dh_min_bits"]
+                if asset.key_bits is not None and asset.key_bits < r["min_bits"]:
+                    self._add_finding(
+                        rule_id=r["rule_id"],
+                        aoc_str=r["aoc"],
+                        controls=r["controls"],
+                        determination="FAIL",
+                        severity=r["severity"],
+                        subject=subj,
+                        location=loc,
+                        detection=det,
+                        title=f"{r['title']} ({asset.key_bits} bits)",
+                        message=r["message"],
+                        remediation=r["remediation"],
+                        snippet=asset.snippet,
+                        references=r["references"],
+                    )
+                continue
+
+            if asset.name == "dsa":
+                r = params["dsa_disallowed"]
+                self._add_finding(
+                    rule_id=r["rule_id"],
+                    aoc_str=r["aoc"],
+                    controls=r["controls"],
+                    determination="FAIL",
+                    severity=r["severity"],
+                    subject=subj,
+                    location=loc,
+                    detection=det,
+                    title=r["title"],
+                    message=r["message"],
+                    remediation=r["remediation"],
+                    snippet=asset.snippet,
+                    references=r["references"],
+                )
+                continue
+
+            if asset.name in ("ecdsa", "ed25519", "ed448", "ecdh") and asset.curve:
+                ec_pol = params["ecc_curves"]
+                c_lc = asset.curve.lower()
+                if c_lc in ec_pol["approved"]:
+                    self._add_finding(
+                        rule_id=f"fips-alg:{asset.name}",
+                        aoc_str="AOC-03: Weak Encryption Check",
+                        controls=["SC-12", "SC-13"],
+                        determination="PASS",
+                        determination_detail="CONFORMANT_INDICATOR",
+                        subject=subj,
+                        location=loc,
+                        detection=det,
+                        title=f"Approved elliptic curve / EdDSA parameter: {asset.curve}",
+                        message=f"{asset.api} uses NIST-approved curve {asset.curve} (FIPS 186-5).",
+                        snippet=asset.snippet,
+                        references=["FIPS 186-5"],
+                    )
+                elif c_lc in ec_pol["legacy_review"]:
+                    self._add_finding(
+                        rule_id="fips-param:ecc-p224-review",
+                        aoc_str="AOC-03: Weak Encryption Check",
+                        controls=["SC-12", "SC-13"],
+                        determination="NEEDS_REVIEW",
+                        severity="INFO",
+                        subject=subj,
+                        location=loc,
+                        detection=det,
+                        title=f"Legacy 112-bit elliptic curve requires horizon review: {asset.curve}",
+                        message="P-224 provides 112-bit security strength; NIST SP 800-131A transitions favor >= 128-bit curves (P-256/P-384).",
+                        remediation="Prefer P-256 or P-384 for new key pairs.",
+                        snippet=asset.snippet,
+                        references=["NIST SP 800-131A Rev. 2", "FIPS 186-5"],
+                    )
+                else:
+                    r = ec_pol["disallowed_rule"]
+                    self._add_finding(
+                        rule_id=r["rule_id"],
+                        aoc_str=r["aoc"],
+                        controls=r["controls"],
+                        determination="FAIL",
+                        severity=r["severity"],
+                        subject=subj,
+                        location=loc,
+                        detection=det,
+                        title=f"{r['title']}: {asset.curve}",
+                        message=r["message"],
+                        remediation=r["remediation"],
+                        snippet=asset.snippet,
+                        references=r["references"],
+                    )
+                continue
+
+            if asset.name == "pbkdf2":
+                r = params["pbkdf2_min_iterations"]
+                iters = asset.extra.get("iterations")
+                static_salt = asset.extra.get("static_salt", False)
+                if (iters is not None and iters < r["min_iterations"]) or static_salt:
+                    self._add_finding(
+                        rule_id=r["rule_id"],
+                        aoc_str=r["aoc"],
+                        controls=r["controls"],
+                        determination="FAIL",
+                        severity=r["severity"],
+                        subject=subj,
+                        location=loc,
+                        detection=det,
+                        title=r["title"],
+                        message=r["message"],
+                        remediation=r["remediation"],
+                        snippet=asset.snippet,
+                        references=r["references"],
+                    )
+                else:
+                    self._add_finding(
+                        rule_id="fips-alg:pbkdf2",
+                        aoc_str="AOC-03: Weak Encryption Check",
+                        controls=["SC-12", "SC-13"],
+                        determination="PASS",
+                        determination_detail="CONFORMANT_INDICATOR",
+                        subject=subj,
+                        location=loc,
+                        detection=det,
+                        title="Approved PBKDF2 key derivation invocation",
+                        message="PBKDF2 invoked with compliant or dynamic iteration/salt parameters (SP 800-132).",
+                        snippet=asset.snippet,
+                        references=["NIST SP 800-132"],
+                    )
+                continue
+
+            if asset.name == "unapproved-prng":
+                r = params["non_approved_rng"]
+                self._add_finding(
+                    rule_id=r["rule_id"],
+                    aoc_str=r["aoc"],
+                    controls=r["controls"],
+                    determination="FAIL",
+                    severity=r["severity"],
+                    subject=subj,
+                    location=loc,
+                    detection=det,
+                    title=r["title"],
+                    message=f"{r['message']} ({asset.api})",
+                    remediation=r["remediation"],
+                    snippet=asset.snippet,
+                    references=r["references"],
+                )
+            elif asset.name == "drbg":
+                self._add_finding(
+                    rule_id="fips-alg:drbg",
+                    aoc_str="AOC-03: Weak Encryption Check",
+                    controls=["SC-13"],
+                    determination="PASS",
+                    determination_detail="CONFORMANT_INDICATOR",
+                    subject=subj,
+                    location=loc,
+                    detection=det,
+                    title=f"CSPRNG / DRBG interface invoked ({asset.api})",
+                    message=f"{asset.api} delegates random bit generation to the OS/runtime CSPRNG.",
+                    snippet=asset.snippet,
+                    references=["NIST SP 800-90A Rev. 1"],
+                )
+
+    # ------------------------------------------------------------------
+    # Phase 4 Dependency -> CMVP Module Mapping
+    # ------------------------------------------------------------------
+    def _scoped_signals_for_manifest(self, manifest_path: str) -> List[Dict[str, str]]:
+        """
+        Scopes approved-mode and container linkage evidence to the component directory tree
+        owning `manifest_path`, while allowing appliance/host `/etc/` OS configs to act as
+        deployment-level Operational Environment evidence across components (`H7`).
+        """
+        m_dir = PurePosixPath(manifest_path.replace("\\", "/").lstrip("./")).parent
+        has_local_dockerfile = False
+        if m_dir != PurePosixPath("."):
+            for r in self.mode_signal_records:
+                r_name_lc = PurePosixPath(r["path"]).name.lower() if r["path"] else ""
+                if (
+                    r["flag"] == "os_fips_image"
+                    or "dockerfile" in r_name_lc
+                    or r_name_lc == "containerfile"
+                ):
+                    s_dir = PurePosixPath(r["path"]).parent if r["path"] else PurePosixPath(".")
+                    if s_dir == m_dir or m_dir in s_dir.parents:
+                        has_local_dockerfile = True
+                        break
+
+        in_scope: List[Dict[str, str]] = []
+        for r in self.mode_signal_records:
+            flg = r["flag"]
+            s_path = PurePosixPath(r["path"]) if r["path"] else PurePosixPath(".")
+            s_dir = s_path.parent
+            s_parts_lc = tuple(p.lower() for p in s_path.parts)
+            is_pip_conf_etc = (
+                s_path.name.lower() == "pip.conf"
+                and (
+                    (len(s_parts_lc) >= 2 and s_parts_lc[0] == "etc")
+                    or ("etc" in s_parts_lc[:-1] and "rootfs" in s_parts_lc[:-1])
+                )
+            )
+            is_container_sig = (
+                (
+                    flg in ("os_fips_image", "dockerfile_python_system_openssl", "dockerfile_python_pypi_wheel")
+                    or "dockerfile" in s_path.name.lower()
+                )
+                and not is_pip_conf_etc
+            )
+            is_etc_os_sig = ("etc" in s_path.parts) and not is_container_sig
+
+            if is_etc_os_sig:
+                in_scope.append(r)
+            elif is_container_sig:
+                if m_dir == PurePosixPath("."):
+                    if s_dir == PurePosixPath("."):
+                        in_scope.append(r)
+                else:
+                    if s_dir == m_dir or m_dir in s_dir.parents or (s_dir == PurePosixPath(".") and not has_local_dockerfile):
+                        in_scope.append(r)
+            else:
+                if m_dir == PurePosixPath(".") or s_dir == m_dir or m_dir in s_dir.parents or s_dir == PurePosixPath("."):
+                    in_scope.append(r)
+        return in_scope
+
+    def _evaluate_dependencies_and_cmvp(self) -> None:
+        certs_db = self.cmvp.get("certificates", {})
+        mappings = self.cmvp.get("module_mappings", [])
+        crypto_scanner = CryptoScanner(self.crypto_catalog)
+        dep_findings = crypto_scanner.evaluate(self.dependencies)
+
+        for df in dep_findings:
+            self.ws_scanner.ecosystems_seen.add(df.ecosystem)
+            matched_mapping = self._match_cmvp_mapping(df.name, df.version, df.ecosystem, mappings)
+            loc = {
+                "kind": "file" if df.ecosystem == "system" else "manifest",
+                "path": df.source_file.replace("\\", "/").lstrip("./"),
+            }
+            det_method = "binary" if df.ecosystem == "system" else "manifest"
+            has_ver = df.version != "Unknown"
+            subj: Dict[str, Any] = {"kind": "module", "name": df.name.lower(), "ecosystem": df.ecosystem}
+            if has_ver:
+                subj["version"] = df.version
+
+            if matched_mapping:
+                cert_ids = matched_mapping.get("cert_numbers", [])
+                cert_objs = [certs_db[cid] for cid in cert_ids if cid in certs_db]
+                active_140_3 = [c for c in cert_objs if c.get("standard") == "FIPS 140-3" and c.get("status") == "Active"]
+                hist_140_2 = [c for c in cert_objs if c.get("standard") == "FIPS 140-2" or c.get("status") == "Historical"]
+
+                scoped_recs = self._scoped_signals_for_manifest(loc["path"])
+                scoped_flags = {r["flag"] for r in scoped_recs}
+                scoped_evid_by_flag: Dict[str, List[str]] = {}
+                for r in scoped_recs:
+                    scoped_evid_by_flag.setdefault(r["flag"], []).append(r["tag"])
+
+                req_signals = set(matched_mapping.get("required_mode_signals", []))
+                matched_pos = req_signals & scoped_flags
+                evid_tags: List[str] = []
+                for flg in sorted(matched_pos):
+                    for t in scoped_evid_by_flag.get(flg, []):
+                        if t not in evid_tags:
+                            evid_tags.append(t)
+
+                # For PyCA cryptography, require dynamic/system OpenSSL linkage rather than static PyPI wheels
+                if matched_mapping.get("id") == "cryptography-pyca":
+                    if "dockerfile_python_pypi_wheel" in scoped_flags and "dockerfile_python_system_openssl" not in scoped_flags:
+                        matched_pos = set()
+                        evid_tags = []
+                    elif "dockerfile_python_system_openssl" in scoped_flags and matched_pos:
+                        for t in scoped_evid_by_flag.get("dockerfile_python_system_openssl", []):
+                            if t not in evid_tags:
+                                evid_tags.append(t)
+
+                # Check if explicit disabled signal contradicts this module in scope
+                explicitly_disabled = False
+                for pos_flag, neg_flag in CONFLICTING_MODE_FLAGS.items():
+                    if pos_flag in req_signals and neg_flag in scoped_flags:
+                        explicitly_disabled = True
+                        evid_tags.extend(scoped_evid_by_flag.get(neg_flag, []))
+
+                if not active_140_3 and hist_140_2:
+                    c0 = hist_140_2[0]
+                    determination = "FAIL"
+                    detail = "FAIL_HISTORICAL_CERT"
+                    sev: Optional[str] = "HIGH"
+                    title = f"Historical FIPS 140-2 module certificate only: {df.name} ({df.version})"
+                    msg = (
+                        f"'{df.name}' ({df.version}) maps only to {c0['standard']} cert #{c0['cert_number']} "
+                        f"({c0['module_name']}), which moved to Historical status on {c0.get('sunset_date', '2026-09-21')}. "
+                        f"{matched_mapping.get('condition_note', '')}"
+                    )
+                elif explicitly_disabled:
+                    c0 = active_140_3[0]
+                    determination = "FAIL"
+                    detail = "APPROVED_MODE_DISABLED"
+                    sev = "HIGH"
+                    title = f"Capable module present while approved FIPS mode is disabled: {df.name} ({df.version})"
+                    msg = (
+                        f"'{df.name}' ({df.version}) can leverage {c0['module_name']} (cert #{c0['cert_number']}), "
+                        "but workspace configuration explicitly leaves FIPS mode disabled."
+                    )
+                elif active_140_3 and matched_pos:
+                    c0 = active_140_3[0]
+                    determination = "PASS"
+                    detail = "CONFORMANT_INDICATOR"
+                    sev = None
+                    title = f"CMVP-validated module alignment & approved-mode intent: {df.name} ({df.version})"
+                    msg = (
+                        f"'{df.name}' ({df.version}) aligns with Active FIPS 140-3 cert #{c0['cert_number']} "
+                        f"({c0['module_name']}) with static approved-mode configuration evidence ({', '.join(evid_tags)}). "
+                        "Runtime Operational Environment verification remains required."
+                    )
+                else:
+                    c0 = active_140_3[0] if active_140_3 else {}
+                    determination = "CANNOT_DETERMINE_STATICALLY"
+                    detail = "CAPABLE_IF_CONFIGURED"
+                    sev = "INFO"
+                    title = f"Capable cryptographic dependency lacks static approved-mode evidence: {df.name} ({df.version})"
+                    msg = (
+                        f"'{df.name}' ({df.version}) can bind to {c0.get('module_name', 'a validated module')} "
+                        f"(cert #{c0.get('cert_number', 'N/A')}), but static source/manifests do not prove approved-mode activation. "
+                        f"{matched_mapping.get('condition_note', '')}"
+                    )
+
+                fips_ext: Dict[str, Any] = {
+                    "fips_status": (
+                        "VALIDATED_MODULE"
+                        if determination == "PASS"
+                        else ("HISTORICAL" if detail == "FAIL_HISTORICAL_CERT" else df.fips_status)
+                    ),
+                }
+                if c0:
+                    fips_ext["module_name"] = c0["module_name"]
+                    fips_ext["cmvp_cert"] = c0["cert_number"]
+                    fips_ext["cert_standard"] = c0["standard"]
+                    fips_ext["cert_status"] = c0["status"]
+                    oes = c0.get("tested_operational_environments", [])
+                    if oes:
+                        fips_ext["operational_environment"] = "; ".join(oes[:2])
+                if evid_tags:
+                    fips_ext["approved_mode_evidence"] = evid_tags
+
+                self.cmvp_mappings.append({
+                    "dependency": df.name,
+                    "version": df.version,
+                    "ecosystem": df.ecosystem,
+                    "manifest": df.source_file,
+                    "determination": determination,
+                    "determination_detail": detail,
+                    "certificates": cert_objs,
+                    "approved_mode_evidence": evid_tags,
+                    "condition_note": matched_mapping.get("condition_note", ""),
+                })
+
+                self._add_finding(
+                    rule_id=f"fips-cmvp:{matched_mapping['id']}",
+                    aoc_str="AOC-12: Lack of FIPS Mode" if detail != "FAIL_HISTORICAL_CERT" else "AOC-09: Crypto Dependencies on Unsupported Libraries",
+                    controls=["SC-13", "IA-7"],
+                    determination=determination,
+                    determination_detail=detail,
+                    severity=sev,
+                    subject=subj,
+                    location=loc,
+                    detection={"method": det_method, "confidence": "HIGH" if has_ver else "MEDIUM"},
+                    title=title,
+                    message=msg.strip(),
+                    remediation=df.remediation if determination in ("FAIL", "WARN") else None,
+                    references=["NIST FIPS 140-3", "NIST SP 800-53 Rev. 5 SC-13"],
+                    fips_ext=fips_ext,
+                )
+            else:
+                # Unvalidated or unpinned dependency not matching any CMVP certificate
+                det = "NEEDS_REVIEW" if df.status == "WARN_UNVERIFIED" else "FAIL"
+                detail = "WARN_UNVERIFIED" if df.status == "WARN_UNVERIFIED" else "NOT_VALIDATED"
+                sev_unval = "INFO" if det == "NEEDS_REVIEW" else (df.severity if df.severity in ("CRITICAL", "HIGH") else "MEDIUM")
+                self.cmvp_mappings.append({
+                    "dependency": df.name,
+                    "version": df.version,
+                    "ecosystem": df.ecosystem,
+                    "manifest": df.source_file,
+                    "determination": det,
+                    "determination_detail": detail,
+                    "certificates": [],
+                    "approved_mode_evidence": [],
+                    "condition_note": df.description,
+                })
+                self._add_finding(
+                    rule_id=f"fips-cmvp:unvalidated:{df.rule_key}",
+                    aoc_str="AOC-09: Crypto Dependencies on Unsupported Libraries",
+                    controls=["SC-13"],
+                    determination=det,
+                    determination_detail=detail,
+                    severity=sev_unval,
+                    subject=subj,
+                    location=loc,
+                    detection={"method": det_method, "confidence": "HIGH" if has_ver else "MEDIUM"},
+                    title=f"No NIST CMVP validation certificate for dependency: {df.name} ({df.version})"[:200],
+                    message=df.description,
+                    remediation=df.remediation,
+                    references=["NIST FIPS 140-3", "NIST SP 800-53 Rev. 5 SC-13"],
+                    fips_ext={"fips_status": "NOT_VALIDATED"},
+                )
+
+    @staticmethod
+    def _match_cmvp_mapping(
+        name: str,
+        version: str,
+        ecosystem: str,
+        mappings: List[Dict[str, Any]],
+    ) -> Optional[Dict[str, Any]]:
+        return match_cmvp_mapping(name, version, ecosystem, mappings)
+
+    def _add_finding(
+        self,
+        rule_id: str,
+        aoc_str: str,
+        controls: Sequence[str],
+        determination: str,
+        subject: Dict[str, Any],
+        location: Dict[str, Any],
+        detection: Dict[str, Any],
+        title: str,
+        message: str,
+        determination_detail: Optional[str] = None,
+        severity: Optional[str] = None,
+        remediation: Optional[str] = None,
+        snippet: str = "",
+        references: Optional[Sequence[str]] = None,
+        fips_ext: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        fid = make_finding_id(
+            "fipsdisc",
+            rule_id,
+            location.get("path", ""),
+            location.get("line_start"),
+            f"{subject.get('name', '')}:{subject.get('version', '')}",
+        )
+        rec: Dict[str, Any] = {
+            "finding_id": fid,
+            "rule_id": rule_id,
+            "aoc": split_aoc(aoc_str, default_id="AOC-12"),
+            "controls": list(dict.fromkeys(controls)),
+            "determination": determination,
+            "subject": subject,
+            "location": location,
+            "detection": detection,
+            "title": title[:200],
+            "message": message,
+        }
+        if determination_detail:
+            rec["determination_detail"] = determination_detail
+        if severity:
+            rec["severity"] = severity
+        elif determination in ("FAIL", "WARN"):
+            rec["severity"] = "MEDIUM"
+        if remediation:
+            rec["remediation"] = remediation
+        elif determination in ("FAIL", "WARN"):
+            rec["remediation"] = "Remediate cryptographic usage to use a CMVP-validated module and approved algorithm."
+
+        ev: Dict[str, Any] = {}
+        if snippet:
+            ev["snippet"] = _redact_snippet(snippet)
+        if references:
+            ev["references"] = list(references)
+        if ev:
+            rec["evidence"] = ev
+
+        if fips_ext:
+            rec["extensions"] = {"fips": fips_ext}
+
+        self.findings.append(rec)
+
+    # ------------------------------------------------------------------
+    # Deliverable Builders (Schema JSON, CycloneDX 1.6 CBOM, SARIF, Markdown)
+    # ------------------------------------------------------------------
+    def _target_metadata(self) -> Dict[str, str]:
+        for pname in ("bundle_provenance.json", "ami_provenance.json"):
+            p = self.workspace_root / pname
+            if p.is_file():
+                try:
+                    d = json.loads(p.read_text(encoding="utf-8"))
+                    ident = d.get("target_identifier") or d.get("bundle_identifier") or d.get("ami_identifier") or self.workspace_root.name
+                    res: Dict[str, str] = {"identifier": str(ident), "provenance_file": pname}
+                    c = d.get("commit_sha") or d.get("commit_metadata", {}).get("commit_hash")
+                    if c and c != "UNKNOWN":
+                        res["commit"] = str(c)
+                    ref = d.get("checked_out_ref")
+                    if isinstance(ref, str) and ref.strip():
+                        res["checked_out_ref"] = ref.strip()
+                    return res
+                except Exception:
+                    pass
+        return {"identifier": self.workspace_root.name or "workspace"}
+
+    def _default_evidence_slug(self) -> str:
+        """
+        Builds a deterministic human-readable evidence folder slug:
+        `<bundle-stem>@<ref>` when `bundle_provenance.json` identifies the bundle and checked-out ref.
+        """
+        bp = self.workspace_root / "bundle_provenance.json"
+        if bp.is_file():
+            try:
+                d = json.loads(bp.read_text(encoding="utf-8"))
+                src_path = str(d.get("bundle_source_path") or "").strip()
+                checked_ref = str(d.get("checked_out_ref") or "").strip()
+                stem = re.sub(r"\.bundle$", "", Path(src_path).name, flags=re.IGNORECASE) if src_path else ""
+                if stem and checked_ref:
+                    raw_slug = f"{stem}@{checked_ref}"
+                elif stem:
+                    raw_slug = stem
+                else:
+                    raw_slug = self._target_metadata()["identifier"]
+                return re.sub(r"[^A-Za-z0-9.@_-]+", "_", raw_slug).strip("_") or "fips"
+            except Exception:
+                pass
+        return re.sub(r"[^A-Za-z0-9.@_-]+", "_", self._target_metadata()["identifier"]).strip("_") or "fips"
+
+    def _limitations_list(self) -> List[str]:
+        lims = [
+            "Static source, manifest, and configuration inspection demonstrates configuration intent only; runtime verification on the deployed host/container is required to confirm FIPS provider self-tests and Operational Environment (OE) alignment.",
+            "Python files are analyzed via the Python 'ast' module; Go, Java/Kotlin, JS/TS, C/C++, Rust, and C# files are analyzed with comment-stripping lexical detectors that do not resolve cross-file constants or dynamic reflection.",
+        ]
+        go_signal_kinds = (
+            SignalKind.GO_FIPS_ENABLED,
+            SignalKind.GO_FIPS_PERMISSIVE_ON,
+            SignalKind.GO_FIPS_DISABLED,
+            SignalKind.GO_BORINGCRYPTO_ENABLED,
+            SignalKind.GO_MOD_VERSION_LEGACY,
+            SignalKind.GO_FIPS140_BUILD_VALIDATED,
+            SignalKind.GO_FIPS140_BUILD_UNVALIDATED,
+            SignalKind.GO_BORINGCRYPTO_CGO_DISABLED,
+        )
+        if (
+            self.ws_scanner.profile_file_counts.get("go", 0) > 0
+            or "go" in self.ws_scanner.ecosystems_seen
+            or any(s.get("kind") in go_signal_kinds for s in self.ws_scanner.config_signals)
+        ):
+            lims.append(
+                "Go native Cryptographic Module (fips140=only) maps to Active NIST FIPS 140-3 Certificate #5247 "
+                "(v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module "
+                "version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on "
+                "the deployed host."
+            )
+        if any(s.get("provider_type") == "sunpkcs11-nss-fips" for s in self.ws_scanner.config_signals):
+            lims.append(
+                "Java SunPKCS11-NSS-FIPS configuration cannot statically verify that the underlying NSS database "
+                "is initialized in FIPS mode."
+            )
+        node_signal_kinds = (
+            SignalKind.NODE_FIPS_ENABLED,
+            SignalKind.NODE_FIPS_MUTABLE_ENABLED,
+            SignalKind.NODE_FIPS_DISABLED,
+            SignalKind.NODE_OPENSSL_CONF,
+        )
+        if (
+            self.ws_scanner.profile_file_counts.get("node", 0) > 0
+            or bool(self.ws_scanner.ecosystems_seen & {"npm", "node", "nodejs", "javascript", "typescript"})
+            or any(s.get("kind") in node_signal_kinds for s in self.ws_scanner.config_signals)
+        ):
+            lims.append(
+                "Upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL "
+                "OS package; --force-fips and OPENSSL_CONF reflect static intent only."
+            )
+        python_signal_kinds = (
+            SignalKind.PYTHON_FIPS_MODE_UNENFORCED,
+            SignalKind.DOCKERFILE_PYTHON_SYSTEM_OPENSSL,
+            SignalKind.DOCKERFILE_PYTHON_PYPI_WHEEL,
+        )
+        if (
+            self.ws_scanner.surface_counts.get("python", 0) > 0
+            or self.ws_scanner.profile_file_counts.get("python", 0) > 0
+            or bool(self.ws_scanner.ecosystems_seen & {"python", "pypi"})
+            or any(s.get("kind") in python_signal_kinds for s in self.ws_scanner.config_signals)
+        ):
+            lims.append(
+                "Python standard library ssl and hashlib link OpenSSL independently of pyca/cryptography, "
+                "and alternative build tools (e.g., uv, poetry) may ignore pip.conf directives; verify "
+                "dynamic OpenSSL FIPS linkage in the runtime environment."
+            )
+        if self.staleness_warning:
+            lims.append(self.staleness_warning)
+        return lims
+
+    def files_inspected_summary(self) -> Dict[str, int]:
+        sc = self.ws_scanner.surface_counts
+        total = sc["python"] + sc["polyglot_source"] + sc["manifests"] + sc["deploy_iac"] + sc["os_config"]
+        return {
+            "total": total,
+            "workspace_files_total": self.ws_scanner.workspace_files_total,
+            "python": sc["python"],
+            "polyglot_source": sc["polyglot_source"],
+            "manifests": sc["manifests"],
+            "deploy_iac": sc["deploy_iac"],
+            "os_config": sc["os_config"],
+        }
+
+    @staticmethod
+    def _finding_language(finding: Dict[str, Any]) -> Optional[str]:
+        path = str(finding.get("location", {}).get("path") or "")
+        if path:
+            prof = profile_for_file(Path(path).name)
+            if prof is not None:
+                return prof.name
+        eco = str(finding.get("subject", {}).get("ecosystem") or "").strip().lower()
+        if eco in _ECOSYSTEM_TO_PROFILE:
+            return _ECOSYSTEM_TO_PROFILE[eco]
+        rid = str(finding.get("rule_id") or "")
+        for pfx, lang in _RULE_PREFIX_TO_LANGUAGE:
+            if rid.startswith(pfx):
+                return lang
+        return None
+
+    def build_languages_summary(self) -> List[Dict[str, Any]]:
+        """Builds deterministic per-language scope summary conforming to Schema v1.1.0 `scope.languages`."""
+        findings_by_lang: Dict[str, List[Dict[str, Any]]] = {p.name: [] for p in PROFILES}
+        for f in self.findings:
+            flang = self._finding_language(f)
+            if flang in findings_by_lang:
+                findings_by_lang[flang].append(f)
+
+        mappings_by_lang: Dict[str, List[Dict[str, Any]]] = {p.name: [] for p in PROFILES}
+        for m in self.cmvp_mappings:
+            mlang = _ECOSYSTEM_TO_PROFILE.get(str(m.get("ecosystem") or "").strip().lower())
+            if mlang in mappings_by_lang:
+                mappings_by_lang[mlang].append(m)
+
+        entries: List[Dict[str, Any]] = []
+        for profile in PROFILES:
+            lang = profile.name
+            files_cnt = int(self.ws_scanner.profile_file_counts.get(lang, 0))
+            lang_findings = findings_by_lang[lang]
+            lang_mappings = mappings_by_lang[lang]
+
+            counts: Dict[str, int] = {
+                "FAIL": 0,
+                "WARN": 0,
+                "NEEDS_REVIEW": 0,
+                "CANNOT_DETERMINE_STATICALLY": 0,
+                "PASS": 0,
+            }
+            for f in lang_findings:
+                det = str(f.get("determination") or "")
+                if det in counts:
+                    counts[det] += 1
+
+            mode_evid: List[str] = []
+            for flag in _LANGUAGE_POSITIVE_MODE_FLAGS.get(lang, ()):
+                for tag in self.mode_evidence_by_flag.get(flag, []):
+                    if tag not in mode_evid:
+                        mode_evid.append(tag)
+            for m in lang_mappings:
+                if m.get("determination") == "PASS":
+                    for tag in m.get("approved_mode_evidence", []):
+                        if tag not in mode_evid:
+                            mode_evid.append(tag)
+
+            if files_cnt == 0 and not lang_findings and not mode_evid and not lang_mappings:
+                continue
+
+            if lang_mappings:
+                note_parts: List[str] = []
+                for m in lang_mappings:
+                    certs = m.get("certificates", [])
+                    if certs:
+                        c0 = certs[0]
+                        st = "HISTORICAL" if m.get("determination_detail") == "FAIL_HISTORICAL_CERT" else c0.get("status", "Unknown")
+                        part = f"{m['dependency']} {m['version']} -> #{c0['cert_number']} ({c0['standard']} {st})"
+                    else:
+                        part = f"{m['dependency']} {m['version']} ({m.get('determination_detail', m['determination'])})"
+                    if part not in note_parts:
+                        note_parts.append(part)
+                cmvp_note = "; ".join(note_parts)
+            elif lang == "go" and mode_evid:
+                if (
+                    SignalKind.GO_BORINGCRYPTO_ENABLED in self.mode_flags
+                    and SignalKind.GO_FIPS_ENABLED not in self.mode_flags
+                    and SignalKind.GO_FIPS140_BUILD_VALIDATED not in self.mode_flags
+                ):
+                    cmvp_note = "BoringCrypto -> #4735 (FIPS 140-3 Active; verify cgo build & runtime OE)."
+                else:
+                    cmvp_note = "Go Cryptographic Module v1.0.0 -> #5247 (FIPS 140-3 Active; verify compiled GOFIPS140 version & runtime OE)."
+            else:
+                cmvp_note = "No manifest cryptographic module mapped (source/config inspection only)."
+
+            entries.append({
+                "language": lang,
+                "files_inspected": files_cnt,
+                "approved_mode_evidence": mode_evid,
+                "cmvp_status_note": cmvp_note,
+                "counts": counts,
+            })
+        return entries
+
+    def build_envelope(self) -> Dict[str, Any]:
+        catalogs = [
+            get_catalog_descriptor(self.policy_path),
+            get_catalog_descriptor(self.cmvp_path),
+            get_catalog_descriptor(self.crypto_catalog_path),
+        ]
+        for lang in sorted(self.profile_packs.keys()):
+            catalogs.append(get_catalog_descriptor(self.profile_packs[lang].path))
+        envelope: Dict[str, Any] = {
+            "schema_version": "1.1.0",
+            "engine": {
+                "name": ENGINE_NAME,
+                "version": ENGINE_VERSION,
+                "catalogs": catalogs,
+            },
+            "generated_at": utc_now_iso(),
+            "target": self._target_metadata(),
+            "scope": {
+                "assessed_controls": ASSESSED_CONTROLS,
+                "assessed_aocs": ASSESSED_AOCS,
+                "ecosystems": sorted(self.ws_scanner.ecosystems_seen),
+                "limitations": self._limitations_list(),
+                "files_inspected": self.files_inspected_summary(),
+                "languages": self.build_languages_summary(),
+            },
+            "findings": self.findings,
+        }
+        errs = validate_finding_envelope(envelope)
+        if errs:
+            raise ValueError(f"Internal schema invariant violation in FIPSDiscovery: {errs[:3]}")
+        return envelope
+
+    def _assessment_result(self) -> AssessmentResult:
+        """Constructs a frozen read-only `AssessmentResult` snapshot for deliverable builders."""
+        envelope = self.build_envelope()
+        scope = envelope["scope"]
+        return AssessmentResult(
+            engine_name=ENGINE_NAME,
+            engine_version=ENGINE_VERSION,
+            workspace_root=self.workspace_root,
+            envelope=envelope,
+            findings=tuple(self.findings),
+            assets=tuple(self.ws_scanner.assets),
+            config_signals=tuple(self.ws_scanner.config_signals),
+            cmvp_mappings=tuple(self.cmvp_mappings),
+            mode_flags=frozenset(self.mode_flags),
+            target_metadata=envelope["target"],
+            staleness_warning=self.staleness_warning,
+            cmvp_integrity=self.cmvp_integrity,
+            cmvp_catalog=self.cmvp,
+            files_inspected=scope["files_inspected"],
+            languages_summary=tuple(scope["languages"]),
+            limitations=tuple(scope["limitations"]),
+            default_evidence_slug=self._default_evidence_slug(),
+        )
+
+    def build_cbom_cyclonedx(self) -> Dict[str, Any]:
+        """Emits a CycloneDX 1.6 Cryptographic Bill of Materials (`cbom.cdx.json`)."""
+        return fips_deliverables.build_cbom_cyclonedx(self._assessment_result())
+
+    def build_sarif(self) -> Dict[str, Any]:
+        """Emits SARIF 2.1.0 for actionable assessment findings (`FAIL`, `WARN`, `NEEDS_REVIEW`, `CANNOT_DETERMINE_STATICALLY`)."""
+        return fips_deliverables.build_sarif(self._assessment_result())
+
+    def build_cmvp_mapping_markdown(self) -> str:
+        """Generates `cmvp_mapping.md` without using 'compliant' or 'certified' claims."""
+        return fips_deliverables.build_cmvp_mapping_markdown(self._assessment_result())
+
+    def build_assessment_markdown(self) -> str:
+        """Generates `fips_assessment.md` executive and technical conformance report."""
+        return fips_deliverables.build_assessment_markdown(self._assessment_result())
+
+    def build_provenance(self) -> Dict[str, Any]:
+        """Builds `fips_provenance.json` chain-of-custody metadata."""
+        return fips_deliverables.build_provenance(self._assessment_result())
+
+    def build_terminal_preview(self, evidence_dir: Optional[Path] = None, dry_run: bool = False) -> str:
+        """Renders the human-readable terminal assessment summary."""
+        return fips_deliverables.build_terminal_preview(
+            self._assessment_result(),
+            evidence_dir=evidence_dir,
+            dry_run=dry_run,
+        )
+
+    def write_deliverables(self, evidence_dir: Path) -> List[str]:
+        """Writes all 6 FIPS assessment deliverables and seals `sha256sum` in `evidence_dir`."""
+        return fips_deliverables.write_deliverables(self._assessment_result(), evidence_dir)
+
+
+# ==============================================================================
+# CLI ENTRY POINT
+# ==============================================================================
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="grc fips",
+        description="Static FIPS 140-3 Cryptographic Discovery, Algorithm Policy, CMVP & CBOM Engine",
+    )
+    parser.add_argument(
+        "-w", "--workspace",
+        default=".",
+        help="Path to unpacked bundle, local source checkout, or cold-mounted rootfs (default: .)",
+    )
+    parser.add_argument(
+        "-e", "--evidence",
+        default=None,
+        help="Output directory for the 6 FIPS deliverables + sha256sum (default: artifacts/pick-up/<timestamp>_fips)",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Preview assessment findings in terminal without writing files to disk.",
+    )
+    parser.add_argument(
+        "-f", "--format",
+        choices=["all", "terminal", "json", "markdown", "sarif", "cbom", "cmvp"],
+        default="all",
+        help="Output mode: 'all' writes full deliverable package (unless --dry-run); single format prints or writes -o.",
+    )
+    parser.add_argument(
+        "-o", "--output",
+        default=None,
+        help="Optional single-file output path when using --format json|markdown|sarif|cbom|cmvp.",
+    )
+    parser.add_argument("--policy", default=None, help="Custom path to fips_algorithm_policy.json")
+    parser.add_argument("--cmvp-catalog", default=None, help="Custom path to cmvp_catalog.json")
+    parser.add_argument("--crypto-catalog", default=None, help="Custom path to crypto_catalog.json")
+    parser.add_argument(
+        "--profiles-dir",
+        default=None,
+        help="Custom directory containing declarative language profile rule packs (default: rules/profiles/).",
+    )
+    parser.add_argument(
+        "--staleness-days",
+        type=int,
+        default=None,
+        help="Override CMVP snapshot staleness warning threshold in days (default: 90).",
+    )
+    parser.add_argument(
+        "--allow-empty",
+        action="store_true",
+        help="Write/seal deliverables and return exit code 0 even when 0 assessable files are found in the workspace.",
+    )
+    parser.add_argument(
+        "--fail-on",
+        choices=["FAIL", "NEEDS_REVIEW", "never"],
+        default="never",
+        help="Exit non-zero when matching findings exist ('FAIL', 'NEEDS_REVIEW', or 'never' [default]).",
+    )
+    return parser
+
+
+def _compute_exit_code(envelope: Dict[str, Any], allow_empty: bool, fail_on: str) -> int:
+    fi_total = envelope.get("scope", {}).get("files_inspected", {}).get("total", 0)
+    if fi_total == 0 and not allow_empty:
+        return 2
+    dets = {str(f.get("determination") or "") for f in envelope.get("findings", [])}
+    if fail_on == "FAIL" and (dets & {"FAIL", "WARN"}):
+        return 1
+    if fail_on == "NEEDS_REVIEW" and (dets & {"FAIL", "WARN", "NEEDS_REVIEW", "CANNOT_DETERMINE_STATICALLY"}):
+        return 1
+    return 0
+
+
+def _next_available_evidence_dir(base_dir: Path) -> Path:
+    """Appends `_2`, `_3`, ... if an auto-generated evidence folder already exists (`M8`)."""
+    if not base_dir.exists():
+        return base_dir
+    suffix = 2
+    while True:
+        cand = base_dir.parent / f"{base_dir.name}_{suffix}"
+        if not cand.exists():
+            return cand
+        suffix += 1
+
+
+def main() -> None:
+    parser = build_parser()
+    args = parser.parse_args()
+
+    ws = Path(args.workspace).resolve()
+    if not ws.exists():
+        print(f"[FATAL] Workspace path does not exist: {ws}", file=sys.stderr)
+        sys.exit(1)
+    if not ws.is_dir():
+        if ws.name.lower().endswith(".bundle"):
+            print(
+                f"[FATAL] Workspace path is a Git bundle file, not a directory: {ws}\n"
+                f"        Restore the bundle first: ./grc bundle restore {ws} -w ./ephemeral_workspace -r <tag> -f --read-only",
+                file=sys.stderr,
+            )
+        else:
+            print(f"[FATAL] Workspace path is not a directory: {ws}", file=sys.stderr)
+        sys.exit(1)
+
+    try:
+        engine = FIPSAssessmentEngine(
+            workspace_root=ws,
+            policy_path=Path(args.policy) if args.policy else None,
+            cmvp_path=Path(args.cmvp_catalog) if args.cmvp_catalog else None,
+            crypto_catalog_path=Path(args.crypto_catalog) if args.crypto_catalog else None,
+            staleness_days=args.staleness_days,
+            profiles_dir=Path(args.profiles_dir) if args.profiles_dir else None,
+        )
+        envelope = engine.run()
+    except (ValueError, OSError) as exc:
+        print(f"[FATAL] {exc}", file=sys.stderr)
+        sys.exit(1)
+    fi_info = envelope["scope"]["files_inspected"]
+    fi_total = fi_info["total"]
+    ws_total = fi_info.get("workspace_files_total", 0)
+    if fi_total == 0:
+        if ws_total == 0:
+            print(
+                f"[WARN] Workspace '{ws}' is empty (0 files found). "
+                "No assessable files found across Python, polyglot source, manifests, deploy/IaC, and OS config.",
+                file=sys.stderr,
+            )
+        else:
+            print(
+                f"[WARN] No assessable files found in workspace '{ws}' "
+                f"(0 assessable files among {ws_total} total workspace files).",
+                file=sys.stderr,
+            )
+
+    rc = _compute_exit_code(envelope, allow_empty=args.allow_empty, fail_on=args.fail_on)
+
+    if args.format != "all":
+        if args.format == "json":
+            rendered = json.dumps(envelope, indent=2)
+        elif args.format == "markdown":
+            rendered = engine.build_assessment_markdown()
+        elif args.format == "sarif":
+            rendered = json.dumps(engine.build_sarif(), indent=2)
+        elif args.format == "cbom":
+            rendered = json.dumps(engine.build_cbom_cyclonedx(), indent=2)
+        elif args.format == "cmvp":
+            rendered = engine.build_cmvp_mapping_markdown()
+        else:
+            rendered = engine.build_terminal_preview(dry_run=True)
+
+        if args.output and not args.dry_run:
+            if fi_total == 0 and not args.allow_empty:
+                print(
+                    "[WARN] Refusing to write empty-scope deliverable; pass --allow-empty to force.",
+                    file=sys.stderr,
+                )
+                sys.exit(rc)
+            out_p = Path(args.output).resolve()
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            out_p.write_text(rendered + ("\n" if not rendered.endswith("\n") else ""), encoding="utf-8")
+            print(f"[SUCCESS] FIPS deliverable written to: {out_p}")
+        else:
+            print(rendered)
+        if rc != 0:
+            sys.exit(rc)
+        return
+
+    if args.dry_run:
+        print(engine.build_terminal_preview(dry_run=True))
+        if rc != 0:
+            sys.exit(rc)
+        return
+
+    if fi_total == 0 and not args.allow_empty:
+        print(
+            "[WARN] Refusing to write or seal an empty evidence package; "
+            "pass --allow-empty to force writing an empty-scope package.",
+            file=sys.stderr,
+        )
+        print(engine.build_terminal_preview(dry_run=True))
+        sys.exit(rc)
+
+    if args.evidence:
+        ev_dir = Path(args.evidence).resolve()
+    else:
+        ts = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d_%H%M%S")
+        tgt_slug = engine._default_evidence_slug()
+        ev_dir = _next_available_evidence_dir(REPO_ROOT / "artifacts" / "pick-up" / f"{ts}_{tgt_slug}_fips")
+
+    written = engine.write_deliverables(ev_dir)
+    print(engine.build_terminal_preview(evidence_dir=ev_dir, dry_run=False))
+    print(f"[SUCCESS] Wrote {len(written)} FIPS assessment deliverables to: {ev_dir}")
+    for fname in written:
+        print(f"    - {fname}")
+    if rc != 0:
+        sys.exit(rc)
+
+
+if __name__ == "__main__":
+    main()

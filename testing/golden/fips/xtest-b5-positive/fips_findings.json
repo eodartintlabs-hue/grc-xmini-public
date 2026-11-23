@@ -1,0 +1,1854 @@
+{
+  "schema_version": "1.1.0",
+  "engine": {
+    "name": "FIPSDiscovery",
+    "catalogs": [
+      {
+        "path": "rules/fips_algorithm_policy.json",
+        "version": "1.0.0",
+        "sha256": "e8ae4880af3f1f0e2f55f565fadd87788cb0096d1756fffd6a62b44498d84823",
+        "last_updated": "2026-11-15"
+      },
+      {
+        "path": "rules/cmvp_catalog.json",
+        "version": "1.1.0",
+        "sha256": "ad725921075a91abe2902d901aa8dd6947be5c3b273e8dd685e2975bb7ca2f2d",
+        "last_updated": "2026-11-21"
+      },
+      {
+        "path": "rules/crypto_catalog.json",
+        "version": "1.1.0",
+        "sha256": "587b6e9bbd38c7f354e374c3b161a36eeaec2a586b5f4fddc0b75816a89a7e51",
+        "last_updated": "2026-11-15"
+      },
+      {
+        "path": "rules/profiles/go.json",
+        "version": "1.0.0",
+        "sha256": "11f281a16df6c700a0594f813a3d7d83348c45f743c37e3535cdae2792810406",
+        "last_updated": "2026-11-21"
+      },
+      {
+        "path": "rules/profiles/java.json",
+        "version": "1.0.0",
+        "sha256": "dbc9a2b7abe59eedce76e38ac2538df9e474600d14522c4939a87a032c3d6817",
+        "last_updated": "2026-11-21"
+      },
+      {
+        "path": "rules/profiles/node.json",
+        "version": "1.0.0",
+        "sha256": "1646fd73cfe5e35ce395a550db06de5a18c1c2cb61bf11d5232c56272c178ee6",
+        "last_updated": "2026-11-21"
+      }
+    ]
+  },
+  "target": {
+    "identifier": "<WS_NAME>"
+  },
+  "scope": {
+    "assessed_controls": [
+      "SC-13",
+      "SC-12",
+      "SC-8",
+      "SC-8(1)",
+      "SC-28",
+      "SC-28(1)",
+      "IA-7",
+      "SC-23",
+      "SI-7",
+      "SI-17",
+      "CM-6"
+    ],
+    "assessed_aocs": [
+      "AOC-03",
+      "AOC-05",
+      "AOC-09",
+      "AOC-12"
+    ],
+    "ecosystems": [
+      "cargo",
+      "go",
+      "java",
+      "maven",
+      "npm",
+      "nuget",
+      "pypi",
+      "python",
+      "rust",
+      "system"
+    ],
+    "limitations": [
+      "Static source, manifest, and configuration inspection demonstrates configuration intent only; runtime verification on the deployed host/container is required to confirm FIPS provider self-tests and Operational Environment (OE) alignment.",
+      "Python files are analyzed via the Python 'ast' module; Go, Java/Kotlin, JS/TS, C/C++, Rust, and C# files are analyzed with comment-stripping lexical detectors that do not resolve cross-file constants or dynamic reflection.",
+      "Go native Cryptographic Module (fips140=only) maps to Active NIST FIPS 140-3 Certificate #5247 (v1.0.0, Geomys LLC, sunset 2031-04-26), but static inspection cannot prove compiled binary module version (GOFIPS140=v1.0.0 vs. unpinned latest) or runtime Operational Environment (OE) alignment on the deployed host.",
+      "Upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package; --force-fips and OPENSSL_CONF reflect static intent only.",
+      "Python standard library ssl and hashlib link OpenSSL independently of pyca/cryptography, and alternative build tools (e.g., uv, poetry) may ignore pip.conf directives; verify dynamic OpenSSL FIPS linkage in the runtime environment."
+    ],
+    "files_inspected": {
+      "total": 19,
+      "workspace_files_total": 19,
+      "python": 1,
+      "polyglot_source": 6,
+      "manifests": 6,
+      "deploy_iac": 1,
+      "os_config": 5
+    },
+    "languages": [
+      {
+        "language": "python",
+        "files_inspected": 1,
+        "approved_mode_evidence": [
+          "pip.conf:pip-conf-no-binary",
+          "requirements.txt:no-binary-cryptography",
+          "conf/openssl.cnf:fips_activated",
+          "etc/crypto-policies/config:FIPS",
+          "src/approved.c:4",
+          "src/approved.c:5",
+          "Dockerfile:FROM cgr.dev/chainguard/python:latest-fips"
+        ],
+        "cmvp_status_note": "cryptography 42.0.5 -> #4282 (FIPS 140-3 Active)",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 8
+        }
+      },
+      {
+        "language": "go",
+        "files_inspected": 1,
+        "approved_mode_evidence": [
+          "src/approved.go:1",
+          "Dockerfile:3"
+        ],
+        "cmvp_status_note": "Go Cryptographic Module v1.0.0 -> #5247 (FIPS 140-3 Active; verify compiled GOFIPS140 version & runtime OE).",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 7
+        }
+      },
+      {
+        "language": "java",
+        "files_inspected": 1,
+        "approved_mode_evidence": [
+          "conf/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
+          "src/Approved.java:6"
+        ],
+        "cmvp_status_note": "bc-fips 2.0.0 -> #4743 (FIPS 140-3 Active)",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 6
+        }
+      },
+      {
+        "language": "node",
+        "files_inspected": 1,
+        "approved_mode_evidence": [
+          "Dockerfile:5",
+          "package.json:6"
+        ],
+        "cmvp_status_note": "No manifest cryptographic module mapped (source/config inspection only).",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 5
+        }
+      },
+      {
+        "language": "native",
+        "files_inspected": 1,
+        "approved_mode_evidence": [],
+        "cmvp_status_note": "No manifest cryptographic module mapped (source/config inspection only).",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 4
+        }
+      },
+      {
+        "language": "rust",
+        "files_inspected": 1,
+        "approved_mode_evidence": [
+          "Cargo.toml:aws-lc-rs[fips]",
+          "Dockerfile:FROM cgr.dev/chainguard/python:latest-fips"
+        ],
+        "cmvp_status_note": "aws-lc-rs 1.9.3 -> #4759 (FIPS 140-3 Active)",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 4
+        }
+      },
+      {
+        "language": "dotnet",
+        "files_inspected": 1,
+        "approved_mode_evidence": [],
+        "cmvp_status_note": "No manifest cryptographic module mapped (source/config inspection only).",
+        "counts": {
+          "FAIL": 0,
+          "WARN": 0,
+          "NEEDS_REVIEW": 0,
+          "CANNOT_DETERMINE_STATICALLY": 0,
+          "PASS": 3
+        }
+      }
+    ]
+  },
+  "findings": [
+    {
+      "finding_id": "fipsdisc-1570c39b241b772c",
+      "rule_id": "fips-cmvp:aws-lc-fips",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "IA-7"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "module",
+        "name": "aws-lc-rs",
+        "ecosystem": "rust",
+        "version": "1.9.3"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "Cargo.lock"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "CMVP-validated module alignment & approved-mode intent: aws-lc-rs (1.9.3)",
+      "message": "'aws-lc-rs' (1.9.3) aligns with Active FIPS 140-3 cert #4759 (AWS-LC Cryptographic Module) with static approved-mode configuration evidence (Dockerfile:FROM cgr.dev/chainguard/python:latest-fips, Cargo.toml:aws-lc-rs[fips]). Runtime Operational Environment verification remains required.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "references": [
+          "NIST FIPS 140-3",
+          "NIST SP 800-53 Rev. 5 SC-13"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "fips_status": "VALIDATED_MODULE",
+          "module_name": "AWS-LC Cryptographic Module",
+          "cmvp_cert": "4759",
+          "cert_standard": "FIPS 140-3",
+          "cert_status": "Active",
+          "operational_environment": "Amazon Linux 2023 on x86_64 and Graviton (aarch64); Ubuntu 22.04 on x86_64",
+          "approved_mode_evidence": [
+            "Dockerfile:FROM cgr.dev/chainguard/python:latest-fips",
+            "Cargo.toml:aws-lc-rs[fips]"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-69a2c7cbc4adac40",
+      "rule_id": "fips-cfg:rust-fips-feature",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "config_setting",
+        "name": "cargo:fips-feature"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "Cargo.toml",
+        "line_start": 1
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Cargo 'fips' feature enabled for validated Rust cryptographic provider",
+      "message": "Cargo manifest 'Cargo.toml' enables the 'fips' feature.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "aws-lc-rs features = ['fips']"
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "Cargo.toml:aws-lc-rs[fips]"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-cbe0963d49adddee",
+      "rule_id": "fips-cfg:container-fips-base-image",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "module",
+        "name": "cgr.dev/chainguard/python:latest-fips"
+      },
+      "location": {
+        "kind": "file",
+        "path": "Dockerfile",
+        "line_start": 1
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "MEDIUM"
+      },
+      "title": "Container base image ships CMVP-validated module (Chainguard (OpenSSL FIPS Provider))",
+      "message": "Chainguard FIPS image configured with OpenSSL 3 FIPS provider.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "FROM cgr.dev/chainguard/python:latest-fips"
+      },
+      "extensions": {
+        "fips": {
+          "fips_status": "VALIDATED_MODULE",
+          "module_name": "OpenSSL FIPS Provider",
+          "cmvp_cert": "4985",
+          "cert_standard": "FIPS 140-3",
+          "cert_status": "Active",
+          "approved_mode_evidence": [
+            "Dockerfile:FROM cgr.dev/chainguard/python:latest-fips"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-b4b3a0b5a60cd396",
+      "rule_id": "fips-cfg:go-fips140-build-validated",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "config_setting",
+        "name": "go:gofips140"
+      },
+      "location": {
+        "kind": "file",
+        "path": "Dockerfile",
+        "line_start": 3
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Go build pins validated FIPS 140-3 module (GOFIPS140=v1.0.0, CMVP #5247)",
+      "message": "Build configuration in 'Dockerfile' pins GOFIPS140=v1.0.0 alongside strict fips140=only mode, matching Active NIST FIPS 140-3 Certificate #5247 (Go Cryptographic Module v1.0.0). Runtime OE alignment verification remains required.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "ENV GOFIPS140=v1.0.0",
+        "references": [
+          "NIST SP 800-53 Rev. 5 SC-13",
+          "NIST CMVP FIPS 140-3 #5247"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "Dockerfile:3"
+          ],
+          "cmvp_cert": "5247",
+          "cert_standard": "FIPS 140-3",
+          "cert_status": "Active",
+          "module_name": "Go Cryptographic Module"
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-87d4cb628bb91451",
+      "rule_id": "fips-cfg:node-openssl-conf-fips",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "config_setting",
+        "name": "node:OPENSSL_CONF"
+      },
+      "location": {
+        "kind": "file",
+        "path": "Dockerfile",
+        "line_start": 4
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "OPENSSL_CONF correlated with active OpenSSL FIPS configuration",
+      "message": "OPENSSL_CONF='/etc/ssl/openssl.cnf' in 'Dockerfile' correlates with an inspected OpenSSL configuration in scope activating [fips_sect]. Runtime caveat: upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package; verify dynamic linkage and FIPS self-tests at runtime.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "ENV OPENSSL_CONF=/etc/ssl/openssl.cnf"
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "Dockerfile:4"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-116be13a2db7e061",
+      "rule_id": "fips-cfg:node-fips-enabled",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "config_setting",
+        "name": "node:fips"
+      },
+      "location": {
+        "kind": "file",
+        "path": "Dockerfile",
+        "line_start": 5
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Node.js immutable FIPS mode flag enabled (--force-fips)",
+      "message": "Node.js --force-fips enforcement configured in 'Dockerfile'. Runtime caveat: upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package (e.g., RHEL/UBI 9 Node RPM) with an active OpenSSL FIPS provider; verify dynamic linkage and FIPS self-tests at runtime.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "CMD [\"node\", \"--force-fips\", \"src/approved.js\"]"
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "Dockerfile:5"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-04dcf2b86ae0183f",
+      "rule_id": "fips-cfg:java-security-fips-provider",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "config_setting",
+        "name": "java.security:security.provider.1"
+      },
+      "location": {
+        "kind": "file",
+        "path": "conf/java.security",
+        "line_start": 1
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Java FIPS cryptographic provider configuration indicator detected (BC-FIPS approved-only coupled)",
+      "message": "Bouncy Castle FIPS provider 'org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider' in 'conf/java.security' is paired with approved-only mode evidence in scope, aligning with Active NIST FIPS 140-3 Certificate #4743 (BC-FJA 2.x). Verify runtime Operational Environment (OE) alignment.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider"
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "conf/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider"
+          ],
+          "cmvp_cert": "4743",
+          "cert_standard": "FIPS 140-3",
+          "cert_status": "Active",
+          "module_name": "BC-FJA (Bouncy Castle FIPS Java API)"
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-1b752ce46102533a",
+      "rule_id": "fips-cfg:openssl-fips-activated",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "config_setting",
+        "name": "openssl.cnf:fips_sect"
+      },
+      "location": {
+        "kind": "file",
+        "path": "conf/openssl.cnf",
+        "line_start": 6
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "OpenSSL 3 FIPS provider activation indicator detected",
+      "message": "OpenSSL FIPS provider activation configured in 'conf/openssl.cnf'.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "[fips_sect] activate = 1"
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "conf/openssl.cnf:fips_activated"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-412bc03f3be5c08c",
+      "rule_id": "fips-cfg:crypto-policy-fips",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "config_setting",
+        "name": "crypto-policies:config"
+      },
+      "location": {
+        "kind": "file",
+        "path": "etc/crypto-policies/config",
+        "line_start": 1
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "System cryptographic policy set to FIPS profile",
+      "message": "System-wide crypto-policies configuration in 'etc/crypto-policies/config' enforces FIPS profile.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "FIPS"
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "etc/crypto-policies/config:FIPS"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-0e2286e6638543e2",
+      "rule_id": "fips-cfg:kernel-fips-enabled",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "config_setting",
+        "name": "grub:fips"
+      },
+      "location": {
+        "kind": "file",
+        "path": "etc/default/grub",
+        "line_start": 1
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Kernel FIPS boot parameter (fips=1) configured",
+      "message": "Bootloader configuration in 'etc/default/grub' includes fips=1.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "GRUB_CMDLINE_LINUX=\"crashkernel=auto fips=1\""
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "etc/default/grub:fips=1"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-f67c08439834e90f",
+      "rule_id": "fips-cfg:node-fips-enabled",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "config_setting",
+        "name": "node:fips"
+      },
+      "location": {
+        "kind": "file",
+        "path": "package.json",
+        "line_start": 6
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Node.js immutable FIPS mode flag enabled (--force-fips)",
+      "message": "Node.js --force-fips enforcement configured in 'package.json'. Runtime caveat: upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package (e.g., RHEL/UBI 9 Node RPM) with an active OpenSSL FIPS provider; verify dynamic linkage and FIPS self-tests at runtime.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "\"start\": \"node --force-fips src/approved.js\""
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "package.json:6"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-b445e2859480754d",
+      "rule_id": "fips-cmvp:bc-fips-v2",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "IA-7"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "module",
+        "name": "bc-fips",
+        "ecosystem": "java",
+        "version": "2.0.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "pom.xml"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "CMVP-validated module alignment & approved-mode intent: bc-fips (2.0.0)",
+      "message": "'bc-fips' (2.0.0) aligns with Active FIPS 140-3 cert #4743 (BC-FJA (Bouncy Castle FIPS Java API)) with static approved-mode configuration evidence (conf/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider, src/Approved.java:6). Runtime Operational Environment verification remains required.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "references": [
+          "NIST FIPS 140-3",
+          "NIST SP 800-53 Rev. 5 SC-13"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "fips_status": "VALIDATED_MODULE",
+          "module_name": "BC-FJA (Bouncy Castle FIPS Java API)",
+          "cmvp_cert": "4743",
+          "cert_standard": "FIPS 140-3",
+          "cert_status": "Active",
+          "operational_environment": "Java SE 11 / 17 / 21 on Linux x86_64 and ARM64",
+          "approved_mode_evidence": [
+            "conf/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider",
+            "src/Approved.java:6"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-85acaad7f00c5f5b",
+      "rule_id": "fips-cmvp:cryptography-pyca",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "IA-7"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "module",
+        "name": "cryptography",
+        "ecosystem": "python",
+        "version": "42.0.5"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "requirements.txt"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "CMVP-validated module alignment & approved-mode intent: cryptography (42.0.5)",
+      "message": "'cryptography' (42.0.5) aligns with Active FIPS 140-3 cert #4282 (OpenSSL FIPS Provider) with static approved-mode configuration evidence (conf/openssl.cnf:fips_activated, etc/crypto-policies/config:FIPS, src/approved.c:4, src/approved.c:5, Dockerfile:FROM cgr.dev/chainguard/python:latest-fips, pip.conf:pip-conf-no-binary, requirements.txt:no-binary-cryptography). Runtime Operational Environment verification remains required.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "references": [
+          "NIST FIPS 140-3",
+          "NIST SP 800-53 Rev. 5 SC-13"
+        ]
+      },
+      "extensions": {
+        "fips": {
+          "fips_status": "VALIDATED_MODULE",
+          "module_name": "OpenSSL FIPS Provider",
+          "cmvp_cert": "4282",
+          "cert_standard": "FIPS 140-3",
+          "cert_status": "Active",
+          "operational_environment": "Linux 5.15 on x86_64; Linux 5.15 on ARMv8-A",
+          "approved_mode_evidence": [
+            "conf/openssl.cnf:fips_activated",
+            "etc/crypto-policies/config:FIPS",
+            "src/approved.c:4",
+            "src/approved.c:5",
+            "Dockerfile:FROM cgr.dev/chainguard/python:latest-fips",
+            "pip.conf:pip-conf-no-binary",
+            "requirements.txt:no-binary-cryptography"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-91a370c3fdd48b4b",
+      "rule_id": "fips-alg:sha256",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "sha256",
+        "parameters": {
+          "purpose": "hashing"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/Approved.cs",
+        "line_start": 4
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved hash function: SHA256",
+      "message": "SHA256.Create uses NIST-approved hash function SHA256.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "using var h = SHA256.Create();",
+        "references": [
+          "NIST SP 800-140C",
+          "FIPS 180-4 / FIPS 202"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-ed3b457103ce4b2d",
+      "rule_id": "fips-alg:aes",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13",
+        "SC-28(1)"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "aes",
+        "parameters": {
+          "mode": "GCM",
+          "purpose": "encryption"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/Approved.cs",
+        "line_start": 5
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved symmetric cipher: AES-GCM",
+      "message": "AesGcm invokes AES-GCM (FIPS 197 / SP 800-38).",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "using var gcm = new AesGcm(key);",
+        "references": [
+          "FIPS 197",
+          "NIST SP 800-38D"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-0e1bd62ce61124c1",
+      "rule_id": "fips-alg:rsa",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-12",
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "rsa",
+        "parameters": {
+          "key_bits": 3072,
+          "purpose": "signature"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/Approved.cs",
+        "line_start": 6
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved RSA modulus size (3072 bits)",
+      "message": "RSA.Create generates 3072-bit RSA key (>= 2048 bits).",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "using var rsa = RSA.Create(3072);",
+        "references": [
+          "FIPS 186-5 §5.1"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-12e8fb11d6a76eaf",
+      "rule_id": "fips-cfg:java-security-fips-provider",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "config_setting",
+        "name": "java.security:security.provider.1"
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/Approved.java",
+        "line_start": 6
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Java BC-FIPS approved-only mode enabled",
+      "message": "BC-FJA approved-only mode enforcement detected in 'src/Approved.java', aligning with Active NIST FIPS 140-3 Certificate #4743 (BC-FJA 2.x). Verify runtime Operational Environment (OE) and JVM security provider precedence.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "CryptoServicesRegistrar.setApprovedOnlyMode(true);"
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "src/Approved.java:6"
+          ],
+          "cmvp_cert": "4743",
+          "cert_standard": "FIPS 140-3",
+          "cert_status": "Active",
+          "module_name": "BC-FJA (Bouncy Castle FIPS Java API)"
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-939a5aab95e71131",
+      "rule_id": "fips-alg:sha256",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "sha256",
+        "parameters": {
+          "purpose": "hashing"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/Approved.java",
+        "line_start": 7
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved hash function: SHA256",
+      "message": "MessageDigest.getInstance uses NIST-approved hash function SHA256.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "MessageDigest.getInstance(\"SHA-256\");",
+        "references": [
+          "NIST SP 800-140C",
+          "FIPS 180-4 / FIPS 202"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-751864f93fcfe500",
+      "rule_id": "fips-alg:aes",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13",
+        "SC-28(1)"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "aes",
+        "parameters": {
+          "mode": "GCM",
+          "purpose": "encryption"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/Approved.java",
+        "line_start": 8
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved symmetric cipher: AES-GCM",
+      "message": "Cipher.getInstance(\"AES/GCM/NoPadding\") invokes AES-GCM (FIPS 197 / SP 800-38).",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "Cipher.getInstance(\"AES/GCM/NoPadding\");",
+        "references": [
+          "FIPS 197",
+          "NIST SP 800-38D"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-4369a1c9ffc05a1c",
+      "rule_id": "fips-tls:tls1.3",
+      "aoc": {
+        "id": "AOC-05",
+        "title": "Unencrypted Traffic / Deprecated TLS"
+      },
+      "controls": [
+        "SC-8",
+        "SC-8(1)",
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "protocol",
+        "name": "tls1.3"
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/Approved.java",
+        "line_start": 9
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved TLS protocol version configured: TLS1.3",
+      "message": "SSLContext.getInstance(\"TLSv1.3\") negotiates TLS1.3 per NIST SP 800-52 Rev. 2.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "SSLContext.getInstance(\"TLSv1.3\");",
+        "references": [
+          "NIST SP 800-52 Rev. 2 §3.1"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-a9b1dda9bb35c1ad",
+      "rule_id": "fips-cfg:openssl-fips-activated",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "config_setting",
+        "name": "openssl.cnf:fips_sect"
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.c",
+        "line_start": 4
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "OpenSSL 3 FIPS provider activation indicator detected",
+      "message": "OpenSSL FIPS provider activation configured in 'src/approved.c'.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "OSSL_PROVIDER_load(NULL, \"fips\");"
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "src/approved.c:4"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-581f4148ced2e4c4",
+      "rule_id": "fips-cfg:openssl-fips-activated",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13",
+        "CM-6"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "config_setting",
+        "name": "openssl.cnf:fips_sect"
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.c",
+        "line_start": 5
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "OpenSSL 3 FIPS provider activation indicator detected",
+      "message": "OpenSSL FIPS provider activation configured in 'src/approved.c'.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "EVP_default_properties_enable_fips(NULL, 1);"
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "src/approved.c:5"
+          ]
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-28a09e1b2e1723d8",
+      "rule_id": "fips-alg:sha256",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "sha256",
+        "parameters": {
+          "purpose": "hashing"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.c",
+        "line_start": 6
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved hash function: SHA256",
+      "message": "EVP_sha256 uses NIST-approved hash function SHA256.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "const EVP_MD *md = EVP_sha256();",
+        "references": [
+          "NIST SP 800-140C",
+          "FIPS 180-4 / FIPS 202"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-62189201fee8da51",
+      "rule_id": "fips-alg:aes",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13",
+        "SC-28(1)"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "aes",
+        "parameters": {
+          "mode": "GCM",
+          "purpose": "encryption"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.c",
+        "line_start": 7
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved symmetric cipher: AES-GCM",
+      "message": "EVP_aes_*_gcm invokes AES-GCM (FIPS 197 / SP 800-38).",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "const EVP_CIPHER *c = EVP_aes_256_gcm();",
+        "references": [
+          "FIPS 197",
+          "NIST SP 800-38D"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-15d38de1ca58b4c9",
+      "rule_id": "fips-cfg:go-fips-enabled",
+      "aoc": {
+        "id": "AOC-12",
+        "title": "Lack of FIPS Mode"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "config_setting",
+        "name": "go:fips140"
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.go",
+        "line_start": 1
+      },
+      "detection": {
+        "method": "config",
+        "confidence": "HIGH"
+      },
+      "title": "Go FIPS 140 cryptographic module strict mode enabled (fips140=only)",
+      "message": "Strict Go FIPS 140-3 mode (fips140=only) configured in 'src/approved.go', aligning with Active NIST FIPS 140-3 Certificate #5247 (Go Cryptographic Module v1.0.0, Geomys LLC, sunset 2031-04-26). Runtime Operational Environment (OE) verification remains required.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "//go:debug fips140=only"
+      },
+      "extensions": {
+        "fips": {
+          "approved_mode_evidence": [
+            "src/approved.go:1"
+          ],
+          "cmvp_cert": "5247",
+          "cert_standard": "FIPS 140-3",
+          "cert_status": "Active",
+          "module_name": "Go Cryptographic Module"
+        }
+      }
+    },
+    {
+      "finding_id": "fipsdisc-eb05b8db49f965dc",
+      "rule_id": "fips-alg:sha256",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "sha256",
+        "parameters": {
+          "purpose": "hashing"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.go",
+        "line_start": 12
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved hash function: SHA256",
+      "message": "crypto/sha256 uses NIST-approved hash function SHA256.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "_ = sha256.Sum256([]byte(\"ok\"))",
+        "references": [
+          "NIST SP 800-140C",
+          "FIPS 180-4 / FIPS 202"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-939028a406254643",
+      "rule_id": "fips-alg:aes",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13",
+        "SC-28(1)"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "aes",
+        "parameters": {
+          "mode": "GCM",
+          "purpose": "encryption"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.go",
+        "line_start": 13
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved symmetric cipher: AES-GCM",
+      "message": "cipher.NewGCM invokes AES-GCM (FIPS 197 / SP 800-38).",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "_, _ = cipher.NewGCM(block)",
+        "references": [
+          "FIPS 197",
+          "NIST SP 800-38D"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-447aa3fa2227b598",
+      "rule_id": "fips-alg:rsa",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-12",
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "rsa",
+        "parameters": {
+          "key_bits": 3072,
+          "purpose": "signature"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.go",
+        "line_start": 14
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved RSA modulus size (3072 bits)",
+      "message": "rsa.GenerateKey generates 3072-bit RSA key (>= 2048 bits).",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "_, _ = rsa.GenerateKey(rand.Reader, 3072)",
+        "references": [
+          "FIPS 186-5 §5.1"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-12fa4e9571e36b25",
+      "rule_id": "fips-alg:ecdsa",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-12",
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "ecdsa",
+        "parameters": {
+          "curve": "p-256",
+          "purpose": "signature"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.go",
+        "line_start": 15
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved elliptic curve / EdDSA parameter: p-256",
+      "message": "elliptic.P256 uses NIST-approved curve p-256 (FIPS 186-5).",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "_ = elliptic.P256()",
+        "references": [
+          "FIPS 186-5"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-167ec108d0c110b5",
+      "rule_id": "fips-tls:tls1.3",
+      "aoc": {
+        "id": "AOC-05",
+        "title": "Unencrypted Traffic / Deprecated TLS"
+      },
+      "controls": [
+        "SC-8",
+        "SC-8(1)",
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "protocol",
+        "name": "tls1.3"
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.go",
+        "line_start": 16
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved TLS protocol version configured: TLS1.3",
+      "message": "tls.VersionTLS13 negotiates TLS1.3 per NIST SP 800-52 Rev. 2.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "_ = &tls.Config{MinVersion: tls.VersionTLS13}",
+        "references": [
+          "NIST SP 800-52 Rev. 2 §3.1"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-c48db04ea288a871",
+      "rule_id": "fips-alg:sha256",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "sha256",
+        "parameters": {
+          "purpose": "hashing"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.js",
+        "line_start": 3
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved hash function: SHA256",
+      "message": "crypto.createHash uses NIST-approved hash function SHA256.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "const digest = crypto.createHash('sha256').update('data').digest('hex');",
+        "references": [
+          "NIST SP 800-140C",
+          "FIPS 180-4 / FIPS 202"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-63cecf5c6b4962e0",
+      "rule_id": "fips-alg:hmac-sha256",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "hmac-sha256",
+        "parameters": {
+          "purpose": "hmac"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.js",
+        "line_start": 4
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved MAC algorithm: HMAC-SHA256",
+      "message": "crypto.createHmac uses approved HMAC construction (FIPS 198-1 / SP 800-140C).",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "const mac = crypto.createHmac('sha256', Buffer.alloc(32)).update(digest).digest('hex');",
+        "references": [
+          "FIPS 198-1",
+          "NIST SP 800-131A Rev. 2 §10"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-6a010bee86512f6f",
+      "rule_id": "fips-alg:drbg",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "drbg",
+        "parameters": {
+          "purpose": "rng"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.py",
+        "line_start": 7
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "CSPRNG / DRBG interface invoked (secrets.token_bytes)",
+      "message": "secrets.token_bytes delegates random bit generation to the OS/runtime CSPRNG.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "nonce = secrets.token_bytes(12)",
+        "references": [
+          "NIST SP 800-90A Rev. 1"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-31a2b80a366e3c3a",
+      "rule_id": "fips-alg:aes",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13",
+        "SC-28(1)"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "aes",
+        "parameters": {
+          "mode": "GCM",
+          "purpose": "encryption"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.py",
+        "line_start": 8
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "Approved symmetric cipher: AES-GCM",
+      "message": "cryptography.hazmat.primitives.ciphers.aead.AESGCM invokes AES-GCM (FIPS 197 / SP 800-38).",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "ct = AESGCM(key).encrypt(nonce, payload, None)",
+        "references": [
+          "FIPS 197",
+          "NIST SP 800-38D"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-8bd64e1e48b17517",
+      "rule_id": "fips-alg:sha256",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "sha256",
+        "parameters": {
+          "purpose": "unknown"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.py",
+        "line_start": 9
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "Approved hash function: SHA256",
+      "message": "hashlib.sha256 uses NIST-approved hash function SHA256.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "digest = hashlib.sha256(ct).digest()",
+        "references": [
+          "NIST SP 800-140C",
+          "FIPS 180-4 / FIPS 202"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-93089b6c6bac249f",
+      "rule_id": "fips-alg:hmac-sha256",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "hmac-sha256",
+        "parameters": {
+          "purpose": "hmac"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.py",
+        "line_start": 10
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "Approved MAC algorithm: HMAC-SHA256",
+      "message": "hmac.new uses approved HMAC construction (FIPS 198-1 / SP 800-140C).",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "mac = hmac.new(key, digest, hashlib.sha256).digest()",
+        "references": [
+          "FIPS 198-1",
+          "NIST SP 800-131A Rev. 2 §10"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-5bb320dec4b78f36",
+      "rule_id": "fips-alg:rsa",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-12",
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "rsa",
+        "parameters": {
+          "key_bits": 3072,
+          "purpose": "signature"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.py",
+        "line_start": 11
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "Approved RSA modulus size (3072 bits)",
+      "message": "cryptography.hazmat.primitives.asymmetric.rsa.generate_private_key generates 3072-bit RSA key (>= 2048 bits).",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "_rsa = rsa.generate_private_key(public_exponent=65537, key_size=3072)",
+        "references": [
+          "FIPS 186-5 §5.1"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-3194f07c60d0dc53",
+      "rule_id": "fips-alg:ecdsa",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-12",
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "ecdsa",
+        "parameters": {
+          "curve": "secp256r1",
+          "purpose": "signature"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.py",
+        "line_start": 12
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "Approved elliptic curve / EdDSA parameter: secp256r1",
+      "message": "cryptography.hazmat.primitives.asymmetric.ec.generate_private_key uses NIST-approved curve secp256r1 (FIPS 186-5).",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "_ec = ec.generate_private_key(ec.SECP256R1())",
+        "references": [
+          "FIPS 186-5"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-ff69c6852cf46441",
+      "rule_id": "fips-alg:ed25519",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-12",
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "ed25519",
+        "parameters": {
+          "curve": "ed25519",
+          "purpose": "signature"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.py",
+        "line_start": 13
+      },
+      "detection": {
+        "method": "ast",
+        "confidence": "HIGH"
+      },
+      "title": "Approved elliptic curve / EdDSA parameter: ed25519",
+      "message": "cryptography.hazmat.primitives.asymmetric.ed25519.Ed25519PrivateKey.generate uses NIST-approved curve ed25519 (FIPS 186-5).",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "_ed = ed25519.Ed25519PrivateKey.generate()",
+        "references": [
+          "FIPS 186-5"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-2ec5380ef2bf3a19",
+      "rule_id": "fips-alg:sha256",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "sha256",
+        "parameters": {
+          "purpose": "hashing"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.rs",
+        "line_start": 1
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved hash function: SHA256",
+      "message": "sha2::Sha256 uses NIST-approved hash function SHA256.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "use sha2::Sha256;",
+        "references": [
+          "NIST SP 800-140C",
+          "FIPS 180-4 / FIPS 202"
+        ]
+      }
+    },
+    {
+      "finding_id": "fipsdisc-33acb5d087f79f8f",
+      "rule_id": "fips-alg:sha256",
+      "aoc": {
+        "id": "AOC-03",
+        "title": "Weak Encryption Check"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "algorithm",
+        "name": "sha256",
+        "parameters": {
+          "purpose": "hashing"
+        }
+      },
+      "location": {
+        "kind": "file",
+        "path": "src/approved.rs",
+        "line_start": 2
+      },
+      "detection": {
+        "method": "lexical",
+        "confidence": "HIGH"
+      },
+      "title": "Approved hash function: SHA256",
+      "message": "sha2::Sha256 uses NIST-approved hash function SHA256.",
+      "determination_detail": "CONFORMANT_INDICATOR",
+      "evidence": {
+        "snippet": "pub fn hash_ok() { let _ = sha2::Sha256::new(); }",
+        "references": [
+          "NIST SP 800-140C",
+          "FIPS 180-4 / FIPS 202"
+        ]
+      }
+    }
+  ]
+}

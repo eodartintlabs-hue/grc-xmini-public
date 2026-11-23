@@ -1,0 +1,888 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "tools": {
+      "components": [
+        {
+          "type": "application",
+          "name": "GRC-xMINI FIPSDiscovery"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "name": "<WS_NAME>"
+    }
+  },
+  "components": [
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:1:md5:src/Bad.cs:4",
+      "name": "md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hashing"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/Bad.cs",
+            "line": 4
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "csharp"
+        },
+        {
+          "name": "grc:api",
+          "value": "System.Security.Cryptography.MD5"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:2:rsa:src/Bad.cs:5",
+      "name": "rsa",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "parameterSetIdentifier": "1024"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/Bad.cs",
+            "line": 5
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "csharp"
+        },
+        {
+          "name": "grc:api",
+          "value": "RSA.Create"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:3:md5:src/Bad.java:6",
+      "name": "md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hashing"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/Bad.java",
+            "line": 6
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "java"
+        },
+        {
+          "name": "grc:api",
+          "value": "MessageDigest.getInstance"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:4:aes:src/Bad.java:7",
+      "name": "aes",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "encryption",
+          "mode": "ecb"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/Bad.java",
+            "line": 7
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "java"
+        },
+        {
+          "name": "grc:api",
+          "value": "Cipher.getInstance(\"AES/ECB/PKCS5Padding\")"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:5:tls1.1:src/Bad.java:8",
+      "name": "tls1.1",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "tls1.1"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/Bad.java",
+            "line": 8
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "java"
+        },
+        {
+          "name": "grc:api",
+          "value": "SSLContext.getInstance(\"TLSv1.1\")"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:6:md5:src/bad.c:4",
+      "name": "md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hashing"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.c",
+            "line": 4
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "c_cpp"
+        },
+        {
+          "name": "grc:api",
+          "value": "OpenSSL MD5"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:7:aes:src/bad.c:5",
+      "name": "aes",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "encryption",
+          "mode": "ecb"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.c",
+            "line": 5
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "c_cpp"
+        },
+        {
+          "name": "grc:api",
+          "value": "EVP_aes_*_ecb"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:8:des:src/bad.go:4",
+      "name": "des",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "encryption"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.go",
+            "line": 4
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "go"
+        },
+        {
+          "name": "grc:api",
+          "value": "crypto/des"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:9:md5:src/bad.go:5",
+      "name": "md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hashing"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.go",
+            "line": 5
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "go"
+        },
+        {
+          "name": "grc:api",
+          "value": "crypto/md5"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:10:md5:src/bad.go:9",
+      "name": "md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hashing"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.go",
+            "line": 9
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "go"
+        },
+        {
+          "name": "grc:api",
+          "value": "crypto/md5"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:11:des:src/bad.go:10",
+      "name": "des",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "encryption"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.go",
+            "line": 10
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "go"
+        },
+        {
+          "name": "grc:api",
+          "value": "crypto/des"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:12:tls-cert-verification-disabled:src/bad.go:11",
+      "name": "tls-cert-verification-disabled",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "tls-cert-verification-disabled"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.go",
+            "line": 11
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "go"
+        },
+        {
+          "name": "grc:api",
+          "value": "tls.Config.InsecureSkipVerify"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:13:tls1.0:src/bad.go:11",
+      "name": "tls1.0",
+      "cryptoProperties": {
+        "assetType": "protocol",
+        "protocolProperties": {
+          "type": "tls",
+          "version": "tls1.0"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.go",
+            "line": 11
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "go"
+        },
+        {
+          "name": "grc:api",
+          "value": "tls.VersionTLS10"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:14:md5:src/bad.js:3",
+      "name": "md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hashing"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.js",
+            "line": 3
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "javascript"
+        },
+        {
+          "name": "grc:api",
+          "value": "crypto.createHash"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:15:rc4:src/bad.js:4",
+      "name": "rc4",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "encryption"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.js",
+            "line": 4
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "javascript"
+        },
+        {
+          "name": "grc:api",
+          "value": "crypto.createCipheriv"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:16:md5:src/bad.py:6",
+      "name": "md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "unknown"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.py",
+            "line": 6
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "python"
+        },
+        {
+          "name": "grc:api",
+          "value": "hashlib.md5"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "ast"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:17:aes:src/bad.py:7",
+      "name": "aes",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "encryption",
+          "mode": "ecb"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.py",
+            "line": 7
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "python"
+        },
+        {
+          "name": "grc:api",
+          "value": "cryptography.hazmat.primitives.ciphers.Cipher"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "ast"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:18:rsa:src/bad.py:8",
+      "name": "rsa",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "parameterSetIdentifier": "1024"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.py",
+            "line": 8
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "python"
+        },
+        {
+          "name": "grc:api",
+          "value": "cryptography.hazmat.primitives.asymmetric.rsa.generate_private_key"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "ast"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:19:ecdsa:src/bad.py:9",
+      "name": "ecdsa",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature",
+          "curve": "secp256k1"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.py",
+            "line": 9
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "python"
+        },
+        {
+          "name": "grc:api",
+          "value": "cryptography.hazmat.primitives.asymmetric.ec.generate_private_key"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "ast"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:20:unapproved-prng:src/bad.py:10",
+      "name": "unapproved-prng",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "rng"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.py",
+            "line": 10
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "python"
+        },
+        {
+          "name": "grc:api",
+          "value": "random.randint"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "ast"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:21:md5:src/bad.rs:2",
+      "name": "md5",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hashing"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.rs",
+            "line": 2
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "rust"
+        },
+        {
+          "name": "grc:api",
+          "value": "md5::Md5"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto-asset:22:chacha20:src/bad.rs:3",
+      "name": "chacha20",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "encryption"
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/bad.rs",
+            "line": 3
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "grc:language",
+          "value": "rust"
+        },
+        {
+          "name": "grc:api",
+          "value": "chacha20poly1305"
+        },
+        {
+          "name": "grc:detection_method",
+          "value": "lexical"
+        },
+        {
+          "name": "grc:confidence",
+          "value": "HIGH"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "crypto-module:java:bc-fips@1.0.2.5",
+      "name": "bc-fips",
+      "properties": [
+        {
+          "name": "grc:ecosystem",
+          "value": "java"
+        },
+        {
+          "name": "grc:manifest",
+          "value": "pom.xml"
+        },
+        {
+          "name": "grc:fips_determination",
+          "value": "FAIL"
+        },
+        {
+          "name": "grc:cmvp_cert",
+          "value": "#3673 (FIPS 140-2 - Historical)"
+        }
+      ],
+      "version": "1.0.2.5"
+    },
+    {
+      "type": "library",
+      "bom-ref": "crypto-module:python:pycryptodome@3.20.0",
+      "name": "pycryptodome",
+      "properties": [
+        {
+          "name": "grc:ecosystem",
+          "value": "python"
+        },
+        {
+          "name": "grc:manifest",
+          "value": "requirements.txt"
+        },
+        {
+          "name": "grc:fips_determination",
+          "value": "FAIL"
+        }
+      ],
+      "version": "3.20.0"
+    }
+  ]
+}

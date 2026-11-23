@@ -1,0 +1,83 @@
+==========================================================================
+  GRC-xMINI · FIPS 140-3 Static Cryptographic Conformance Assessment
+==========================================================================
+  Target Workspace : <WS> (39acb8e3e27436455c3ffc8ed5225a66c1ea97b678be3b73fbf22de894148cc8)
+  Execution Mode   : DRY-RUN PREVIEW (no deliverables written)
+  Evidence Output  : (stdout / preview)
+  Files Inspected  : 22 (python=6, polyglot_source=3, manifests=4, deploy_iac=5, os_config=4; workspace_total=28)
+--------------------------------------------------------------------------
+  FAIL Findings                  : 31
+  WARN Findings                  : 0
+  Indeterminate / Needs Review   : 0
+  Conformance Indicators (PASS)  : 1
+  CBOM Cryptographic Assets      : 26
+--------------------------------------------------------------------------
+  Languages Assessed:
+    python   files=6  FAIL=8  WARN=0  REVIEW=0  CANT_DET=0  PASS=1  mode=none
+    go       files=1  FAIL=8  WARN=0  REVIEW=0  CANT_DET=0  PASS=0  mode=none
+    java     files=1  FAIL=5  WARN=0  REVIEW=0  CANT_DET=0  PASS=0  mode=none
+    node     files=1  FAIL=3  WARN=0  REVIEW=0  CANT_DET=0  PASS=0  mode=none
+--------------------------------------------------------------------------
+  [FAIL]                         fips-tls:verification-disabled @ gateway/kestrelbridge/transport.py:8
+      TLS X.509 certificate verification disabled
+  [FAIL]                         fips-tls:verification-disabled @ gateway/kestrelbridge/transport.py:9
+      TLS X.509 certificate verification disabled
+  [FAIL]                         fips-tls:verification-disabled @ partner-client/cmd/kbclient/main.go:30
+      TLS X.509 certificate verification disabled
+  [FAIL]                         fips-cfg:crypto-policy-non-fips @ appliance/rootfs/etc/crypto-policies/config:2
+      System cryptographic policy set to non-FIPS profile (DEFAULT)
+  [FAIL]                         fips-cfg:kernel-fips-disabled @ appliance/rootfs/etc/default/grub:6
+      Kernel FIPS mode explicitly disabled (fips=0)
+  [FAIL]                         fips-cfg:openssl-fips-not-activated @ appliance/rootfs/etc/pki/tls/openssl.cnf:3
+      OpenSSL FIPS provider not activated in configuration
+  [FAIL]                         fips-tls:deprecated-version @ deploy/k8s/gateway.yaml:6
+      Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.0
+  [FAIL]                         fips-tls:deprecated-version @ deploy/nginx/nginx.conf:8
+      Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.0
+  [FAIL]                         fips-tls:unapproved-ciphersuite @ deploy/nginx/nginx.conf:9
+      Non-approved TLS cipher suite configured
+  [FAIL]                         fips-tls:deprecated-version @ deploy/terraform/main.tf:11
+      Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.0
+  [FAIL]                         fips-param:rsa-short-key @ gateway/kestrelbridge/envelope.py:20
+      Insufficient RSA modulus size (< 2048 bits) (1024 bits)
+  [FAIL]                         fips-mode:aes-ecb @ gateway/kestrelbridge/envelope.py:26
+      Insecure block cipher mode: AES-ECB
+  [FAIL]                         fips-alg:md5 @ gateway/kestrelbridge/manifest.py:9
+      Non-approved hash algorithm: MD5
+  [FAIL]                         fips-alg:sha1 @ gateway/kestrelbridge/manifest.py:15
+      Disallowed hash algorithm for digital signatures / general security hashing: SHA-1
+  [FAIL]                         fips-tls:deprecated-version @ gateway/kestrelbridge/transport.py:7
+      Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.1
+  [FAIL]                         fips-cmvp:unvalidated:pycryptodome @ gateway/requirements.txt
+      No NIST CMVP validation certificate for dependency: pycryptodome (3.9.9)
+  [FAIL]                         fips-cfg:go-fips-disabled @ partner-client/cmd/kbclient/main.go:1
+      Go FIPS 140 module explicitly disabled (fips140=off)
+  [FAIL]                         fips-alg:md5 @ partner-client/cmd/kbclient/main.go:5
+      Non-approved hash algorithm: MD5
+  [FAIL]                         fips-alg:md5 @ partner-client/cmd/kbclient/main.go:17
+      Non-approved hash algorithm: MD5
+  [FAIL]                         fips-tls:deprecated-version @ partner-client/cmd/kbclient/main.go:30
+      Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.0
+  [FAIL]                         fips-cfg:node-fips-disabled @ portal/server.js:6
+      Node.js FIPS mode explicitly disabled
+  [FAIL]                         fips-alg:md5 @ portal/server.js:11
+      Non-approved hash algorithm: MD5
+  [FAIL]                         fips-alg:rc4 @ portal/server.js:15
+      Non-approved stream cipher: RC4 / ARCFOUR
+  [FAIL]                         fips-cfg:java-security-non-fips-provider @ signer/conf/java.security:1
+      Java security.provider.1 configured to non-FIPS provider (sun.security.provider.Sun)
+  [FAIL]                         fips-cmvp:bc-fips-v1-historical @ signer/pom.xml
+      Historical FIPS 140-2 module certificate only: bc-fips (1.0.2.5)
+  [FAIL]                         fips-alg:md5 @ signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:12
+      Non-approved hash algorithm: MD5
+  [FAIL]                         fips-alg:3des @ signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:23
+      Disallowed symmetric cipher: 3DES / Triple-DES (TDEA)
+  [FAIL]                         fips-tls:deprecated-version @ signer/src/main/java/com/kestrelvault/signer/ManifestSigner.java:27
+      Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.1
+  [FAIL]                         fips-alg:chacha20 @ partner-client/cmd/kbclient/main.go:10
+      Non-FIPS stream cipher: ChaCha20 / ChaCha20-Poly1305
+  [FAIL]                         fips-alg:chacha20 @ partner-client/cmd/kbclient/main.go:22
+      Non-FIPS stream cipher: ChaCha20 / ChaCha20-Poly1305
+  [FAIL]                         fips-cmvp:unvalidated:golang-x-crypto @ partner-client/go.mod
+      No NIST CMVP validation certificate for dependency: golang.org/x/crypto (0.17.0)
+==========================================================================

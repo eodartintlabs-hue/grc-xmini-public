@@ -1,0 +1,24 @@
+==========================================================================
+  GRC-xMINI · FIPS 140-3 Static Cryptographic Conformance Assessment
+==========================================================================
+  Target Workspace : <WS> (<WS_NAME>)
+  Execution Mode   : DRY-RUN PREVIEW (no deliverables written)
+  Evidence Output  : (stdout / preview)
+  Files Inspected  : 19 (python=1, polyglot_source=6, manifests=6, deploy_iac=1, os_config=5; workspace_total=19)
+--------------------------------------------------------------------------
+  FAIL Findings                  : 0
+  WARN Findings                  : 0
+  Indeterminate / Needs Review   : 0
+  Conformance Indicators (PASS)  : 41
+  CBOM Cryptographic Assets      : 27
+--------------------------------------------------------------------------
+  Languages Assessed:
+    python   files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=8  mode=pip.conf:pip-conf-no-binary, requirements.txt:no-binary-cryptography (+5)
+    go       files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=7  mode=src/approved.go:1, Dockerfile:3
+    java     files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=6  mode=conf/java.security:security.provider.1=org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider, src/Approved.java:6
+    node     files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=5  mode=Dockerfile:5, package.json:6
+    native   files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=4  mode=none
+    rust     files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=4  mode=Cargo.toml:aws-lc-rs[fips], Dockerfile:FROM cgr.dev/chainguard/python:latest-fips
+    dotnet   files=1  FAIL=0  WARN=0  REVIEW=0  CANT_DET=0  PASS=3  mode=none
+--------------------------------------------------------------------------
+==========================================================================

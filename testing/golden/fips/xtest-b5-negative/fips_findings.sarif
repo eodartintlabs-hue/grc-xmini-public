@@ -1,0 +1,1622 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "GRC-xMINI FIPSDiscovery",
+          "informationUri": "https://csrc.nist.gov/projects/cryptographic-module-validation-program",
+          "rules": [
+            {
+              "id": "fips-tls:verification-disabled",
+              "shortDescription": {
+                "text": "TLS X.509 certificate verification disabled"
+              },
+              "help": {
+                "text": "Enable strict X.509 certificate chain and hostname verification against a trusted CA bundle."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-8",
+                  "SC-8(1)",
+                  "SC-23",
+                  "SI-17"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:dotnet-fips-disabled",
+              "shortDescription": {
+                "text": ".NET enforceFIPSPolicy explicitly disabled"
+              },
+              "help": {
+                "text": "Set <enforceFIPSPolicy enabled=\"true\"/> and enable OS FIPS mode."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:go-boringcrypto-cgo-disabled",
+              "shortDescription": {
+                "text": "GOEXPERIMENT=boringcrypto paired with CGO_ENABLED=0 (cgo required)"
+              },
+              "help": {
+                "text": "Set CGO_ENABLED=1 when building with GOEXPERIMENT=boringcrypto on Linux, or migrate to Go >= 1.24 native FIPS 140-3 (GOFIPS140=v1.0.0 + GODEBUG=fips140=only, cert #5247)."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:java-fips-provider-not-first",
+              "shortDescription": {
+                "text": "Java FIPS provider registered at priority 2 instead of security.provider.1"
+              },
+              "help": {
+                "text": "Move the CMVP-validated FIPS provider (e.g., BouncyCastleFipsProvider 2.0.x or SunPKCS11-NSS-FIPS) to security.provider.1 and enable approved-only mode."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:java-non-fips-bc-coregistered",
+              "shortDescription": {
+                "text": "Standard non-FIPS Bouncy Castle provider co-registered alongside FIPS provider (org.bouncycastle.jce.provider.BouncyCastleProvider)"
+              },
+              "help": {
+                "text": "Remove standard non-FIPS Bouncy Castle (BouncyCastleProvider / bcprov) from java.security and application classpaths; register only the validated BouncyCastleFipsProvider (bc-fips 2.x, CMVP #4743) at security.provider.1 in approved-only mode."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:crypto-policy-non-fips",
+              "shortDescription": {
+                "text": "System cryptographic policy set to non-FIPS profile (LEGACY)"
+              },
+              "help": {
+                "text": "Set system-wide crypto policy to 'FIPS' (or 'FIPS:OSPP') using 'update-crypto-policies --set FIPS'."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:kernel-fips-disabled",
+              "shortDescription": {
+                "text": "Kernel FIPS mode explicitly disabled (fips=0)"
+              },
+              "help": {
+                "text": "Configure kernel command line with fips=1 (e.g., fips-mode-setup --enable) and rebuild initramfs."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:go-mod-below-1-24",
+              "shortDescription": {
+                "text": "Go module version (1.23.0) is below Go 1.24 required for native FIPS 140-3"
+              },
+              "help": {
+                "text": "Upgrade the Go toolchain and go.mod directive to Go >= 1.24 with GOFIPS140=v1.0.0 (or certified) and GODEBUG=fips140=only."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cmvp:bc-fips-v1-historical",
+              "shortDescription": {
+                "text": "Historical FIPS 140-2 module certificate only: bc-fips (1.0.2.5)"
+              },
+              "help": {
+                "text": "Upgrade bc-fips to >= 2.0.0 (FIPS 140-3 cert #4743) and confirm JVM/application approved-only mode enforcement."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "IA-7"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:md5",
+              "shortDescription": {
+                "text": "Non-approved hash algorithm: MD5"
+              },
+              "help": {
+                "text": "Use SHA-256, SHA-384, SHA-512, or SHA-3 from a validated module; if strictly non-security (e.g., ETag/cache key), isolate and pass usedforsecurity=False where supported."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-param:rsa-short-key",
+              "shortDescription": {
+                "text": "Insufficient RSA modulus size (< 2048 bits) (1024 bits)"
+              },
+              "help": {
+                "text": "Generate RSA keys with modulus >= 2048 bits (3072 or 4096 bits recommended)."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-12",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-mode:aes-ecb",
+              "shortDescription": {
+                "text": "Insecure block cipher mode: AES-ECB"
+              },
+              "help": {
+                "text": "Replace ECB mode with authenticated AES-GCM (SP 800-38D) or AES-CBC with random IV and HMAC."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-tls:deprecated-version",
+              "shortDescription": {
+                "text": "Deprecated SSL/TLS protocol version (< TLS 1.2): TLS1.1"
+              },
+              "help": {
+                "text": "Enforce TLS 1.2 (with FIPS-approved cipher suites) or TLS 1.3 exclusively."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-8",
+                  "SC-8(1)",
+                  "SC-13",
+                  "SI-17"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:openssl-fips-not-activated",
+              "shortDescription": {
+                "text": "OpenSSL FIPS provider not activated in configuration"
+              },
+              "help": {
+                "text": "Include fipsmodule.cnf, enable 'fips = fips_sect' under [provider_sect], set '[fips_sect] activate = 1', and enforce 'default_properties = fips=yes'."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:go-fips-disabled",
+              "shortDescription": {
+                "text": "Go FIPS 140 module explicitly disabled (fips140=off)"
+              },
+              "help": {
+                "text": "Set GODEBUG=fips140=only and GOFIPS140=v1.0.0 (or certified) for Go >= 1.24."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:des",
+              "shortDescription": {
+                "text": "Disallowed symmetric cipher: DES"
+              },
+              "help": {
+                "text": "Migrate to AES-128 or AES-256 in an approved authenticated mode (e.g., AES-256-GCM)."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:node-fips-disabled",
+              "shortDescription": {
+                "text": "Node.js FIPS mode explicitly disabled"
+              },
+              "help": {
+                "text": "Start Node.js with --force-fips against a validated OpenSSL 3 FIPS provider."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:rc4",
+              "shortDescription": {
+                "text": "Non-approved stream cipher: RC4 / ARCFOUR"
+              },
+              "help": {
+                "text": "Replace RC4 with AES-GCM or AES-CTR+HMAC."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-param:ecc-unapproved-curve",
+              "shortDescription": {
+                "text": "Non-approved elliptic curve parameter: secp256k1"
+              },
+              "help": {
+                "text": "Use NIST P-256 (secp256r1), P-384 (secp384r1), P-521 (secp521r1), or Ed25519/Ed448 inside a validated module."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-12",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:unapproved-prng",
+              "shortDescription": {
+                "text": "Non-cryptographic PRNG used in security context"
+              },
+              "help": {
+                "text": "Use a CSPRNG backed by an approved SP 800-90A Rev. 1 DRBG (e.g., secrets/os.urandom, crypto/rand, SecureRandom, crypto.randomBytes, RandomNumberGenerator)."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-12",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cmvp:unvalidated:pycryptodome",
+              "shortDescription": {
+                "text": "No NIST CMVP validation certificate for dependency: pycryptodome (3.20.0)"
+              },
+              "help": {
+                "text": "For FIPS 140-3 / SC-13 regulated workloads, migrate to 'cryptography' (pyca/cryptography) dynamically linked against a CMVP-validated OpenSSL FIPS provider."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:chacha20",
+              "shortDescription": {
+                "text": "Non-FIPS stream cipher: ChaCha20 / ChaCha20-Poly1305"
+              },
+              "help": {
+                "text": "For FIPS 140-3 / SC-13 workloads, use AES-128-GCM or AES-256-GCM (FIPS 197 + SP 800-38D)."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:go-fips-permissive-on",
+              "shortDescription": {
+                "text": "Go FIPS 140 permissive mode (fips140=on) allows non-approved algorithms"
+              },
+              "help": {
+                "text": "Switch to strict approved-only enforcement via GODEBUG=fips140=only (or //go:debug fips140=only) with Go >= 1.24 and GOFIPS140=v1.0.0."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:node-fips-mutable-enabled",
+              "shortDescription": {
+                "text": "Node.js mutable FIPS mode enabled (--enable-fips or crypto.setFips(true))"
+              },
+              "help": {
+                "text": "Start Node.js with --force-fips (via CLI entrypoint or NODE_OPTIONS=--force-fips) against a shared-OpenSSL OS package with an active OpenSSL 3 FIPS provider, and avoid relying on mutable --enable-fips or runtime crypto.setFips(true)."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:java-bcfips-approved-only-unverified",
+              "shortDescription": {
+                "text": "Java BouncyCastleFipsProvider detected without static approved-only mode evidence"
+              },
+              "help": {
+                "text": "Enable BC-FIPS approved-only mode via JVM property '-Dorg.bouncycastle.fips.approved_only=true' (Dockerfile/YAML/JVM args) or 'CryptoServicesRegistrar.setApprovedOnlyMode(true)' at application startup."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "fips-tls:verification-disabled",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Disabling TLS certificate or hostname verification exposes encrypted channels to active man-in-the-middle interception. (tls.Config.InsecureSkipVerify)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.go"
+                },
+                "region": {
+                  "startLine": 11
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-5aa369d49310bb37"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-23",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:dotnet-fips-disabled",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Configuration in 'App.config' sets enforceFIPSPolicy enabled=\"false\"."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "App.config"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-7560b416bbfe415d"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:go-boringcrypto-cgo-disabled",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Build configuration in 'Dockerfile' combines CGO_ENABLED=0 with GOEXPERIMENT=boringcrypto; Google BoringCrypto (FIPS 140-3 cert #4735) requires cgo on Linux and cannot link when CGO_ENABLED=0."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Dockerfile"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-61063ffe2863c680"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:java-fips-provider-not-first",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Java security configuration in 'coregistered-java/conf/java.security' registers FIPS provider 'org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider' at priority 2 (security.provider.2), below non-FIPS top provider 'sun.security.provider.Sun' at security.provider.1. Default JCA/JCE calls without an explicit provider argument will resolve to the unvalidated provider first."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "coregistered-java/conf/java.security"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-9394400d23f67d3a"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:java-non-fips-bc-coregistered",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Java security configuration in 'coregistered-java/conf/java.security' co-registers standard non-FIPS Bouncy Castle provider 'org.bouncycastle.jce.provider.BouncyCastleProvider' at security.provider.3 alongside FIPS provider 'org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider'. Co-registering non-FIPS Bouncy Castle ('BC' / bcprov) with BCFIPS violates FIPS module boundary isolation and allows unvalidated algorithms to bypass approved-only enforcement."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "coregistered-java/conf/java.security"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-a1b05b3dfca67afe"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:crypto-policy-non-fips",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] System-wide crypto-policies configuration in 'etc/crypto-policies/config' is set to 'LEGACY' instead of 'FIPS'."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etc/crypto-policies/config"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-dd9da790118ebcb6"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:kernel-fips-disabled",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Bootloader/kernel configuration in 'etc/default/grub' explicitly sets fips=0."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etc/default/grub"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-6d42b0dd8619fd87"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:go-mod-below-1-24",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Manifest 'go.mod' declares 'go 1.23.0', which predates Go 1.24 where the native Go Cryptographic Module (FIPS 140-3 cert #5247) was introduced; fips140/GOFIPS140 settings in this component will not activate a validated module."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-64cb0bb022884d85"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_MISSING",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cmvp:bc-fips-v1-historical",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] 'bc-fips' (1.0.2.5) maps only to FIPS 140-2 cert #3673 (BC-FJA (Bouncy Castle FIPS Java API)), which moved to Historical status on 2026-09-21. BC-FJA 1.0.2.x holds only FIPS 140-2 certificate #3673, which moved to Historical status on 2026-09-21; upgrade to BC-FJA 2.0.x (FIPS 140-3 cert #4743)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "pom.xml"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-3f674688c8013fb9"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "FAIL_HISTORICAL_CERT",
+            "controls": [
+              "SC-13",
+              "IA-7"
+            ],
+            "aoc": "AOC-09",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/Bad.cs"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-7b1ce41f5364dc68"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-param:rsa-short-key",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] RSA key lengths below 2048 bits provide less than 112 bits of security strength and are disallowed."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/Bad.cs"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-4b4911233e7e5a11"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-12",
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/Bad.java"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-11dd90122e2c9d76"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-mode:aes-ecb",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Electronic Codebook (ECB) mode leaks plaintext block patterns and lacks semantic security for multi-block data."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/Bad.java"
+                },
+                "region": {
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-20ae4526262df1ab"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:deprecated-version",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/Bad.java"
+                },
+                "region": {
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-e2a9c079108a8306"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-13",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:openssl-fips-not-activated",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] OpenSSL configuration in 'src/bad.c' does not activate [fips_sect] (activate = 1) or set default_properties = fips=yes."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.c"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-35884a0c939fea91"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.c"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-4e820d354a980853"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-mode:aes-ecb",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Electronic Codebook (ECB) mode leaks plaintext block patterns and lacks semantic security for multi-block data."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.c"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-b03359c3d52897fa"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:go-fips-disabled",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Configuration in 'src/bad.go' disables the Go FIPS 140 module."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.go"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-a310ac8b9ca91ae8"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:des",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] 56-bit DES is withdrawn and disallowed under NIST SP 800-131A Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.go"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-b3fa08368f2e09d0"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.go"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-8ed6b04d3c1c7a79"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.go"
+                },
+                "region": {
+                  "startLine": 9
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-58bbafeaa025a746"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:des",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] 56-bit DES is withdrawn and disallowed under NIST SP 800-131A Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.go"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-c92adba0c80920cc"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-tls:deprecated-version",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] SSLv2, SSLv3, TLS 1.0, and TLS 1.1 are disallowed for federal information systems under NIST SP 800-52 Rev. 2."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.go"
+                },
+                "region": {
+                  "startLine": 11
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-2c1367c0c008c37b"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-8",
+              "SC-8(1)",
+              "SC-13",
+              "SI-17"
+            ],
+            "aoc": "AOC-05",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:node-fips-disabled",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] crypto.setFips(false/0) disables OpenSSL FIPS mode in 'src/bad.js'."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.js"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-a69c24ce7a759dfd"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.js"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-404a34dbbe8da08a"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:rc4",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] RC4 has severe statistical biases, is prohibited in TLS (RFC 7465 / SP 800-52 Rev. 2), and is not FIPS-approved."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.js"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-29eadcb14ba577d7"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.py"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-b676e73c1e3c7ce2"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-mode:aes-ecb",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Electronic Codebook (ECB) mode leaks plaintext block patterns and lacks semantic security for multi-block data."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.py"
+                },
+                "region": {
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-e5c9846ca6689ab5"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-param:rsa-short-key",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] RSA key lengths below 2048 bits provide less than 112 bits of security strength and are disallowed."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.py"
+                },
+                "region": {
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-3deb91b74bdf602f"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-12",
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-param:ecc-unapproved-curve",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Curve is outside the NIST-approved curves in FIPS 186-5 / SP 800-56A Rev. 3 (P-256, P-384, P-521, Ed25519, Ed448)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.py"
+                },
+                "region": {
+                  "startLine": 9
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-016ec3f5f03bd813"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-12",
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:unapproved-prng",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Predictable non-cryptographic PRNG invoked to generate keys, tokens, nonces, salts, or credentials instead of an SP 800-90A Rev. 1 DRBG. (random.randint)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.py"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-3eece68ab826df27"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-12",
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] MD5 is disallowed as a cryptographic hash function under FIPS 180-4 and NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.rs"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-bb7a89b9eb77b489"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cmvp:unvalidated:pycryptodome",
+          "level": "warning",
+          "message": {
+            "text": "[FAIL] Version '3.20.0' meets maintenance minimums, but 'pycryptodome' is not a NIST CMVP FIPS 140-3 validated cryptographic module. PyCryptodome and PyCryptodomex are actively maintained Python packages, but neither holds a NIST CMVP FIPS 140-2/140-3 module validation certificate."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "requirements.txt"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-1920375deb35cb23"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "NOT_VALIDATED",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-09",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:chacha20",
+          "level": "warning",
+          "message": {
+            "text": "[FAIL] ChaCha20 and ChaCha20-Poly1305 are modern ciphers, but are not NIST-approved algorithms under FIPS 140-3 / NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/bad.rs"
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-70c209998061223c"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:go-fips-permissive-on",
+          "level": "note",
+          "message": {
+            "text": "[NEEDS_REVIEW] Configuration in 'Dockerfile' sets fips140=on, which routes supported primitives through the Go Cryptographic Module but still permits non-approved algorithms (MD5, ChaCha20, RC4, non-approved TLS ciphers) to execute silently."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Dockerfile"
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-7c3205bc95cea9c0"
+          },
+          "properties": {
+            "determination": "NEEDS_REVIEW",
+            "determination_detail": "NEEDS_CONTEXT_REVIEW",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:node-fips-mutable-enabled",
+          "level": "note",
+          "message": {
+            "text": "[NEEDS_REVIEW] Mutable Node.js FIPS activation detected in 'package.json'. Both --enable-fips and runtime crypto.setFips(true/1) allow application or dependency code to disable FIPS mode at runtime via crypto.setFips(false), and upstream Node.js statically links a non-FIPS OpenSSL build unless backed by a shared-OpenSSL OS package."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "package.json"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-ee2ecf9e5983950a"
+          },
+          "properties": {
+            "determination": "NEEDS_REVIEW",
+            "determination_detail": "NEEDS_CONTEXT_REVIEW",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:java-bcfips-approved-only-unverified",
+          "level": "note",
+          "message": {
+            "text": "[NEEDS_REVIEW] Bouncy Castle FIPS provider 'org.bouncycastle.jcajce.provider.BouncyCastleFipsProvider' is configured in 'uncoupled-java/conf/java.security', but no static approved-only mode enforcement (org.bouncycastle.fips.approved_only=true or CryptoServicesRegistrar.setApprovedOnlyMode(true)) was detected in scope. Under the BC-FJA v2 (NIST CMVP #4743) security policy, BouncyCastleFipsProvider operates in general non-approved mode unless approved-only mode is explicitly enabled."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "uncoupled-java/conf/java.security"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-d77964af2eedd604"
+          },
+          "properties": {
+            "determination": "NEEDS_REVIEW",
+            "determination_detail": "NEEDS_CONTEXT_REVIEW",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        }
+      ]
+    }
+  ]
+}

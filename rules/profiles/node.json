@@ -1,0 +1,55 @@
+{
+  "catalog_metadata": {
+    "title": "FIPS 140-3 Node.js / JavaScript / TypeScript Language Profile Declarative Rule Pack",
+    "version": "1.0.0",
+    "last_updated": "2026-11-21",
+    "language": "node",
+    "ecosystem": "npm",
+    "manifests": [
+      "package.json",
+      "package-lock.json"
+    ]
+  },
+  "asset_patterns": [
+    {
+      "id": "node-crypto-createcipher",
+      "regex": "\\bcreateCipher\\s*\\(",
+      "asset_kind": "algorithm",
+      "name": "md5",
+      "api": "crypto.createCipher",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "purpose": "encryption"
+    },
+    {
+      "id": "node-cryptojs-primitive",
+      "regex": "\\bCryptoJS\\.(MD5|SHA1|DES|TripleDES|RC4|SHA256|AES)\\b",
+      "asset_kind": "algorithm",
+      "name_group": 1,
+      "name_map": {
+        "MD5": "md5",
+        "SHA1": "sha1",
+        "DES": "des",
+        "TripleDES": "3des",
+        "RC4": "rc4",
+        "SHA256": "sha256",
+        "AES": "aes"
+      },
+      "api": "CryptoJS.{group1}",
+      "detection_method": "lexical",
+      "confidence": "HIGH"
+    },
+    {
+      "id": "node-tls-reject-unauthorized-disabled",
+      "regex": "rejectUnauthorized\\s*:\\s*false\\b|NODE_TLS_REJECT_UNAUTHORIZED\\s*=\\s*['\"]0['\"]",
+      "asset_kind": "protocol",
+      "name": "tls-cert-verification-disabled",
+      "api": "rejectUnauthorized: false",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "extra": {
+        "tls_check": "cert_verification_disabled"
+      }
+    }
+  ]
+}

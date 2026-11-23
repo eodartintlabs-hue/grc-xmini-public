@@ -1,0 +1,65 @@
+{
+  "catalog_metadata": {
+    "title": "FIPS 140-3 Java / Kotlin Language Profile Declarative Rule Pack",
+    "version": "1.0.0",
+    "last_updated": "2026-11-21",
+    "language": "java",
+    "ecosystem": "maven",
+    "manifests": [
+      "pom.xml",
+      "build.gradle",
+      "build.gradle.kts"
+    ]
+  },
+  "asset_patterns": [
+    {
+      "id": "java-digestutils-md5",
+      "regex": "DigestUtils\\.(md5|md5Hex)\\b",
+      "asset_kind": "algorithm",
+      "name": "md5",
+      "api": "DigestUtils.md5",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "purpose": "hashing"
+    },
+    {
+      "id": "java-digestutils-sha1",
+      "regex": "DigestUtils\\.(sha1|sha1Hex)\\b",
+      "asset_kind": "algorithm",
+      "name": "sha1",
+      "api": "DigestUtils.sha1",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "purpose": "hashing"
+    },
+    {
+      "id": "java-ecgenparameterspec",
+      "regex": "ECGenParameterSpec\\s*\\(\\s*\"([^\"]+)\"",
+      "asset_kind": "algorithm",
+      "name": "ecdsa",
+      "api": "ECGenParameterSpec",
+      "detection_method": "lexical",
+      "confidence": "HIGH",
+      "curve_group": 1,
+      "purpose": "signature"
+    },
+    {
+      "id": "java-sslcontext-protocol",
+      "regex": "SSLContext\\.getInstance\\s*\\(\\s*\"([^\"]+)\"",
+      "asset_kind": "protocol",
+      "name_group": 1,
+      "name_map": {
+        "ssl": "sslv3",
+        "sslv3": "sslv3",
+        "tlsv1": "tls1.0",
+        "tlsv1.0": "tls1.0",
+        "tlsv1.1": "tls1.1",
+        "tlsv1.2": "tls1.2",
+        "tlsv1.3": "tls1.3"
+      },
+      "api": "SSLContext.getInstance(\"{group1}\")",
+      "detection_method": "lexical",
+      "confidence": "HIGH"
+    }
+  ]
+}

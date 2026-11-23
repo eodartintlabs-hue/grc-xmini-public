@@ -1,0 +1,63 @@
+{
+  "schema": "grc-fips-provenance-v1",
+  "target_identifier": "synthetic-polyglot-parity",
+  "workspace_path": "<WS>",
+  "upstream_provenance_file": "bundle_provenance.json",
+  "commit_sha": "0000000000000000000000000000000000000000",
+  "engine": {
+    "name": "FIPSDiscovery"
+  },
+  "files_inspected": {
+    "total": 29,
+    "workspace_files_total": 30,
+    "python": 3,
+    "polyglot_source": 8,
+    "manifests": 6,
+    "deploy_iac": 8,
+    "os_config": 4
+  },
+  "catalogs": [
+    {
+      "path": "rules/fips_algorithm_policy.json",
+      "version": "1.0.0",
+      "sha256": "e8ae4880af3f1f0e2f55f565fadd87788cb0096d1756fffd6a62b44498d84823",
+      "last_updated": "2026-11-15"
+    },
+    {
+      "path": "rules/cmvp_catalog.json",
+      "version": "1.1.0",
+      "sha256": "ad725921075a91abe2902d901aa8dd6947be5c3b273e8dd685e2975bb7ca2f2d",
+      "last_updated": "2026-11-21"
+    },
+    {
+      "path": "rules/crypto_catalog.json",
+      "version": "1.1.0",
+      "sha256": "587b6e9bbd38c7f354e374c3b161a36eeaec2a586b5f4fddc0b75816a89a7e51",
+      "last_updated": "2026-11-15"
+    },
+    {
+      "path": "rules/profiles/go.json",
+      "version": "1.0.0",
+      "sha256": "11f281a16df6c700a0594f813a3d7d83348c45f743c37e3535cdae2792810406",
+      "last_updated": "2026-11-21"
+    },
+    {
+      "path": "rules/profiles/java.json",
+      "version": "1.0.0",
+      "sha256": "dbc9a2b7abe59eedce76e38ac2538df9e474600d14522c4939a87a032c3d6817",
+      "last_updated": "2026-11-21"
+    },
+    {
+      "path": "rules/profiles/node.json",
+      "version": "1.0.0",
+      "sha256": "1646fd73cfe5e35ce395a550db06de5a18c1c2cb61bf11d5232c56272c178ee6",
+      "last_updated": "2026-11-21"
+    }
+  ],
+  "cmvp_authenticity": {
+    "sha256": "ad725921075a91abe2902d901aa8dd6947be5c3b273e8dd685e2975bb7ca2f2d",
+    "signature_status": "CHECKSUM_ONLY",
+    "note": "SHA-256 recorded for local integrity; no detached publisher signature (.sigstore.json / .sshsig) or host verifier configured."
+  },
+  "staleness_warning": null
+}

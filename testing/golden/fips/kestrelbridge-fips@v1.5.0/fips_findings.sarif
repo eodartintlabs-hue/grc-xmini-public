@@ -1,0 +1,434 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "GRC-xMINI FIPSDiscovery",
+          "informationUri": "https://csrc.nist.gov/projects/cryptographic-module-validation-program",
+          "rules": [
+            {
+              "id": "fips-cfg:kernel-fips-missing",
+              "shortDescription": {
+                "text": "Kernel command line omits fips=1 boot parameter"
+              },
+              "help": {
+                "text": "Enable OS kernel FIPS mode via 'fips-mode-setup --enable' so GRUB_CMDLINE_LINUX includes fips=1."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            },
+            {
+              "id": "fips-cfg:java-security-non-fips-provider",
+              "shortDescription": {
+                "text": "Java security.provider.1 configured to non-FIPS provider (sun.security.provider.Sun)"
+              },
+              "help": {
+                "text": "Configure a CMVP-validated JCA/JCE provider (e.g., BouncyCastleFipsProvider 2.0.x or SunPKCS11-NSS-FIPS) as security.provider.1 in approved-only mode."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "CM-6"
+                ]
+              }
+            },
+            {
+              "id": "fips-cmvp:bc-fips-v2",
+              "shortDescription": {
+                "text": "Capable module present while approved FIPS mode is disabled: bc-fips (2.0.0)"
+              },
+              "help": {
+                "text": "Confirm JVM security.provider priority and CryptoServicesRegistrar.setApprovedOnlyMode(true) enforce FIPS 140-3 approved-only mode (cert #4743); run './grc fips' to inspect provider configuration."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "IA-7"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:chacha20",
+              "shortDescription": {
+                "text": "Non-FIPS stream cipher: ChaCha20 / ChaCha20-Poly1305"
+              },
+              "help": {
+                "text": "For FIPS 140-3 / SC-13 workloads, use AES-128-GCM or AES-256-GCM (FIPS 197 + SP 800-38D)."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cmvp:unvalidated:golang-x-crypto",
+              "shortDescription": {
+                "text": "No NIST CMVP validation certificate for dependency: golang.org/x/crypto (0.17.0)"
+              },
+              "help": {
+                "text": "Ensure FIPS-regulated primitives use Go standard library 'crypto/*' with GODEBUG=fips140=only (Go 1.24+) or BoringCrypto rather than unvalidated golang.org/x/crypto packages."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-alg:md5:context",
+              "shortDescription": {
+                "text": "Non-approved hash in non-security context requires review: MD5"
+              },
+              "help": {
+                "text": "Use SHA-256, SHA-384, SHA-512, or SHA-3 from a validated module; if strictly non-security (e.g., ETag/cache key), isolate and pass usedforsecurity=False where supported."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-param:ecc-p224-review",
+              "shortDescription": {
+                "text": "Legacy 112-bit elliptic curve requires horizon review: p-224"
+              },
+              "help": {
+                "text": "Prefer P-256 or P-384 for new key pairs."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-12",
+                  "SC-13"
+                ]
+              }
+            },
+            {
+              "id": "fips-cmvp:cryptography-pyca",
+              "shortDescription": {
+                "text": "Capable cryptographic dependency lacks static approved-mode evidence: cryptography (42.0.5)"
+              },
+              "help": {
+                "text": "'cryptography' (42.0.5) can bind to OpenSSL FIPS Provider (cert #4282), but static source/manifests do not prove approved-mode activation. PyCA cryptography must be dynamically linked against the host's validated OpenSSL 3 FIPS provider (not default static PyPI wheels) with FIPS mode enabled."
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "cryptography",
+                  "FIPS-140-3",
+                  "SC-13",
+                  "IA-7"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "fips-cfg:kernel-fips-missing",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] GRUB bootloader configuration in 'appliance/rootfs/etc/default/grub' does not enable kernel FIPS mode (fips=1)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "appliance/rootfs/etc/default/grub"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-a6afe65dfbd7e622"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_MISSING",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cfg:java-security-non-fips-provider",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] Java security configuration in 'signer/conf/java.security' registers unvalidated provider 'sun.security.provider.Sun' at highest priority without a validated FIPS provider."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "signer/conf/java.security"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-007798a0b826b9e7"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "CM-6"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cmvp:bc-fips-v2",
+          "level": "error",
+          "message": {
+            "text": "[FAIL] 'bc-fips' (2.0.0) can leverage BC-FJA (Bouncy Castle FIPS Java API) (cert #4743), but workspace configuration explicitly leaves FIPS mode disabled."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "signer/pom.xml"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-0b4a291751ede0e8"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "APPROVED_MODE_DISABLED",
+            "controls": [
+              "SC-13",
+              "IA-7"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:chacha20",
+          "level": "warning",
+          "message": {
+            "text": "[FAIL] ChaCha20 and ChaCha20-Poly1305 are modern ciphers, but are not NIST-approved algorithms under FIPS 140-3 / NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "partner-client/cmd/kbclient/main.go"
+                },
+                "region": {
+                  "startLine": 12
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-96f31e17ad80f02b"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:chacha20",
+          "level": "warning",
+          "message": {
+            "text": "[FAIL] ChaCha20 and ChaCha20-Poly1305 are modern ciphers, but are not NIST-approved algorithms under FIPS 140-3 / NIST SP 800-140C."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "partner-client/cmd/kbclient/main.go"
+                },
+                "region": {
+                  "startLine": 24
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-0209e072476bd97d"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cmvp:unvalidated:golang-x-crypto",
+          "level": "warning",
+          "message": {
+            "text": "[FAIL] Version '0.17.0' meets maintenance minimums, but 'golang.org/x/crypto' is not a NIST CMVP FIPS 140-3 validated cryptographic module. Packages under golang.org/x/crypto lie outside the Go Cryptographic Module boundary (GODEBUG=fips140=on / BoringCrypto) and are not FIPS 140-3 validated."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "partner-client/go.mod"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-ea3e3bc51e343257"
+          },
+          "properties": {
+            "determination": "FAIL",
+            "determination_detail": "NOT_VALIDATED",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-09",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-alg:md5:context",
+          "level": "note",
+          "message": {
+            "text": "[NEEDS_REVIEW] hashlib.md5 invokes MD5 with non-security indicators; confirm digest is never used for integrity, authentication, or signatures."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gateway/kestrelbridge/cache.py"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-2e34bd792a13bbea"
+          },
+          "properties": {
+            "determination": "NEEDS_REVIEW",
+            "determination_detail": "",
+            "controls": [
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-param:ecc-p224-review",
+          "level": "note",
+          "message": {
+            "text": "[NEEDS_REVIEW] P-224 provides 112-bit security strength; NIST SP 800-131A transitions favor >= 128-bit curves (P-256/P-384)."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "partner-client/cmd/kbclient/main.go"
+                },
+                "region": {
+                  "startLine": 33
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-15b7d8671e0f90aa"
+          },
+          "properties": {
+            "determination": "NEEDS_REVIEW",
+            "determination_detail": "",
+            "controls": [
+              "SC-12",
+              "SC-13"
+            ],
+            "aoc": "AOC-03",
+            "confidence": "HIGH"
+          }
+        },
+        {
+          "ruleId": "fips-cmvp:cryptography-pyca",
+          "level": "note",
+          "message": {
+            "text": "[CANNOT_DETERMINE_STATICALLY] 'cryptography' (42.0.5) can bind to OpenSSL FIPS Provider (cert #4282), but static source/manifests do not prove approved-mode activation. PyCA cryptography must be dynamically linked against the host's validated OpenSSL 3 FIPS provider (not default static PyPI wheels) with FIPS mode enabled."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gateway/requirements.txt"
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "primaryLocationLineHash": "fipsdisc-0522921e5e976de5"
+          },
+          "properties": {
+            "determination": "CANNOT_DETERMINE_STATICALLY",
+            "determination_detail": "CAPABLE_IF_CONFIGURED",
+            "controls": [
+              "SC-13",
+              "IA-7"
+            ],
+            "aoc": "AOC-12",
+            "confidence": "HIGH"
+          }
+        }
+      ]
+    }
+  ]
+}

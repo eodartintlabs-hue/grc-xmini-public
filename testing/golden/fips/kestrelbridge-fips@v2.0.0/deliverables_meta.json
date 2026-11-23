@@ -1,0 +1,28 @@
+{
+  "deliverable_count": 7,
+  "deliverable_files": [
+    "cbom.cdx.json",
+    "cmvp_mapping.md",
+    "fips_assessment.md",
+    "fips_findings.json",
+    "fips_findings.sarif",
+    "fips_provenance.json",
+    "sha256sum"
+  ],
+  "sha256sum_entries": [
+    "cbom.cdx.json",
+    "cmvp_mapping.md",
+    "fips_assessment.md",
+    "fips_findings.json",
+    "fips_findings.sarif",
+    "fips_provenance.json"
+  ],
+  "sha256sum_format_valid": true,
+  "sha256sum_self_consistent": true,
+  "sha256sum_errors": [],
+  "exit_codes": {
+    "default": 0,
+    "fail_on_FAIL": 0,
+    "fail_on_NEEDS_REVIEW": 0
+  }
+}

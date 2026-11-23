@@ -1,0 +1,168 @@
+{
+  "schema_version": "1.1.0",
+  "engine": {
+    "name": "CryptoScan",
+    "catalogs": [
+      {
+        "path": "rules/crypto_catalog.json",
+        "version": "1.1.0",
+        "sha256": "587b6e9bbd38c7f354e374c3b161a36eeaec2a586b5f4fddc0b75816a89a7e51",
+        "last_updated": "2026-11-15"
+      }
+    ]
+  },
+  "target": {
+    "identifier": "<WS_NAME>"
+  },
+  "scope": {
+    "assessed_controls": [
+      "SI-7",
+      "SC-12",
+      "SC-13"
+    ],
+    "assessed_aocs": [
+      "AOC-09",
+      "AOC-12"
+    ],
+    "ecosystems": [
+      "maven",
+      "pypi"
+    ],
+    "limitations": [
+      "Assesses dependency manifests and shared-object lifecycle/CMVP validation status only; run './grc fips' to evaluate source algorithms, TLS settings, and approved-mode configuration.",
+      "Dependency manifests and shared-object filenames cannot prove runtime Operational Environment (OE) or dynamic FIPS provider activation without configuration/host inspection."
+    ]
+  },
+  "findings": [
+    {
+      "finding_id": "cryptoscan-a4e9be39b34f5c34",
+      "rule_id": "crypto:bouncycastle-fips",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SI-7"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "package",
+        "name": "bc-fips",
+        "ecosystem": "maven",
+        "version": "1.0.2.5"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "pom.xml"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Supported cryptographic library lifecycle: bc-fips (1.0.2.5)",
+      "message": "Detected version '1.0.2.5' meets active maintenance baseline minimums."
+    },
+    {
+      "finding_id": "cryptoscan-206aa1d0458ca468",
+      "rule_id": "crypto:bouncycastle-fips:fips",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "determination_detail": "FAIL_HISTORICAL_CERT",
+      "severity": "MEDIUM",
+      "subject": {
+        "kind": "package",
+        "name": "bc-fips",
+        "ecosystem": "maven",
+        "version": "1.0.2.5"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "pom.xml"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Historical FIPS 140-2 module certificate only: bc-fips (1.0.2.5)",
+      "message": "BC-FJA 1.0.2.x holds only FIPS 140-2 certificate #3673, which moved to Historical status on 2026-09-21; upgrade to bc-fips >= 2.0.0 (FIPS 140-3 cert #4743).",
+      "remediation": "Upgrade bc-fips to >= 2.0.0 (FIPS 140-3 cert #4743) and confirm JVM/application approved-only mode enforcement.",
+      "extensions": {
+        "fips": {
+          "fips_status": "HISTORICAL",
+          "cert_standard": "FIPS 140-2",
+          "cert_status": "Historical"
+        }
+      }
+    },
+    {
+      "finding_id": "cryptoscan-cdf1ffe59d01dba1",
+      "rule_id": "crypto:pycryptodome",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SI-7"
+      ],
+      "determination": "PASS",
+      "subject": {
+        "kind": "package",
+        "name": "pycryptodome",
+        "ecosystem": "pypi",
+        "version": "3.20.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "requirements.txt"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Supported cryptographic library lifecycle: pycryptodome (3.20.0)",
+      "message": "Detected version '3.20.0' meets active maintenance baseline minimums."
+    },
+    {
+      "finding_id": "cryptoscan-e11ed08f315dfb59",
+      "rule_id": "crypto:pycryptodome:fips",
+      "aoc": {
+        "id": "AOC-09",
+        "title": "Crypto Dependencies on Unsupported Libraries"
+      },
+      "controls": [
+        "SC-13"
+      ],
+      "determination": "FAIL",
+      "determination_detail": "NOT_VALIDATED",
+      "severity": "MEDIUM",
+      "subject": {
+        "kind": "package",
+        "name": "pycryptodome",
+        "ecosystem": "pypi",
+        "version": "3.20.0"
+      },
+      "location": {
+        "kind": "manifest",
+        "path": "requirements.txt"
+      },
+      "detection": {
+        "method": "manifest",
+        "confidence": "HIGH"
+      },
+      "title": "Unvalidated cryptographic module (no FIPS 140-3 cert): pycryptodome (3.20.0)",
+      "message": "Version '3.20.0' meets maintenance minimums, but 'pycryptodome' is not a NIST CMVP FIPS 140-3 validated cryptographic module. PyCryptodome and PyCryptodomex are actively maintained Python packages, but neither holds a NIST CMVP FIPS 140-2/140-3 module validation certificate.",
+      "remediation": "For FIPS 140-3 / SC-13 regulated workloads, migrate to 'cryptography' (pyca/cryptography) dynamically linked against a CMVP-validated OpenSSL FIPS provider.",
+      "extensions": {
+        "fips": {
+          "fips_status": "NOT_VALIDATED"
+        }
+      }
+    }
+  ]
+}
