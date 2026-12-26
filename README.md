@@ -54,7 +54,7 @@
 > **Release Stage**: `v1.6.3 — Zama` (**Restricted Beta — Integration Testing Access Only**) · *Full GA Release (`v2.0.0 — Pearl Harbor`) transitions to the **Hawaiian Military Base Cities** series (see [Roadmap](hygiene/ROADMAP.md))*  
 > **Target Frameworks**: DISA STIG, NIST SP 800-53 Rev. 5, FedRAMP High, DoD Cloud Computing SRG, OWASP Top 10  
 > **Operational Model**: Out-of-Band (OOB), Fail-Open, Zero Untrusted Execution, Ephemeral Hygiene  
-> **Companion Repositories**: [`GRC-xTEST`](https://github.com/eodartintlabs-hue/grc-xtest) (`v1.6.0 — Zama`), [`GRC-xBOT`](https://github.com/eodartintlabs-hue/grc-xbot) (`v1.6.0 — Autopolis`) & [`GRC-xCLOUD`](https://github.com/eodartintlabs-hue/grc-xcloud) (`v0.2.x — Himawari` pre-beta compatibility)  
+> **Companion Repositories**: [`GRC-xTEST`](https://github.com/eodartintlabs-hue/grc-xtest) (`v1.6.0 — Zama`, private companion repo), [`GRC-xBOT`](https://github.com/eodartintlabs-hue/grc-xbot) (`v1.6.0 — Autopolis`, private companion repo) & [`GRC-xCLOUD`](https://github.com/eodartintlabs-hue/grc-xcloud) (`v0.2.x — Himawari` pre-beta compatibility, private companion repo)  
 
 ---
 
@@ -296,7 +296,7 @@ To keep onboarding fast and accessible for new users, step-by-step installation 
 
 ## 9. Security Assurance, Negative Testing & Verification
 
-In high-assurance compliance automation, a scanner that outputs zero findings is untrusted until proven capable of failing. This pipeline is paired with the companion **[`GRC-xTEST`](https://github.com/eodartintlabs-hue/grc-xtest)** repository containing 12 pre-compiled synthetic release bundles (`aoc-02` through `aoc-combo-4x`) and flawed scan fixtures engineered to trigger every control in the pipeline:
+In high-assurance compliance automation, a scanner that outputs zero findings is untrusted until proven capable of failing. This pipeline is paired with the companion **[`GRC-xTEST`](https://github.com/eodartintlabs-hue/grc-xtest)** *(private companion repo)* containing 12 pre-compiled synthetic release bundles (`aoc-02` through `aoc-combo-4x`) and flawed scan fixtures engineered to trigger every control in the pipeline:
 
 * 🏛️ **[System Architecture & Technology Stack (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)** — Architectural showcase containing the **Layered Technology Stack Presentation Graphic (`assets/diagrams/tech-stack.svg`)** and detailed breakdowns of every subsystem, purpose, deliverables, and cost.
 * 🔄 **[Pipeline Data Flow & Telemetry Lineage (`docs/DATAFLOW.md`)](docs/DATAFLOW.md)** — Visual data-flow architecture (`assets/diagrams/data-flow.svg`), trust boundary isolation zones, SBOM-to-CVE fan-out, and master artifact I/O lineage matrix.
@@ -336,6 +336,7 @@ In high-assurance compliance automation, a scanner that outputs zero findings is
 ```text
 GRC-xMINI/
 ├── README.md                                 # Master project overview, lifecycle, and architecture
+├── LICENSE                                   # Apache License 2.0
 ├── INSTALL.md                                # Step-by-step onboarding from GitHub download to viewing outputs in Cursor
 ├── COMMANDS.md                               # Complete plain-English reference of every ./grc CLI command
 ├── SECURITY.md                               # Air-gap security policy, threat model, and telemetry controls
